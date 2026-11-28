@@ -7,6 +7,7 @@
 
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js"></script>
 
   <script src="./js/internal_key.js"></script>
   <script src="./js/cod_config.js"></script>
@@ -200,6 +201,13 @@
         max-height:48vh;
       }
     }
+    #gpsBtn.following { background:#2563eb; color:white; }
+    .gps-direction { background:transparent; border:0; }
+    .gps-arrow { width:36px; height:36px; display:block; transform-origin:center; }
+    .gps-arrow svg { width:100%; height:100%; filter:drop-shadow(0 2px 3px #0005); }
+    .gps-arrow .arrow-shape { display:none; }
+    .gps-arrow.has-heading .arrow-shape { display:block; }
+    .gps-arrow.has-heading .dot-shape { display:none; }
   </style>
 </head>
 
@@ -395,7 +403,7 @@
     }
   );
 
-  const map = L.map("map", { zoomControl:false }).setView([20.85,106.68], 12);
+  const map = L.map("map", { zoomControl:false, rotate:true, bearing:0, rotateControl:false, touchRotate:false, shiftKeyRotate:false, compassBearing:false }).setView([20.85,106.68], 12);
 
   // Nền bản đồ OpenStreetMap phổ biến, không cần API key.
   // Giữ attribution để tuân thủ điều khoản sử dụng của OpenStreetMap.
@@ -691,60 +699,118 @@
     map.fitBounds(grp.getBounds(),{padding:[50,50]});
   }
 
-  let userMarker = null;
-  let userCircle = null;
-  let lastLat = null;
-  let lastLng = null;
-
-  function showGPS(lat,lng){
-    lastLat = lat;
-    lastLng = lng;
-
-    if(userMarker){
-      userMarker.setLatLng([lat,lng]);
-    } else {
-      userMarker = L.circleMarker([lat,lng],{
-        radius:8,
-        color:"#b91c1c",
-        fillColor:"#ef4444",
-        fillOpacity:1,
-        weight:3
-      }).addTo(map);
-    }
-
-    if(userCircle){
-      userCircle.setLatLng([lat,lng]);
-    } else {
-      userCircle = L.circle([lat,lng],{
-        radius:100,
-        color:"#f87171",
-        fillColor:"#fecaca",
-        fillOpacity:0.3,
-        weight:1
-      }).addTo(map);
-    }
+  // GPS + la bàn + heading-up. Các marker khách hàng giữ nguyên.
+  let userMarker = null, userCircle = null;
+  let lastLat = null, lastLng = null;
+  let following = true, centered = false;
+  let heading = null, compassAt = 0, gpsHeading = null;
+  let compassStarted = false, watchId = null;
+  let lastDraw = 0;
+  const gpsBtn = document.getElementById("gpsBtn");
+  const canRotate = typeof map.setBearing === "function";
+  const norm = v => ((v % 360) + 360) % 360;
+  const delta = (a,b) => ((b-a+540)%360)-180;
+  function updateButton(){
+    gpsBtn.classList.toggle("following", following);
+    gpsBtn.title = following ? "Đang bám GPS — chạm để về vị trí và cấp quyền la bàn" : "Bật lại bám GPS và la bàn";
+    gpsBtn.setAttribute("aria-pressed", String(following));
   }
-
-  if(navigator.geolocation){
-    navigator.geolocation.getCurrentPosition(pos=>{
-      const lat = pos.coords.latitude;
-      const lng = pos.coords.longitude;
-      showGPS(lat,lng);
-      map.setView([lat,lng],18);
-    });
-
-    navigator.geolocation.watchPosition(
-      pos=>{ showGPS(pos.coords.latitude, pos.coords.longitude); },
-      undefined,
-      { enableHighAccuracy:true, timeout:3000, maximumAge:0 }
-    );
+  function drawHeading(){
+    if (following && canRotate && heading !== null) map.setBearing(norm(-heading));
+    const el = userMarker?.getElement()?.querySelector(".gps-arrow");
+    if (!el) return;
+    el.classList.toggle("has-heading", heading !== null);
+    const bearing = canRotate ? map.getBearing() : 0;
+    el.style.transform = `rotate(${heading === null ? 0 : norm(heading + bearing)}deg)`;
   }
-
-  document.getElementById("gpsBtn").onclick = ()=>{
-    if(lastLat && lastLng){
-      map.setView([lastLat,lastLng],18);
+  function acceptHeading(value){
+    if (!Number.isFinite(value)) return;
+    value = norm(value);
+    const now = performance.now();
+    if (heading !== null && now-lastDraw < 80) return;
+    if (heading !== null && Math.abs(delta(heading,value)) < 2) return;
+    heading = heading === null ? value : norm(heading + delta(heading,value)*0.45);
+    lastDraw = now;
+    drawHeading();
+  }
+  function onOrientation(e){
+    let h = null;
+    if (Number.isFinite(e.webkitCompassHeading) && e.webkitCompassHeading >= 0 && !(e.webkitCompassAccuracy < 0)) {
+      h = e.webkitCompassHeading;
+    } else if ((e.absolute === true || e.type === "deviceorientationabsolute") && Number.isFinite(e.alpha)) {
+      h = 360-e.alpha;
+    }
+    if (h === null) return; // Không dùng alpha tương đối như hướng Bắc thật.
+    const screenAngle = screen.orientation?.angle ?? window.orientation ?? 0;
+    compassAt = Date.now();
+    acceptHeading(h + screenAngle);
+  }
+  async function startCompass(fromClick = false){
+    if (compassStarted || !window.DeviceOrientationEvent) return;
+    try {
+      if (typeof DeviceOrientationEvent.requestPermission === "function") {
+        if (!fromClick) return;
+        if (await DeviceOrientationEvent.requestPermission() !== "granted") {
+          alert("Chưa được cấp quyền la bàn. GPS vẫn hoạt động; hướng di chuyển sẽ dùng GPS khi có dữ liệu.");
+          return;
+        }
+      }
+      window.addEventListener("deviceorientationabsolute", onOrientation, true);
+      window.addEventListener("deviceorientation", onOrientation, true);
+      compassStarted = true;
+    } catch (err) { console.warn("[GPS] La bàn:", err); }
+  }
+  function showGPS(pos){
+    const c = pos.coords;
+    lastLat = c.latitude; lastLng = c.longitude;
+    const latlng = [lastLat,lastLng];
+    if (!userMarker) {
+      userMarker = L.marker(latlng, {
+        interactive:false, keyboard:false, zIndexOffset:1000, rotateWithView:false,
+        icon:L.divIcon({className:"gps-direction",iconSize:[36,36],iconAnchor:[18,18],
+          html:`<div class="gps-arrow"><svg viewBox="0 0 36 36" aria-hidden="true"><circle class="dot-shape" cx="18" cy="18" r="9" fill="#2563eb" stroke="white" stroke-width="3"/><path class="arrow-shape" d="M18 3 L30 31 L18 24 L6 31 Z" fill="#2563eb" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg></div>`})
+      }).addTo(map);
+    } else userMarker.setLatLng(latlng);
+    const accuracy = Number.isFinite(c.accuracy) ? Math.max(1,c.accuracy) : 100;
+    if (!userCircle) userCircle = L.circle(latlng,{radius:accuracy,color:"#60a5fa",fillColor:"#93c5fd",fillOpacity:0.18,weight:1,interactive:false}).addTo(map);
+    else userCircle.setLatLng(latlng).setRadius(accuracy);
+    gpsHeading = Number.isFinite(c.heading) && (c.speed === null || c.speed > 0.5) ? c.heading : null;
+    if (Date.now()-compassAt > 2500 && gpsHeading !== null) acceptHeading(gpsHeading);
+    if (following) {
+      if (!centered) { map.setView(latlng,18,{animate:false}); centered = true; }
+      else map.panTo(latlng,{animate:false});
+    }
+    drawHeading();
+  }
+  function startGPS(){
+    if (!navigator.geolocation || watchId !== null) return;
+    watchId = navigator.geolocation.watchPosition(showGPS, err => {
+      console.warn("[GPS]",err.message);
+      gpsBtn.title = "GPS: " + err.message;
+      if (err.code === 1) {
+        navigator.geolocation.clearWatch(watchId); watchId = null;
+        alert("Hãy cho phép truy cập vị trí trong trình duyệt để sử dụng GPS.");
+      }
+    }, {enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  }
+  function pauseFollowing(){ following = false; updateButton(); }
+  map.on("dragstart", pauseFollowing);
+  map.on("rotate", () => {
+    const el = userMarker?.getElement()?.querySelector(".gps-arrow");
+    if (el && heading !== null) el.style.transform = `rotate(${norm(heading+map.getBearing())}deg)`;
+  });
+  gpsBtn.onclick = () => {
+    startCompass(true); // Phải gọi ngay trong thao tác chạm trên iOS.
+    following = true; updateButton(); startGPS();
+    if (lastLat !== null && lastLng !== null) {
+      map.setView([lastLat,lastLng],18,{animate:false}); centered = true;
+      drawHeading();
     }
   };
+  updateButton();
+  startCompass();
+  startGPS();
+  if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
 
   const nvMulti = document.getElementById("nvMulti");
   const nvToggle = document.getElementById("nvToggle");
@@ -923,6 +989,7 @@
   });
 
   function applyFilter(){
+    pauseFollowing(); // Cho phép xem kết quả lọc mà không bị GPS kéo về.
     const fLevel = levelFilter.value;
     const q = searchBox.value.trim().toLowerCase();
 
