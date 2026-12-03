@@ -613,7 +613,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-03-status-history-v1';
+window.APP_GIAO_HANG_BUILD = '2026-12-03-status-history-v2-strict-check';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1168,7 +1168,7 @@ function statusName(id){const k=safeTrim(id);return statusCatalog.get(k)||(k?'M�
 function nextStatusNew(cur){
   if(cur==='02') return '03';
   if(cur==='03'||cur==='04'||cur==='05') return null;
-  if(cur===''||cur==='01'||cur==='06') return '02';
+  if(cur==='01') return '02';
   return null;
 }
 function currentEmployee(){
@@ -1229,7 +1229,19 @@ async function doSaveByMode(codeScanned){
     if(mode==='hang'){
       const row=await loadOrder(code);await saveHistoryPending(code,row,nv);
       const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
-      if(!next){renderStatus(statusName(cur));setInfo(cur==='03'?'ok':'err',cur==='03'?'Đã giao hàng rồi':'Trạng thái không cho phép giao tiếp');showSlide(cur==='03'?'ĐÃ GIAO HÀNG RỒI':'TRẠNG THÁI KHÔNG HỢP LỆ',cur==='03'?'ok':'warn');markScanned(code);return;}
+      if(!next){
+        renderStatus(statusName(cur));
+        let message;
+        if(cur==='03') message=`Hóa đơn số ${code} đã giao hàng rồi`;
+        else if(cur==='04'||cur==='05') message=`Hóa đơn số ${code} ${statusName(cur).toLowerCase()} — không thể giao hàng`;
+        else if(cur==='06') message=`Hóa đơn số ${code} đã đóng hàng nhưng không ở trạng thái 01 (Đã kiểm đơn) — không thể đi giao`;
+        else message=`Hóa đơn số ${code} chưa kiểm đơn`;
+        setInfo(cur==='03'?'ok':'err',message);
+        showSlide(message,cur==='03'?'ok':'warn',5000);
+        if(cur!=='03')vibrate([60,40,60]);
+        markScanned(code);
+        return;
+      }
       await updateAndLog(code,row,next,nv);
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
       if(next==='03')window.__openCheckinByMaHd?.(code);
