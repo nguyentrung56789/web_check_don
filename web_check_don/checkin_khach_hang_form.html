@@ -9,11 +9,11 @@
 <div class="row"><div class="field"><label for="phuong_xa">Phường/Xã</label><input id="phuong_xa"></div><div class="field"><label for="ma_nv">Nhân viên</label><select id="ma_nv"><option value="">Nhân viên</option></select></div></div>
 <div class="row three"><div class="field"><label for="so_luong_guong_ghe">Số gương/ghế</label><input id="so_luong_guong_ghe" type="number" min="0" step="1" placeholder="--"></div><div class="field"><label for="lng">Kinh độ</label><input id="lng" inputmode="decimal"></div><div class="field"><label for="lat">Vĩ độ</label><input id="lat" inputmode="decimal"></div></div>
 <div class="field"><label for="mo_ta">Mô tả</label><textarea id="mo_ta" placeholder="Nhập mô tả..."></textarea></div><hr><div class="field"><label for="Da_mua_hang">Đã mua hàng</label><select id="Da_mua_hang"><option value="false">Chưa mua</option><option value="true">Đã mua</option><option value="">Chưa xác định</option></select></div>
-<div class="row"><button id="save" disabled>Lưu cập nhật</button><button id="gps" type="button" disabled>Lấy vị trí</button></div><small>Phiên bản 3 — đọc từ sql_nv_checkin_khach_hang, lưu theo ma_kh.</small><div id="msg" role="status">Đang tải dữ liệu...</div></form></main>
+<div class="row"><button id="save" type="submit" disabled>Lưu cập nhật</button><button id="gps" type="button" disabled>Lấy vị trí</button></div><small>Đọc dữ liệu từ sql_nv_checkin_khach_hang · Lưu theo mã khách hàng (ma_kh).</small><div id="msg" role="status">Đang tải dữ liệu...</div></form></main>
 <script>
 (async function(){
 const $=id=>document.getElementById(id);const msg=(t,c='')=>{$('msg').textContent=t;$('msg').className=c};
-$('close').onclick=()=>window.close();
+$('close').onclick=()=>{window.close(); if(!window.closed) location.href='./map_tuyen_checkin_salon.html';};
 if(typeof window.checkLogin!=='function'||!await window.checkLogin())throw new Error('Chưa đăng nhập');
 const key = (new URLSearchParams(location.search).get('ma_kh') || '').trim();
 $('title').textContent = key ? 'Form khách hàng — Mã KH: ' + key : 'Form khách hàng — thiếu mã KH';
@@ -91,7 +91,7 @@ if (!key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản �
       );
     }
 
-    if (!/^https?:\/\//i.test(url)) {
+    if (!/^https:\/\//i.test(url)) {
       throw new Error(
         "Supabase URL không hợp lệ: " + url
       );
@@ -125,21 +125,83 @@ if (!key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản �
   );
 
 
-const fields=['ma_kh','dien_thoai','ten_kh','dia_chi','phuong_xa','lng','lat','so_luong_guong_ghe','mo_ta'];
+const fields = ['ma_kh','dien_thoai','ten_kh','dia_chi','phuong_xa','lng','lat','so_luong_guong_ghe','mo_ta'];
+const READ_VIEW = 'sql_nv_checkin_khach_hang';
+const WRITE_TABLE = 'nv_checkin_khach_hang';
+const columns = [...fields, 'ma_nv','ten_nhan_vien','Da_mua_hang'].join(',');
+let saving = false, locating = false, loaded = false;
+function syncButtons(){
+  $('save').disabled = !loaded || saving || locating;
+  $('gps').disabled = !loaded || saving || locating;
+}
 async function load(){
- const {data,error}=await supabase.from('sql_nv_checkin_khach_hang').select('ma_kh,dien_thoai,ten_kh,dia_chi,phuong_xa,ma_nv,ten_nhan_vien,lng,lat,so_luong_guong_ghe,mo_ta,Da_mua_hang').eq('ma_kh',key).single();if(error)throw error;
- fields.forEach(f=>$(f).value=data[f]??'');$('Da_mua_hang').value=data.Da_mua_hang==null?'':String(data.Da_mua_hang);
- const {data:staff,error:staffError}=await supabase.from('kv_nhan_vien').select('ma_nv,ten_nv').eq('hoat_dong',true).order('ten_nv');if(staffError)throw staffError;
- const sel=$('ma_nv');sel.replaceChildren(new Option('Nhân viên',''));for(const n of staff||[]){if(n.ma_nv)sel.add(new Option(n.ten_nv||n.ma_nv,n.ma_nv));}
- const current=String(data.ma_nv??'');if(current){let opt=[...sel.options].find(o=>o.value===current);const name=data.ten_nhan_vien||'Chưa tìm thấy tên ('+current+')';if(opt)opt.textContent=name;else sel.add(new Option(name,current));}sel.value=current;
- $('title').textContent='Form khách hàng — Mã KH: '+key;$('save').disabled=false;$('gps').disabled=false;msg('Đã tải dữ liệu.','ok');
+  const {data,error} = await supabase.from(READ_VIEW)
+    .select(columns).eq('ma_kh',key).single();
+  if(error) throw error;
+  if(!data || String(data.ma_kh)!==key) throw new Error('Không tìm thấy đúng mã khách hàng.');
+  const {data:staff,error:staffError} = await supabase.from('kv_nhan_vien')
+    .select('ma_nv,ten_nv').eq('hoat_dong',true).order('ten_nv');
+  if(staffError) throw staffError;
+  fields.forEach(f=>$(f).value=data[f]??'');
+  $('Da_mua_hang').value=data.Da_mua_hang==null?'':String(data.Da_mua_hang);
+  const sel=$('ma_nv');
+  sel.replaceChildren(new Option('Nhân viên',''));
+  for(const n of staff||[]){
+    const code=String(n.ma_nv??'').trim();
+    if(code && ![...sel.options].some(o=>o.value===code))
+      sel.add(new Option(String(n.ten_nv??'').trim() || 'Chưa có tên ('+code+')',code));
+  }
+  const current=String(data.ma_nv??'');
+  if(current){
+    let opt=[...sel.options].find(o=>o.value===current);
+    const name=String(data.ten_nhan_vien??'').trim();
+    if(opt){if(name) opt.textContent=name;}
+    else sel.add(new Option(name || 'Chưa tìm thấy tên ('+current+')',current));
+  }
+  sel.value=current;
+  $('title').textContent='Form khách hàng — Mã KH: '+key;
+  loaded=true;syncButtons();msg('Đã tải dữ liệu.','ok');
 }
 await load();
-$('gps').onclick=()=>{if(!navigator.geolocation){msg('Thiết bị không hỗ trợ GPS','err');return;}msg('Đang lấy vị trí...');navigator.geolocation.getCurrentPosition(p=>{$('lat').value=String(p.coords.latitude);$('lng').value=String(p.coords.longitude);msg('Đã lấy vị trí. Bấm Lưu cập nhật để lưu.','ok');},e=>msg(e.message,'err'),{enableHighAccuracy:true,timeout:15000,maximumAge:0});};
-$('form').onsubmit=async e=>{e.preventDefault();$('save').disabled=true;try{
- const payload={};for(const f of fields){if(f!=='ma_kh')payload[f]=$(f).value.trim();}payload.so_luong_guong_ghe=payload.so_luong_guong_ghe===''?null:Number(payload.so_luong_guong_ghe);payload.ma_nv=$('ma_nv').value||null;payload.Da_mua_hang=$('Da_mua_hang').value===''?null:$('Da_mua_hang').value==='true';
- for(const [f,max] of [['lat',90],['lng',180]])if(payload[f]!==''&&(!Number.isFinite(Number(payload[f]))||Math.abs(Number(payload[f]))>max))throw new Error('Tọa độ không hợp lệ: '+f);
- const {data:changed,error}=await supabase.from('nv_checkin_khach_hang').update(payload).eq('ma_kh',key).select('ma_kh');if(error)throw error;if(changed?.length!==1)throw new Error('Không xác nhận được cập nhật đúng một khách hàng');await load();msg('Đã lưu cập nhật.','ok');
- }catch(e){msg('Lỗi cập nhật: '+e.message,'err');}finally{$('save').disabled=false;}};
+$('gps').onclick=()=>{
+  if(saving||locating||!loaded)return;
+  if(!navigator.geolocation){msg('Thiết bị không hỗ trợ GPS','err');return;}
+  locating=true;syncButtons();msg('Đang lấy vị trí...');
+  navigator.geolocation.getCurrentPosition(p=>{
+    $('lat').value=String(p.coords.latitude);$('lng').value=String(p.coords.longitude);
+    locating=false;syncButtons();msg('Đã lấy vị trí. Bấm Lưu cập nhật để lưu.','ok');
+  },e=>{locating=false;syncButtons();msg(e.message,'err');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+};
+$('form').onsubmit=async e=>{
+  e.preventDefault();
+  if(!loaded||saving||locating)return;
+  saving=true;syncButtons();let saved=false;
+  try{
+    const payload={};
+    for(const f of fields)if(f!=='ma_kh')payload[f]=$(f).value.trim();
+    const count=payload.so_luong_guong_ghe;
+    if(count!=='' && (!Number.isInteger(Number(count))||Number(count)<0||Number(count)>2147483647))
+      throw new Error('Số gương/ghế phải là số nguyên không âm hợp lệ.');
+    payload.so_luong_guong_ghe=count===''?null:Number(count);
+    payload.ma_nv=$('ma_nv').value||null;
+    payload.Da_mua_hang=$('Da_mua_hang').value===''?null:$('Da_mua_hang').value==='true';
+    for(const [f,max] of [['lat',90],['lng',180]])
+      if(payload[f]!==''&&(!Number.isFinite(Number(payload[f]))||Math.abs(Number(payload[f]))>max))
+        throw new Error('Tọa độ không hợp lệ: '+f);
+    // Kiểm tra mã khách hàng trước khi UPDATE; không sử dụng cột id.
+    const {data:matches,error:checkError}=await supabase.from(WRITE_TABLE)
+      .select('ma_kh').eq('ma_kh',key).limit(2);
+    if(checkError)throw checkError;
+    if(matches?.length!==1)throw new Error('Mã khách hàng không tồn tại hoặc bị trùng. Dừng cập nhật.');
+    const {data:changed,error}=await supabase.from(WRITE_TABLE)
+      .update(payload).eq('ma_kh',key).select('ma_kh');
+    if(error)throw error;
+    if(changed?.length!==1)throw new Error('Không xác nhận được cập nhật đúng một khách hàng.');
+    saved=true;
+    await load();msg('Đã lưu cập nhật.','ok');
+  }catch(e){
+    msg((saved?'Đã lưu nhưng không tải lại được dữ liệu: ':'Lỗi cập nhật: ')+(e.message||e),'err');
+  }finally{saving=false;syncButtons();}
+};
 })().catch(e=>{const m=document.getElementById('msg');m.textContent='Lỗi: '+(e.message||e);m.className='err';});
 </script></body></html>
