@@ -4,6 +4,8 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1380,17 +1382,48 @@ function renderStatusCell(ma, val){
   `;
 }
 
-// Lưu trạng thái và lịch sử trong cùng một giao dịch PostgreSQL.
+// UPDATE và INSERT trực tiếp vào table; không gọi RPC.
 async function saveStatusWithHistory(ma_hd, newStatus){
   const ma_nv = getCurrentNVID();
   if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
   const code = statusId(newStatus);
-  const {data,error} = await supa.rpc('cap_nhat_trang_thai_don_hang_v1', {
-    p_ma_hd: ma_hd, p_id_trang_thai: code, p_ma_nv: ma_nv
+  const {data: employees,error: empError} = await supa.from('kv_nhan_vien')
+    .select('id_nv').eq('ma_nv',ma_nv).eq('hoat_dong',true).limit(2);
+  if(empError) throw empError;
+  if(employees?.length!==1 || employees[0].id_nv==null || !String(employees[0].id_nv).trim())
+    throw new Error('Không xác định được id_nv của nhân viên đăng nhập.');
+  const id_nv=String(employees[0].id_nv);
+  const {data: order,error: orderError}=await supa.from('don_hang')
+    .select('id,id_trang_thai').eq('ma_hd',ma_hd).single();
+  if(orderError) throw orderError;
+  async function existsHistory(){
+    const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
+      .eq('ma_hd',ma_hd).eq('id_trang_thai',code).limit(1);
+    if(error) throw error;
+    return !!data?.length;
+  }
+  const duplicate=code!==null && await existsHistory();
+  const nowVN=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
+  const patch={id_trang_thai:code};
+  if(code==='03'){
+    patch.ngay_giao_thanh_cong=nowVN.slice(0,10);
+    patch.nv_giao_hang=ma_nv;
+  }
+  let q=supa.from('don_hang').update(patch).eq('id',order.id);
+  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
+  const {data: updated,error: updateError}=await q.select('ma_hd,id_trang_thai');
+  if(updateError) throw updateError;
+  if(updated?.length!==1) throw new Error('Đơn đã thay đổi hoặc không có quyền cập nhật.');
+  if(code===null || duplicate) return {updated:true,inserted:false,duplicate};
+  const {error: insertError}=await supa.from('giao_hang').insert({
+    ma_hd,id_trang_thai:code,id_nhan_vien:id_nv,ngay_trang_thai:nowVN
   });
-  if(error) throw error;
-  if(!data || data.updated !== true) throw new Error('Không xác nhận được kết quả lưu.');
-  return data;
+  if(insertError){
+    if(insertError.code==='23505' && await existsHistory()) return {updated:true,inserted:false,duplicate:true};
+    throw new Error('Đã UPDATE don_hang nhưng chưa INSERT giao_hang: '+insertError.message);
+  }
+  if(!await existsHistory()) throw new Error('Đã UPDATE don_hang nhưng chưa đọc được bản ghi giao_hang. Kiểm tra RLS SELECT.');
+  return {updated:true,inserted:true,duplicate:false};
 }
 
 async function updateOrderStatusFromDropdown(selectEl){
