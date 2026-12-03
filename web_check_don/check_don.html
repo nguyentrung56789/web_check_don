@@ -10,575 +10,648 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="./js/check_login.js"></script>
 
-<style>
-/* =========================
-   THEME (biến màu toàn cục)
-   ========================= */
-:root{
-  --bg:#0b1220;        /* màu nền trang */
-  --panel:#0f1830;     /* nền thẻ/card/panel */
-  --line:#192542;      /* đường viền/đường kẻ */
-  --txt:#e6edff;       /* màu chữ chính */
-  --muted:#93a2c7;     /* màu chữ phụ/ghi chú */
-  --brand:#69b4ff;     /* màu thương hiệu/nút chính */
-  --ok:#2dd4bf;        /* màu trạng thái "OK/Success" */
-  --err:#ff6b6b;       /* màu trạng thái lỗi */
-  --head-bg:#0f2b5a;   /* nền header của bảng */
-  --head-txt:#cfe7ff;  /* chữ header bảng */
-  --head-border:#264a85; /* viền dưới header bảng */
+
+<style id="light-ui">
+/* ==============================
+   GIAO DIỆN NỀN SÁNG
+   ============================== */
+
+:root {
+    color-scheme: light;
+    --bg: #f8f9fb;
+    --panel: #ffffff;
+    --line: #dfe3e8;
+    --txt: #111827;
+    --muted: #64748b;
+    --brand: #2563eb;
+    --ok: #15803d;
+    --err: #dc2626;
+    --head-bg: #f5f6f8;
+    --head-txt: #111827;
+    --head-border: #dfe3e8;
+    --bell-top: 8px;
+    --bell-size: 32px;
 }
 
-/* =========================
-   KHUNG/PHÔNG CHỮ CƠ BẢN
-   ========================= */
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
 html, body {
-  height: 100%;                       /* chiếm toàn bộ chiều cao viewport */
-  margin: 0;                          /* bỏ margin mặc định */
-  overflow: hidden;                   /* khoá scroll trang (nội dung cuộn trong .grid) */
-  background:var(--bg);               /* nền chung */
-  color:var(--txt);                   /* màu chữ chung */
-  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; /* font fallback */
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+    background: var(--bg);
+    color: var(--txt);
 }
+
+/* KHUNG TRANG */
+
 .wrap {
-  height: 100vh;                      /* đủ 1 màn hình */
-  max-width: 1200px;                  /* bề ngang tối đa */
-  margin: 0 auto;                     /* căn giữa theo ngang */
-  padding: 20px;                      /* khoảng đệm ngoài */
-  display: flex;                      /* dùng flex để chứa .card */
+    height: 100%;
+    height: 100dvh;
+    padding: 6px;
+    min-width: 0;
+    max-width: 1200px;
 }
-.wrap.full { max-width: 100% !important; } /* mở rộng tối đa khi bật chế độ "full" */
+
+.wrap.full {
+    max-width: 100% !important;
+}
+
 .card {
-  display: flex;                      /* xếp dọc bên trong */
-  flex-direction: column;
-  width: 100%;                        /* phủ toàn bộ chiều ngang wrap */
-  background:var(--panel);            /* nền panel */
-  border:1px solid var(--line);       /* viền panel */
-  border-radius:16px;                 /* bo góc */
-  padding:16px;                       /* khoảng đệm trong */
+    padding: 8px;
+    border-radius: 9px;
+    min-height: 0;
+    min-width: 0;
+    background: #ffffff;
+    border: 1px solid #e1e5ea;
+    gap: 0;
 }
 
-/* hàng điều khiển phía trên (lọc/tìm kiếm) */
-.top{
-  display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;
+h1 {
+    font-size: 20px;
+    line-height: 34px;
+    margin: 0 0 6px;
+    color: #111827;
+    padding-right: 155px;
 }
 
-/* input & button chung */
-input,button{
-  background:#111b3a;                 /* nền tối */
-  color:#e6edff;                      /* chữ sáng */
-  border:1px solid var(--line);       /* viền nhạt */
-  border-radius:12px;                 /* bo góc */
-  padding:10px 12px;                  /* đệm trong */
-  font-size:14px;
-  outline:none;                       /* bỏ viền focus mặc định */
-}
-.grow{ flex:1; min-width:220px }      /* phần tử có thể giãn chiếm chỗ còn lại */
-button{
-  background:var(--brand);            /* màu nút chính */
-  color:#07142a;                      /* chữ đậm để dễ đọc trên nền sáng */
-  font-weight:600;
-  cursor:pointer;
-}
-.muted{ color:var(--muted) }          /* chữ mờ cho ghi chú */
-h1{ margin:0 0 12px; font-size:26px } /* tiêu đề trang */
+/* INPUT VÀ DROPDOWN */
 
-/* khung lưới/bảng cuộn được */
-.grid{
-  flex:1; min-height:0;               /* cho phép con cuộn (trong flex column) */
-  overflow:auto;                      /* cuộn nội dung bảng */
-  border:1px solid var(--line);       /* viền ngoài */
-  border-radius:14px;
-  background:var(--panel);
+input, select, button {
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 18px;
 }
 
-/* bảng dữ liệu */
-table{
-  border-collapse:separate;           /* tách border để dùng border-radius */
-  border-spacing:0;
-  width:100%;
-  min-width:1180px;                   /* tránh co cột quá nhỏ */
+input, select {
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 7px 10px;
+    min-height: 34px;
 }
 
-/* header bảng cố định */
-thead th{
-  position:sticky; top:0; z-index:5;  /* ghim đầu khi cuộn */
-  padding:12px 10px;
-  text-align:left;
-  text-transform:lowercase;           /* chữ thường để phong cách */
-  background:var(--head-bg);
-  color:var(--head-txt);
-  border-bottom:1px solid var(--head-border);
-  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,0) inset; /* nhấn nhẹ mép dưới */
-}
-tbody td{
-  padding:10px;
-  border-bottom:1px dashed var(--line); /* gạch phân tách hàng */
-}
-tr:hover td{ background:#0e1731 }     /* hiệu ứng hover hàng */
-.right{ text-align:right; white-space:nowrap; } /* căn phải + không xuống dòng */
-.empty{ color:var(--muted); text-align:center; padding:16px } /* hàng rỗng */
-
-/* nhãn trạng thái */
-.badge{
-  display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px;
-  border:1px solid #2a3d64; background:#0f1b36; color:#cfe3ff;
-}
-.badge.ok{   border-color:#1f8f66; background:#0f2c23; color:#9FE870 }  /* thành công */
-.badge.wait{ border-color:#8f7a1f; background:#2a240f; color:#facc15 }  /* đang chờ/tiến trình */
-.badge.err{  border-color:#8f2a1f; background:#2a0f12; color:#ff6b6b }  /* lỗi/thất bại */
-
-/* hàng nhập/scan mã */
-.scan-row{ margin:12px 0 6px; display:flex; gap:10px; align-items:center; }
-#scan{
-  flex:1; padding:18px 20px; font-size:22px; font-weight:600;
-  border:2px solid #2dd4bf; border-radius:14px; background:#0d1a3a; color:#fff; /* làm nổi bật ô scan */
-}
-#scan::placeholder{ color:#8fffe0; font-size:20px; } /* placeholder dễ nhìn */
-#scan:focus{ outline:none; border-color:#5ff3df; box-shadow:0 0 0 2px rgba(45,212,191,.45); } /* trạng thái focus */
-
-/* nút hành động phụ (không phải nút brand) */
-.btn-action{
-  padding:14px 18px; border-radius:12px; border:1px solid #223a5c; background:#13244a; color:#e6edff;
-  font-weight:700; cursor:pointer; white-space:nowrap;
-  transition:filter .15s ease, transform .02s ease;             /* hiệu ứng hover/press */
-}
-.btn-action:hover{ filter:brightness(1.12); box-shadow:0 4px 14px rgba(0,0,0,.25); transform:translateY(-1px); }
-.btn-action:active{ transform:translateY(0); }
-.btn-action.active{ background:#2dd4bf; color:#07142a; border-color:#1aa795; } /* trạng thái bật */
-
-/* input chọn nhân viên giao hàng */
-.emp-input{
-  width:100%; min-width:210px; background:#111b3a; color:#e6edff; border:1px solid #223a5c;
-  border-radius:10px; padding:8px 10px; outline:none;
-}
-.emp-input.err{ border-color:#ff6b6b; box-shadow:0 0 0 2px rgba(255,107,107,.25); } /* báo lỗi */
-
-/* nút “Giao hàng” từng dòng */
-.btn-ship-row{
-  background:#153a21; border:1px solid #1e7f3b; color:#9FE870; font-weight:700;
-  border-radius:12px; padding:10px 14px; cursor:pointer; white-space:nowrap;
-  transition:filter .15s ease, transform .02s ease;
-}
-.btn-ship-row:disabled{ opacity:.6; cursor:not-allowed; }
-.btn-ship-row:hover{
-  filter:brightness(1.12);
-  box-shadow: 0 0 0 2px rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.25);
-  transform: translateY(-1px);
+input::placeholder {
+    color: #6b7280;
+    opacity: 1;
 }
 
-/* hàng đang active (được bấm/chọn) */
-tr.active-row td{ background:#0b2956 !important; }
-
-/* link phụ “xem” trạng thái */
-.link-soft{ color:#b7a7ff; opacity:.9; text-decoration:none; margin-left:8px; font-weight:600; }
-.link-soft:hover{ text-decoration:underline; opacity:1; }
-
-/* =========================
-   OVERLAY CHI TIẾT ĐƠN
-   ========================= */
-#detailOverlay{
-  position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:10000;
-}
-#detailPanel{
-  width:min(1100px,94vw); height:min(740px,92vh); background:#0f1830; border:1px solid #223; border-radius:14px;
-  display:flex; flex-direction:column; overflow:hidden;
-}
-#detailHead{
-  display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid #223;
-}
-#detailHead .title{ font-weight:700; color:#a7c3ff }
-#detailHead button{ background:#13244a; border:1px solid #20335d; color:#e6edff; border-radius:10px; padding:8px 10px; cursor:pointer; }
-#detailClose{ background:#2b354d; }
-#detailFrame{ flex:1; border:0; width:100% }
-
-/* =========================
-   THANH USER (góc phải)
-   ========================= */
-#userBar {
-  position: fixed; top: 8px; right: 16px; z-index: 2000;
-  background: rgba(255,255,255,0.15); padding: 6px 10px; border-radius: 10px;
-  display: flex; align-items: center; color: #fff;
+input:focus, select:focus {
+    outline: none;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px #dbeafe;
 }
 
-/* =========================
-   CHUÔNG THÔNG BÁO (nút)
-   ========================= */
-#notifyBell {
-  position: fixed; top: 8px; right: 220px;   /* đặt lệch so với userBar */
-  background: #fff; border: none; cursor: pointer;
-  font-size: 20px; line-height: 1; color: #fbbf24;
-  border-radius: 50%; width: 38px; height: 38px;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  z-index: 2001;
-}
-#notifyBell:hover {
-  filter: brightness(1.15); transform: scale(1.1); transition: 0.2s; /* hiệu ứng hover */
-}
+/* NÚT CHỨC NĂNG */
 
-/* checkbox đẹp hơn (màu xanh ngọc) */
-#chkAll, .row-chk { accent-color: var(--ok); }
-
-/* =========================
-   “ĐƠN HÀNG COD” – hiển thị riêng
-   ========================= */
-th.col-don-hang, td.col-don-hang { text-align:center; } /* căn giữa cột */
-.cod-flag {
-  font-weight: 700; text-transform: none; background: transparent; border: 0; padding: 0; color: #22c55e; /* xanh cho COD */
-}
-.cod-flag a{ color: #22c55e; text-decoration: none; font-weight: 700; }      /* link COD */
-.cod-flag a:hover{ text-decoration: underline; }
-.cod-none{ color: inherit; opacity: 0.9; }                                    /* style cho không-COD */
-
-/* =========================
-   CỤM NGÀY CẬP NHẬT + NÚT
-   (bên phải thanh trạng thái)
-   ========================= */
-#sbState{ gap:10px; display:flex; align-items:center; flex-wrap:wrap; }
-#sbState .right-end{ margin-left: auto; display: inline-flex; gap: 10px; align-items: center; } /* đẩy về phải */
-#capDate{ min-width:180px; background:#111b3a; border:1px solid var(--line); border-radius:10px; padding:8px 10px; } /* input ngày */
-.inline-label{ font-size:14px; opacity:.85; } /* nhãn nhỏ */
-
-/* =========================================================
-   CHUÔNG – BADGE SỐ ĐỎ (đếm thông báo chưa đọc)
-   ========================================================= */
-/* ====== Chuông giữa form, ngang hàng tiêu đề ====== */
-:root{
-  /* chỉnh nhanh độ cao chuông so với mép trên viewport */
-  --bell-top: 30px;    /* thử 28–34px tuỳ layout của bạn */
-  --bell-size: 38px;   /* đúng bằng kích thước nút chuông */
-  --bell-gap: 8px;     /* khoảng cách giữa chuông và panel */
+button, .btn-action {
+    background: #2563eb;
+    color: #ffffff;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 13px;
+    min-height: 34px;
+    font-weight: 600;
+    white-space: nowrap;
+    box-shadow: none;
 }
 
-#notifyBell{
-  position: fixed !important;
-  top: var(--bell-top) !important;       /* ↑ canh ngang hàng h1 */
-  left: 50% !important;
-  right: auto !important;
-  transform: translateX(-50%) !important;
-  z-index: 3000 !important;
-  display: flex !important;
+button:hover, .btn-action:hover {
+    filter: brightness(.95);
+    transform: none;
+    box-shadow: none;
 }
 
-#notifyBell .nbadge{
-  position: absolute !important;
-  top: -8px !important;
-  right: -8px !important;
-  display: flex;
+button:disabled {
+    opacity: .5;
+    cursor: not-allowed;
 }
 
-/* Panel bung ngay dưới chuông và canh giữa */
-#notifyPanel{
-  position: fixed !important;
-  top: calc(var(--bell-top) + var(--bell-size) + var(--bell-gap)) !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  right: auto !important;
-  z-index: 2999 !important;
+/* Nút màu xanh lá */
+
+#btnReload,
+.btn-send-row,
+.btn-ship-row {
+    background: #10a54a;
+    color: #ffffff;
+    border-color: #10a54a;
 }
 
-/* (tuỳ chọn) tinh chỉnh trên màn nhỏ nếu tiêu đề cao hơn */
-@media (max-width: 640px){
-  :root{
-    --bell-top: 36px;
-  }
+/* Nút màu xám */
+
+#btnExpand,
+#btnViewRoute,
+#detailClose {
+    background: #374151;
+    color: #ffffff;
 }
 
-.t { color:#fbbf24; font-weight:700; }
-th.col-trang-thai, td[data-cell="trang_thai"] {
-  text-align: center;
+/* Nút kiểm đơn màu tím */
+
+#btnCheck {
+    background: #7c3aed;
+    color: #ffffff;
 }
 
-/* ===== Dropdown trạng thái ngay trong từng dòng ===== */
-.status-row-select{
-  width: 100%;
-  min-width: 155px;
-  max-width: 190px;
-  height: 40px;
-  padding: 7px 32px 7px 12px;
-  border-radius: 999px;
-  border: 1px solid #334a78;
-  outline: none;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  appearance: auto;
-  transition: .15s ease;
+/* Nút cập nhật đơn hàng */
+
+#btnCapNhatDon {
+    background: #2563eb;
+    color: #ffffff;
 }
 
-.status-row-select:focus{
-  box-shadow: 0 0 0 2px rgba(105,180,255,.25);
+/* Nút lọc đơn đã chọn */
+
+#btnFilterChecked {
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+}
+
+#btnFilterChecked.active,
+.btn-action.active {
+    background: #7c3aed;
+    color: #ffffff;
+    border-color: #7c3aed;
+}
+
+/* THANH TÌM KIẾM */
+
+.top, .scan-row {
+    gap: 8px;
+    margin: 0 0 8px;
+    flex-wrap: wrap;
+}
+
+.grow {
+    min-width: 150px;
+}
+
+/* Ô QUÉT MÃ HÓA ĐƠN */
+
+#scan {
+    min-width: 150px;
+    min-height: 36px;
+    padding: 8px 12px;
+    font-size: 14px;
+    font-weight: 600;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    background: #ffffff;
+    color: #111827;
+}
+
+#scan::placeholder {
+    font-size: 14px;
+    color: #64748b;
+}
+
+#scan:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px #dbeafe;
+}
+
+#scanMsg:empty {
+    display: none;
+}
+
+#scanMsg {
+    margin: 0 0 6px !important;
+}
+
+/* THANH TRẠNG THÁI */
+
+#sbState {
+    gap: 8px;
+    margin: 6px 0 8px;
+    font-size: 12px;
+}
+
+#sbState .right-end {
+    gap: 8px;
+}
+
+#capDate, #pgSize {
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    min-width: 130px;
+    padding: 6px 9px;
+}
+
+#pgSize {
+    min-width: 65px;
+}
+
+.inline-label {
+    font-size: 12px;
+    color: #475569;
+    opacity: 1;
+}
+
+.ok {
+    color: #15803d;
+}
+
+.err {
+    color: #dc2626;
+}
+
+/* ==============================
+   BẢNG DANH SÁCH ĐƠN HÀNG
+   ============================== */
+
+.grid {
+    background: #ffffff;
+    border: 1px solid #dfe3e8;
+    border-radius: 6px;
+    min-width: 0;
+}
+
+.grid table {
+    table-layout: auto;
+    min-width: 1280px;
+    width: 100%;
+    border-spacing: 0;
+    font-size: 13px;
+}
+
+/* Tiêu đề bảng */
+
+.grid thead th {
+    background: #f5f6f8;
+    color: #111827;
+    border-bottom: 1px solid #dfe3e8;
+    box-shadow: none;
+    padding: 11px 9px;
+    text-transform: none;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+/* Dòng dữ liệu */
+
+.grid tbody td {
+    height: 52px;
+    padding: 8px 9px;
+    border-bottom: 1px solid #e1e5ea;
+    background: #ffffff;
+    vertical-align: middle;
+}
+
+/* Màu xen kẽ giữa các dòng */
+
+.grid tbody tr:nth-child(even) td {
+    background: #fafbfc;
+}
+
+/* Khi di chuột vào dòng */
+
+.grid tbody tr:hover td {
+    background: #f0f6ff;
+}
+
+/* Dòng được chọn */
+
+.grid tr.is-selected td,
+.grid tr.active-row td {
+    background: #eaf2ff !important;
+}
+
+/* Ô checkbox */
+
+.grid th:first-child,
+.grid td:first-child {
+    width: 42px !important;
+    min-width: 42px;
+}
+
+.grid input[type="checkbox"] {
+    width: 15px;
+    height: 15px;
+    min-height: 0;
+    padding: 0;
+    transform: none;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+/* Cột ngày và mã hóa đơn */
+
+.grid td[data-cell="ngay"],
+.grid td[data-cell="ngay_xn"],
+.grid td[data-cell="ma_hd"] {
+    white-space: nowrap;
+}
+
+.grid th.col-don-hang,
+.grid td.col-don-hang {
+    width: 110px;
+    min-width: 100px;
+}
+
+.grid td[data-cell="nv_dong"] {
+    min-width: 155px;
+}
+
+/* Ô chọn nhân viên giao hàng */
+
+.emp-input {
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    width: 100%;
+    min-width: 135px !important;
+    padding: 6px 8px;
+    font-size: 12px;
+}
+
+/* Nút gửi tin */
+
+.btn-send-row {
+    padding: 5px 10px;
+    min-height: 28px;
+    font-size: 12px;
+    border-radius: 6px;
+}
+
+/* ==============================
+   MÀU TRẠNG THÁI ĐƠN HÀNG
+   ============================== */
+
+.status-row-select {
+    height: 34px;
+    min-width: 145px;
+    max-width: 185px;
+    border-radius: 7px;
+    font-size: 12px;
+    padding: 5px 8px;
+    font-weight: 600;
 }
 
 /* Chưa có trạng thái */
-.status-row-select.st-empty{
-  background:#101b34;
-  color:#c9d5ef;
-  border-color:#334a78;
+
+.status-row-select.st-empty {
+    background: #ffffff;
+    color: #475569;
+    border-color: #cbd5e1;
 }
 
-/* Đã chuyển hoàn */
-.status-row-select.st-return{
-  background:#3a1820;
-  color:#ff9a9a;
-  border-color:#8f3545;
+/* Đã chuyển hoàn - đỏ */
+
+.status-row-select.st-return {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
 }
 
-/* Đã kiểm đơn */
-.status-row-select.st-checked{
-  background:#332b10;
-  color:#facc15;
-  border-color:#8f7a1f;
+/* Đã kiểm đơn - vàng */
+
+.status-row-select.st-checked {
+    background: #fef9c3;
+    color: #854d0e;
+    border-color: #fde68a;
 }
 
-/* Đang giao hàng */
-.status-row-select.st-shipping{
-  background:#102c4b;
-  color:#79c7ff;
-  border-color:#2b75ad;
+/* Đang giao hàng - xanh dương */
+
+.status-row-select.st-shipping {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border-color: #bfdbfe;
 }
 
-/* Giao thành công */
-.status-row-select.st-success{
-  background:#103126;
-  color:#9FE870;
-  border-color:#23865e;
+/* Giao thành công - xanh lá */
+
+.status-row-select.st-success {
+    background: #ecfdf5;
+    color: #15803d;
+    border-color: #bbf7d0;
 }
 
-.status-row-select:disabled{
-  opacity:.65;
-  cursor:wait;
+/* SỐ LƯỢNG ĐƠN ĐÃ CHỌN */
+
+.badge {
+    background: #eef2ff;
+    color: #4338ca;
+    border: 1px solid #c7d2fe;
+    border-radius: 7px;
+    font-weight: 600;
+    padding: 7px 10px;
 }
 
-
-
-
-/* ====== Bố cục để pager co giãn theo ô “Kiểm tra đơn” ====== */
-
-/* Khối thẻ chứa: hiển thị dạng cột để .grid chiếm phần còn lại */
-.card{
-  display: flex;
-  flex-direction: column;
-  /* chiều cao tối thiểu để .grid có không gian cuộn; chỉnh nếu cần */
-  min-height: 70vh;
+.badge.ok {
+    background: #ecfdf5;
+    color: #15803d;
+    border-color: #bbf7d0;
 }
 
-/* .grid là VÙNG CUỘN chính (scrollbar nằm trong ô) */
-.grid{
-  flex: 1 1 auto;
-  min-height: 0;            /* QUAN TRỌNG cho flex-child được cuộn */
-  overflow: auto;           /* cuộn danh sách trong ô */
-  /* bo viền/góc tuỳ bạn */
-  border: 1px solid #22345c;
-  border-radius: 10px;
-  background: #0b1426;
+.badge.wait {
+    background: #fef9c3;
+    color: #854d0e;
+    border-color: #fde68a;
 }
 
-/* Header bảng vẫn dính đỉnh của vùng cuộn .grid */
-.grid thead th{
-  position: sticky;
-  top: 0;
-  z-index: 5;
+.badge.err {
+    background: #fef2f2;
+    color: #b91c1c;
+    border-color: #fecaca;
 }
 
-/* ====== PAGER: dính ĐÁY bên trong .grid (không ảnh hưởng bar top) ====== */
-/* ===== PAGER nằm trong ô, nền đặc ===== */
-#pager{
-  position: sticky;
-  bottom: 0;
-  left: 0; right: 0;
-  z-index: 6;
+/* Giờ hóa đơn */
 
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-
-  /* NỀN ĐẶC giống bar top (không trong suốt nữa) */
-  background: #0f1830;              /* cùng màu bar tiêu đề */
-  border-top: 1px solid #22345c;
-  box-shadow: 0 -6px 14px rgba(0,0,0,.35);
-
-  padding: 10px 16px;
+.t {
+    color: #b45309;
+    font-weight: 600;
 }
 
-/* Nhóm nút trong pager */
-#pager > div{ display:flex; align-items:center; gap:10px; }
-
-#pager .btn-action{
-  background:#12244a;
-  border:1px solid #2a3d6a;
-  color:#e6edff;
-  padding:8px 12px;
-  border-radius:10px;
-  font-weight:700;
+.link-soft, .link-cod {
+    color: #2563eb;
 }
 
-#pgSize{
-  height:34px;
-  padding:6px 10px;
-  background:#0b1220;
-  color:#e6edff;
-  border:1px solid #2a3d6a;
-  border-radius:8px;
+.cod-flag, .cod-flag a {
+    color: #15803d;
 }
 
-#pgInfo{ color:#9aa7c7; }
-/* ===== Căn giữa ô checkbox trong bảng ===== */
-td:first-child, 
-th:first-child {
-  text-align: center;          /* căn giữa ngang */
-  vertical-align: middle;      /* căn giữa dọc */
-  width: 48px;                 /* giữ độ rộng hợp lý cho checkbox */
+/* ==============================
+   THANH PHÂN TRANG
+   ============================== */
+
+#pager {
+    background: #ffffff;
+    border-top: 1px solid #dfe3e8;
+    box-shadow: none;
+    padding: 8px 10px;
+    margin-top: 0 !important;
 }
 
-td:first-child input[type="checkbox"] {
-  display: flex;
-  margin: 0 auto;              /* giữa ngang trong ô */
-  transform: scale(1.2);       /* phóng to nhẹ cho dễ bấm (tùy chọn) */
-  accent-color: var(--ok);     /* màu xanh ngọc cho đồng bộ theme */
+#pager .btn-action {
+    background: #ffffff;
+    color: #374151;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 6px 12px;
 }
 
-
-/* Banner trượt từ trên xuống */
-.slide-banner{
-  position:fixed; top:-80px; left:50%; transform:translateX(-50%);
-  background:#ef4444; color:#fff;
-  padding:12px 20px; border-radius:0 0 12px 12px;
-  box-shadow:0 4px 12px rgba(0,0,0,.3);
-  font-weight:600; font-size:15px; letter-spacing:.3px;
-  transition:top .35s ease-in-out; z-index:9999;
+#pgInfo {
+    color: #64748b;
 }
-.slide-banner.ok{ background:#10b981; }
-.slide-banner.show{ top:0; }
+
+/* ==============================
+   TÀI KHOẢN NHÂN VIÊN
+   ============================== */
+
+#userBar {
+    top: 9px;
+    right: 14px;
+    color: #111827;
+    background: transparent;
+    padding: 0;
+}
+
+#userToggle {
+    background: #eef2ff;
+    color: #3730a3;
+    border: 1px solid #c7d2fe;
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#userMenu {
+    position: absolute;
+    right: 0;
+    top: 40px;
+    padding: 5px;
+    background: #ffffff;
+    border: 1px solid #dfe3e8;
+    border-radius: 7px;
+    box-shadow: 0 4px 12px #0002;
+}
+
+#actLogout {
+    background: #ffffff;
+    color: #b91c1c;
+}
+
+/* ==============================
+   CHUÔNG THÔNG BÁO
+   ============================== */
+
+#notifyBell {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    box-shadow: none;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+}
+
+#notifyPanel {
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #dfe3e8;
+    box-shadow: 0 8px 25px #0002;
+}
+
+#notifyPanel .np-head {
+    background: #f5f6f8;
+    color: #111827;
+    border-bottom: 1px solid #dfe3e8;
+}
+
+#notifyPanel .np-item {
+    border-bottom: 1px solid #e5e7eb;
+    color: #111827;
+}
+
+#notifyPanel .np-item time,
+#notifyPanel .np-empty {
+    color: #64748b;
+}
+
+/* ==============================
+   CỬA SỔ CHI TIẾT ĐƠN HÀNG
+   ============================== */
+
+#detailPanel {
+    background: #ffffff;
+    border-color: #dfe3e8;
+}
+
+#detailHead {
+    background: #f5f6f8;
+    border-color: #dfe3e8;
+}
+
+#detailHead .title {
+    color: #111827;
+}
+
+#detailHead button {
+    background: #2563eb;
+    color: #ffffff;
+    border-color: #2563eb;
+    border-radius: 7px;
+}
+
+#detailHead #detailClose {
+    background: #374151;
+    border-color: #374151;
+}
+
+/* ==============================
+   GIAO DIỆN ĐIỆN THOẠI
+   ============================== */
+
+@media (max-width: 640px) {
+
+    h1 {
+        font-size: 16px;
+        padding-right: 110px;
+    }
+
+    #userToggle {
+        max-width: 110px;
+    }
+
+    #notifyBell {
+        left: 58% !important;
+    }
+
+    .wrap {
+        padding: 3px;
+    }
+
+    .card {
+        padding: 6px;
+    }
+
+    .top .grow {
+        flex: 1 1 130px;
+    }
+
+    .scan-row #scan {
+        flex: 1 1 145px;
+    }
+
+    #sbState .right-end {
+        margin-left: 0;
+        flex-wrap: wrap;
+    }
+
+    #pager {
+        gap: 6px;
+    }
+}
+
 </style>
 
-<style>
-  body{
-    visibility:hidden;
-  }
-
-  body.ready{
-    visibility:visible;
-  }
-
-  #userBar{
-    position:fixed; top:8px; right:16px;
-    display:flex; align-items:center; gap:10px; z-index:2000;
-    background:transparent;
-  }
-  #userBar .name{
-    max-width:220px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-
-  #notifyBell{
-    background:none;
-    border:0;
-    cursor:pointer;
-    font-size:18px;
-    line-height:1;
-    color:#fbbf24;
-  }
-  #notifyBell:hover{ filter:brightness(1.1); }
-
-  #notifyPanel{
-    position:fixed;
-    top:40px;
-    right:16px;
-    width:280px;
-    display:none;
-    overflow:hidden;
-    z-index:2001;
-    background:#0f1830;
-    color:#e6edff;
-    border:1px solid #2a3d6a;
-    border-radius:12px;
-    box-shadow:0 8px 30px rgba(0,0,0,.45);
-  }
-  #notifyPanel .np-head{
-    padding:10px 12px;
-    font-weight:700;
-    border-bottom:1px solid #22345c;
-    background:#11214a;
-  }
-  #notifyPanel .np-body{
-    max-height:50vh;
-    overflow:auto;
-  }
-  #notifyPanel .np-item{
-    padding:10px 12px;
-    border-bottom:1px dashed #20345e;
-    font-size:14px;
-  }
-  #notifyPanel .np-item time{
-    display:block;
-    font-size:12px;
-    color:#9aa7c7;
-    margin-top:4px;
-  }
-  #notifyPanel .np-empty{
-    padding:14px;
-    color:#9aa7c7;
-    font-size:14px;
-    text-align:center;
-  }
-
-  th.col-don-hang, td.col-don-hang{
-    width:180px;
-    max-width:260px;
-  }
-  th.col-nv-xn, td.col-nv-xn,
-  th.col-nv-gl, td.col-nv-gl{
-    width:120px;
-    max-width:120px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  th.col-ngay-dh, td.col-ngay-dh{
-    width:140px;
-    max-width:140px;
-    white-space:nowrap;
-  }
-
-  .inline-label{
-    font-size:14px;
-    opacity:.85;
-  }
-
-  #sbState{
-    gap:10px;
-  }
-
-  #capDate{ min-width:180px; }
-  #btnCapNhatDon{ white-space:nowrap; }
-
-  #pager .btn-action{ padding:8px 12px; }
-
-  #pgSize{
-    padding:6px 10px;
-    background:#0b1220;
-    color:#e6edff;
-    border:1px solid #2a3d6a;
-    border-radius:8px;
-  }
-
-  .grid table{
-    table-layout:fixed;
-  }
-
-  #tbody{
-    transition:opacity .12s ease;
-  }
-
-  #tbody tr{
-    transition:opacity .12s ease;
-  }
-</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
