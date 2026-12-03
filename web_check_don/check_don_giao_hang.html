@@ -665,12 +665,21 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   const {data,error}=await q.select('ma_hd');
   if(error) throw error;
   if(data?.length!==1) throw new Error('Đơn hàng đã thay đổi hoặc không có quyền cập nhật.');
+  // Ghi lịch sử nếu chưa có mã 01; cho phép thử lại khi lần trước chỉ lưu don_hang.
   if(!history){
     const {error:logError}=await supa.from('giao_hang').insert({
       ma_hd,id_trang_thai:'01',ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
     });
-    if(logError) throw new Error('Đã lưu kiểm đơn nhưng chưa ghi được lịch sử giao hàng: '+logError.message);
+    if(logError){
+      console.error('[giao_hang INSERT]',logError);
+      throw new Error('Đã lưu trạng thái đơn nhưng chưa lưu lịch sử kiểm đơn. '+(logError.code==='42501'?'Kiểm tra RLS cho mã 01.':'Vui lòng kiểm tra lại và thử xác nhận.'));
+    }
   }
+  // Kiểm chứng lịch sử đã tồn tại trước khi báo thành công.
+  const {data:verified,error:verifyError}=await supa.from('giao_hang')
+    .select('ma_hd,id_trang_thai').eq('ma_hd',ma_hd).eq('id_trang_thai','01').limit(1);
+  if(verifyError) throw verifyError;
+  if(!verified?.length) throw new Error('Chưa đọc được lịch sử kiểm đơn. Kiểm tra quyền SELECT của giao_hang.');
   return employee;
 }
 
@@ -806,7 +815,7 @@ function bindItemsUI(){
       setTimeout(()=>{ try{ closeChildForm(); }catch(_){} }, 80);
     }catch(err){
       console.error('[CHECK_DON]',err);
-      setSBState(false,'Chưa hoàn tất xác nhận. Vui lòng kiểm tra quyền hoặc kết nối dữ liệu.');
+      setSBState(false,err instanceof Error ? err.message : 'Chưa hoàn tất xác nhận. Kiểm tra quyền hoặc kết nối dữ liệu.');
     }finally{
       IS_SUBMITTING = false;
       updateButtonsState();
@@ -853,3 +862,5 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
