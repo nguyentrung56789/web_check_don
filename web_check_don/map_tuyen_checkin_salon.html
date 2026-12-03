@@ -493,9 +493,10 @@
 
     while (true) {
       const { data, error } = await supabase
-        .from("nv_checkin_khach_hang")
-        .select("id,lat,lng,ten_kh,ma_kh,dia_chi,phuong_xa,thanh_pho,dien_thoai,ma_nv,ten_nv,Da_mua_hang,checkin_thang,con_hoat_dong")
+        .from("sql_nv_checkin_khach_hang")
+        .select("lat,lng,ten_kh,ma_kh,dia_chi,phuong_xa,thanh_pho,dien_thoai,ma_nv,ten_nhan_vien,Da_mua_hang,checkin_thang,con_hoat_dong")
         .eq("con_hoat_dong", true)
+        .order("ma_kh", {ascending:true})
         .range(from, from + pageSize - 1);
 
       if (error) throw error;
@@ -567,20 +568,19 @@
     });
 
     const googleMapLink = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-    const formLink = `./checkin_khach_hang_form.html?id=${encodeURIComponent(r.id)}`;
-    const rowId = String(r.id || "").trim();
+    const formLink = `./checkin_khach_hang_form.html?ma_kh=${encodeURIComponent(r.ma_kh)}`;
+    const rowId = String(r.ma_kh || "").trim();
     const khKey = String(r.ma_kh || "").trim();
     const tongCheckinKH = tongCheckinTheoKH.get(khKey) || 0;
     const wardCityLabel = getWardCityLabel(r);
 
     const mk = L.marker([lat,lng],{icon}).bindPopup(`
       <b>${esc(r.ten_kh || "Không tên")}</b><br>
-      ID: ${esc(r.id || "")}<br>
       Mã KH: ${esc(r.ma_kh || "")}<br>
       Địa chỉ: ${esc(r.dia_chi || "")}<br>
       Phường/TP: ${esc(wardCityLabel)}<br>
       ĐT: ${esc(r.dien_thoai || "")}<br>
-      NV: ${esc(r.ten_nv || r.ma_nv || "")}<br>
+      NV: ${esc(r.ten_nhan_vien || r.ma_nv || "")}<br>
       Tổng check-in KH: <b>${esc(tongCheckinKH)}</b><br>
       Checkin tháng: <b>${esc(toNumber(r.checkin_thang, 0))}</b><br>
       Cấp độ: <b>${esc(level)}</b><br>
@@ -624,7 +624,7 @@
       level,
       bought,
       nvCode: String(r.ma_nv || "").trim(),
-      nvName: String(r.ten_nv || "").trim(),
+      nvName: String(r.ten_nhan_vien || "").trim(),
       nvPhone: String(r.dien_thoai || "").trim(),
       wardKey: normalizeText(wardCityLabel),
       wardLabel: wardCityLabel,
@@ -647,16 +647,18 @@
     const ok = confirm(`Bạn muốn ${tenKh} ngừng hoạt động địa chỉ này?`);
     if (!ok) return;
 
-    const { error } = await supabase
+    const { data: changed, error } = await supabase
       .from("nv_checkin_khach_hang")
       .update({ con_hoat_dong: false })
-      .eq("id", Number(stopId));
+      .eq("ma_kh", stopId)
+      .select("ma_kh");
 
     if (error) {
       alert("Lỗi cập nhật: " + error.message);
       return;
     }
 
+    if (changed?.length !== 1) { alert("Không xác nhận được cập nhật khách hàng."); return; }
     if (point) {
       point.row.con_hoat_dong = false;
       if (map.hasLayer(point.marker)) map.removeLayer(point.marker);
@@ -822,7 +824,7 @@
   points.forEach(p => {
     if (!p.nvCode) return;
     if (!nvMap.has(p.nvCode)) {
-      const label = [p.nvCode, p.nvName].filter(Boolean).join(" - ") || p.nvCode;
+      const label = p.nvName || p.nvCode;
       nvMap.set(p.nvCode, label);
     }
   });
@@ -1008,7 +1010,6 @@
 
       if(q){
         const text = `
-          ${r.id || ""}
           ${r.ma_kh || ""}
           ${r.ten_kh || ""}
           ${r.dia_chi || ""}
@@ -1017,7 +1018,7 @@
           ${r.dien_thoai || ""}
           ${r.ghi_chu || ""}
           ${r.ma_nv || ""}
-          ${r.ten_nv || ""}
+          ${r.ten_nhan_vien || ""}
           ${r.checkin_thang || ""}
           ${p.bought ? "da mua hang" : "chua mua hang"}
         `.toLowerCase();
