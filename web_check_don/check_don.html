@@ -1,6 +1,9 @@
 
 
 
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1377,6 +1380,19 @@ function renderStatusCell(ma, val){
   `;
 }
 
+// Lưu trạng thái và lịch sử trong cùng một giao dịch PostgreSQL.
+async function saveStatusWithHistory(ma_hd, newStatus){
+  const ma_nv = getCurrentNVID();
+  if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
+  const code = statusId(newStatus);
+  const {data,error} = await supa.rpc('cap_nhat_trang_thai_don_hang_v1', {
+    p_ma_hd: ma_hd, p_id_trang_thai: code, p_ma_nv: ma_nv
+  });
+  if(error) throw error;
+  if(!data || data.updated !== true) throw new Error('Không xác nhận được kết quả lưu.');
+  return data;
+}
+
 async function updateOrderStatusFromDropdown(selectEl){
   if (!selectEl || !supa) return;
 
@@ -1397,27 +1413,7 @@ async function updateOrderStatusFromDropdown(selectEl){
   selectEl.disabled = true;
 
   try{
-    const patch = {
-      id_trang_thai: statusId(newStatus)
-    };
-
-    // Nếu chọn Giao thành công thì giữ luôn logic ngày/NV giao hàng như nút cũ
-    if (newStatus === statusId('Giao thành công')){
-      patch.ngay_giao_thanh_cong = new Date().toISOString();
-
-      const nv_id = getCurrentNVID();
-      if (nv_id) patch.nv_giao_hang = nv_id;
-    }
-
-    const { data, error } = await supa
-      .from(TABLE)
-      .update(patch)
-      .eq('ma_hd', ma_hd)
-      .select('*')
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) throw new Error('Không nhận được bản ghi sau cập nhật');
+    const result = await saveStatusWithHistory(ma_hd, newStatus);
 
     selectEl.dataset.oldStatus = newStatus;
 
@@ -1433,14 +1429,15 @@ async function updateOrderStatusFromDropdown(selectEl){
     if (!confirmed || String(confirmed.id_trang_thai ?? '').trim() !== newStatus) {
       showSlideBanner('⚠️ Chưa xác nhận được trạng thái mới từ dữ liệu.', 'err');
     } else {
-      showSlideBanner(newStatus ? `✅ Đã đổi trạng thái: ${statusLabel(confirmed)}` : '✅ Đã bỏ trạng thái', 'ok');
+      showSlideBanner(result.duplicate ? `ℹ️ ${ma_hd}: trạng thái đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.` : (newStatus ? `✅ Đã đổi trạng thái và lưu lịch sử: ${statusLabel(confirmed)}` : '✅ Đã bỏ trạng thái'), 'ok');
     }
     if (FILTER_STATUS) await reload();
   }catch(e){
-    // Nếu lỗi: trả lại trạng thái cũ + màu cũ
-    selectEl.value = oldStatus;
+    // Nếu lỗi, đọc lại dữ liệu thật (có thể giao dịch đã hoàn tất nhưng mất kết nối).
+    try { await reload(); } catch (_) {}
+    selectEl.value = selectEl.dataset.oldStatus || oldStatus;
     selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-    selectEl.classList.add(statusClass(oldStatus));
+    selectEl.classList.add(statusClass(selectEl.value));
 
     showSlideBanner('❌ Lỗi cập nhật trạng thái: ' + esc(e.message || e), 'err');
   }finally{
@@ -1460,25 +1457,11 @@ async function markDaGiao(ma_hd, btnEl){
   if (!nv_id){ showSlideBanner('⚠️ Thiếu mã NV đăng nhập (ma_nv)', 'err'); return; }
   if (!ma_hd){ showSlideBanner('❌ Thiếu mã hóa đơn', 'err'); return; }
 
-  const patch = {
-    id_trang_thai: statusId('Giao thành công'),
-    ngay_giao_thanh_cong: new Date().toISOString(),
-    nv_giao_hang: nv_id
-  };
-
   const oldTxt = btnEl?.textContent;
   if (btnEl){ btnEl.disabled = true; btnEl.textContent = 'Đang cập nhật…'; }
 
   try{
-    const { data, error } = await supa
-      .from(TABLE)
-      .update(patch)
-      .eq('ma_hd', ma_hd)
-      .select('*')
-      .maybeSingle();
-
-    if (error) throw error;
-    if (!data) throw new Error('Không nhận được bản ghi sau cập nhật');
+    const result = await saveStatusWithHistory(ma_hd, '03');
 
     if (typeof window.updateRowFromRecord === 'function') {
       const viewRow = await readOrderFromView(ma_hd);
@@ -1493,7 +1476,7 @@ async function markDaGiao(ma_hd, btnEl){
       showSlideBanner('⚠️ Chưa xác nhận được trạng thái giao thành công từ don_hang.', 'err');
       return;
     }
-    showSlideBanner('✅ Đã cập nhật: Giao thành công', 'ok');
+    showSlideBanner(result.duplicate ? 'ℹ️ Trạng thái 03 đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.' : '✅ Đã cập nhật: Giao thành công và lưu lịch sử', 'ok');
     try{
       if (typeof pushNotify === 'function'){
         pushNotify(`✅ Đơn <b>${esc(ma_hd)}</b> → <i>Giao thành công</i> • NV: <b>${esc(nv_id)}</b>`);
@@ -2323,6 +2306,9 @@ window.addEventListener('message', (ev) => {
 
 </body>
 </html>
+
+
+
 
 
 
