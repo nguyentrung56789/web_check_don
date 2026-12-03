@@ -657,7 +657,8 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
       .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
   ));
   for(const r of lineResults){if(r.error) throw r.error; if(r.data?.length!==1) throw new Error('Không xác nhận được cập nhật đúng một dòng hàng.');}
-  const upd={nv_check_don:employee.name||nvConfirmName,ngay_check_don:new Date().toISOString(),id_trang_thai:'01'};
+  const upd={id_trang_thai:'01'};
+  // Giữ chức năng phân công giao hàng riêng, nếu đã chọn nhân viên.
   if(nvShipName) upd.nv_giao_hang=nvShipName;
   let q=supa.from('don_hang').update(upd).eq('id',order.id);
   q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
@@ -693,6 +694,7 @@ function callWebhookSilent(params){
 
 /* ===== Bind UI ===== */
 let IS_SUBMITTING = false;
+let SHIP_REQUESTED = false;
 
 function bindItemsUI(){
   const scan=document.getElementById('scanMH');
@@ -742,7 +744,8 @@ function bindItemsUI(){
     IS_SUBMITTING = true;
 
     const nvConfirm=(document.getElementById('nvConfirm').value||'').trim();
-    const nvShip=(document.getElementById('nvShip').value||'').trim();
+    const nvShip=SHIP_REQUESTED ? (document.getElementById('nvShip').value||'').trim() : '';
+    SHIP_REQUESTED=false;
 
     if(!nvConfirm){
       setSBState(false,'vui lòng chọn nhân viên xác nhận');
@@ -776,7 +779,7 @@ function bindItemsUI(){
 
       const params={
         ma_hd:getParam('ma_hd').trim(),
-        id_xac_nhan:getEmpIdByName(nvConfirm),
+        id_xac_nhan:getEmpIdByName(employee.name||nvConfirm),
         ten_xac_nhan:employee.name||nvConfirm,
         id_giao_hang:getEmpIdByName(nvShip),
         ten_giao_hang:nvShip
@@ -803,7 +806,7 @@ function bindItemsUI(){
       setTimeout(()=>{ try{ closeChildForm(); }catch(_){} }, 80);
     }catch(err){
       console.error('[CHECK_DON]',err);
-      setSBState(false,'Chưa hoàn tất xác nhận. '+(err.code ? 'Vui lòng kiểm tra quyền hoặc kết nối dữ liệu.' : (err.message||err)));
+      setSBState(false,'Chưa hoàn tất xác nhận. Vui lòng kiểm tra quyền hoặc kết nối dữ liệu.');
     }finally{
       IS_SUBMITTING = false;
       updateButtonsState();
@@ -825,7 +828,9 @@ function bindItemsUI(){
       return;
     }
 
+    SHIP_REQUESTED=true;
     document.getElementById('btnConfirm').click();
+    SHIP_REQUESTED=false;
   });
 }
 
