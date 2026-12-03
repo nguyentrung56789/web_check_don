@@ -613,7 +613,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-03-status-history-v2-strict-check';
+window.APP_GIAO_HANG_BUILD = '2026-12-03-status-history-v3-id-nv';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -978,7 +978,7 @@ async function getMaKhByMaHd(ma_hd){
   function setMsg(text,type='err'){el.msg&&(el.msg.textContent=text||'');showSlide(text,type==='err'?'err':(type==='ok'?'ok':'info'));}
   function lockBtn(on=true,label='Đang kiểm tra...'){el.btn&&(el.btn.disabled=!!on,el.btn.textContent=on?label:'Đăng nhập');}
   function readInput(){const ma=safeTrim(el.ma?.value),mk=el.mk?.value||'';if(!ma||!mk){setMsg('Vui lòng nhập đủ thông tin','err');return null;}return{ma,mk};}
-  async function fetchUser(ma,mk){await supabaseReady;const table=confNV?.table||'kv_nhan_vien';const {data,error}=await supa.from(table).select('ma_nv,ten_nv').eq('ma_nv',ma).eq('mat_khau',mk).maybeSingle();return error||!data?null:data;}
+  async function fetchUser(ma,mk){await supabaseReady;const table=confNV?.table||'kv_nhan_vien';const {data,error}=await supa.from(table).select('ma_nv,ten_nv,id_nv').eq('ma_nv',ma).eq('mat_khau',mk).maybeSingle();return error||!data?null:data;}
   let logging=false;
   async function doLogin(){ if(logging) return; const inp=readInput(); if(!inp) return; logging=true; lockBtn(true); setMsg('');
     try{const user=await fetchUser(inp.ma,inp.mk); if(!user){setMsg('Sai mã nhân viên hoặc mật khẩu','err');return;} saveCase(user); showApp(user); setMsg('Đăng nhập thành công','ok');}
@@ -1224,10 +1224,12 @@ async function doSaveByMode(codeScanned){
   try{
     await supabaseReady;await loadStatusCatalog();
     const nv=currentEmployee();
-    const {data:employee,error:employeeError}=await supa.from('kv_nhan_vien').select('ma_nv').eq('ma_nv',nv).eq('hoat_dong',true).limit(1);
-    if(employeeError||!employee?.length)throw new Error('Nhân viên không hợp lệ hoặc không hoạt động.');
+    const {data:employee,error:employeeError}=await supa.from('kv_nhan_vien').select('ma_nv,id_nv').eq('ma_nv',nv).eq('hoat_dong',true).limit(2);
+    if(employeeError||employee?.length!==1)throw new Error('Nhân viên không hợp lệ, bị trùng hoặc không hoạt động.');
+    const idNv=safeTrim(employee[0].id_nv);
+    if(!idNv)throw new Error('Nhân viên chưa có id_nv. Vui lòng kiểm tra danh mục nhân viên.');
     if(mode==='hang'){
-      const row=await loadOrder(code);await saveHistoryPending(code,row,nv);
+      const row=await loadOrder(code);await saveHistoryPending(code,row,idNv);
       const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
       if(!next){
         renderStatus(statusName(cur));
@@ -1242,7 +1244,7 @@ async function doSaveByMode(codeScanned){
         markScanned(code);
         return;
       }
-      await updateAndLog(code,row,next,nv);
+      await updateAndLog(code,row,next,idNv);
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
       if(next==='03')window.__openCheckinByMaHd?.(code);
     }else{
@@ -1251,12 +1253,12 @@ async function doSaveByMode(codeScanned){
       const vd=vdRows[0],ma=safeTrim(vd[KEY_DON_HD]);
       if(!ma)throw new Error('Vận đơn chưa có mã hóa đơn');
       if(vd.ngay_dong_hang){renderStatus(statusName('06'));setInfo('ok',`Đơn này đã đóng hàng lúc ${vd.ngay_dong_hang}`);showSlide('ĐƠN NÀY ĐÃ ĐÓNG HÀNG','ok');markScanned(code);return;}
-      const row=await loadOrder(ma);await saveHistoryPending(ma,row,nv);
+      const row=await loadOrder(ma);await saveHistoryPending(ma,row,idNv);
       const cur=safeTrim(row.id_trang_thai);
       if(cur==='03'){renderStatus(statusName(cur));setInfo('ok','Đã giao hàng rồi');showSlide('ĐÃ GIAO HÀNG RỒI','ok');markScanned(code);return;}
       if(cur!=='01'&&cur!=='06')throw new Error('Cần đã kiểm đơn trước khi đóng hàng');
       const nowText=nowVN_ddmmyyyy_hhmm();
-      if(cur!=='06')await updateAndLog(ma,row,'06',nv,{ngay_dong_hang:nowText,nv_dong_hang:nv,ngay_check_don:nowText,nv_check_don:nv});
+      if(cur!=='06')await updateAndLog(ma,row,'06',idNv,{ngay_dong_hang:nowText,nv_dong_hang:nv,ngay_check_don:nowText,nv_check_don:nv});
       const changed=await sbPatch(TABLE_VD_KIOT,{[KEY_VD]:`eq.${code}`},{ngay_dong_hang:nowText});
       if(changed.length!==1)throw new Error('Chưa xác nhận cập nhật ngày đóng hàng vận đơn. Quét lại để kiểm tra.');
       renderStatus(statusName('06'));setInfo('ok','✔ '+statusName('06'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markScanned(code);
