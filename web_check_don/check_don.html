@@ -660,7 +660,7 @@ td:first-child input[type="checkbox"] {
             <th style="width:220px">tên kh</th>
             <th style="width:150px" class="right">tổng tiền</th>
             <th class="col-trang-thai" style="width:200px;">trạng thái</th>
-            <th class="col-ngay-xn">ngày check đơn</th>
+            <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
             <th class="col-nv-gl">nhân viên giao</th>
             <th style="width:120px">gửi tin</th>
@@ -751,8 +751,8 @@ td:first-child input[type="checkbox"] {
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_hang,id_trang_thai,ma_vd,thong_tin_trang_thai,nv_quet:thong_tin_nhan_vien->>ten_nv';
-// Chỉ lấy ten_nv từ JSON, không tải toàn bộ thong_tin_nhan_vien.
+const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_hang,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet';
+// Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
 }
@@ -769,7 +769,7 @@ function statusId(label){
   return entry[0];
 }
 function statusLabel(row){
-  return row?.thong_tin_trang_thai?.trang_thai || STATUS_CATALOG.find(([id])=>id===String(row?.id_trang_thai??''))?.[1] || '';
+  return String(row?.trang_thai ?? '').trim();
 }
 async function readOrderFromView(ma){
   const {data,error}=await supa.from(READ_VIEW).select(VIEW_COLS).eq('ma_hd',ma).maybeSingle();
@@ -1241,12 +1241,12 @@ async function checkAndOpenByScan(code){
     const qs = new URLSearchParams({ ma_hd: data.ma_hd });
 
     const { data: detail, error: detailError } = await supa.from(READ_VIEW)
-      .select('id_trang_thai')
+      .select('id_trang_thai,id_trang_thai_giao_hang')
       .eq('ma_hd', data.ma_hd)
       .maybeSingle();
 
     if(detailError) throw detailError;
-    if (detail?.id_trang_thai === '05') {
+    if (detail?.id_trang_thai === '05' || detail?.id_trang_thai_giao_hang === '05') {
       showSlideBanner('⚠️ Đơn hàng này đã bị hủy — không thể mở chi tiết.', 'err');
       setScanMsg('err', 'Đơn hàng đã hủy');
       return;
@@ -1429,12 +1429,12 @@ async function updateOrderStatusFromDropdown(selectEl){
       await reload();
     }
 
-    showSlideBanner(
-      newStatus
-        ? `✅ Đã đổi trạng thái: ${newStatus}`
-        : '✅ Đã bỏ trạng thái',
-      'ok'
-    );
+    const confirmed = await readOrderFromView(ma_hd);
+    if (statusLabel(confirmed) !== newStatus) {
+      showSlideBanner('⚠️ Đã lưu don_hang; trạng thái hiển thị lấy từ lịch sử giao_hang nên chưa đổi.', 'err');
+    } else {
+      showSlideBanner(newStatus ? `✅ Đã đổi trạng thái: ${newStatus}` : '✅ Đã bỏ trạng thái', 'ok');
+    }
   }catch(e){
     // Nếu lỗi: trả lại trạng thái cũ + màu cũ
     selectEl.value = oldStatus;
@@ -1487,6 +1487,11 @@ async function markDaGiao(ma_hd, btnEl){
     }
     if (btnEl){ btnEl.style.display = 'none'; }
 
+    const confirmed = await readOrderFromView(ma_hd);
+    if (confirmed?.id_trang_thai_giao_hang !== statusId('Giao thành công')) {
+      showSlideBanner('⚠️ Đã lưu don_hang; lịch sử giao_hang chưa xác nhận giao thành công.', 'err');
+      return;
+    }
     showSlideBanner('✅ Đã cập nhật: Giao thành công', 'ok');
     try{
       if (typeof pushNotify === 'function'){
@@ -1866,7 +1871,7 @@ function renderStatusFilterOptions(statusList){
 }
 
 async function fetchDistinctStatuses(qtxt, from, to){
-  let q = supa.from(READ_VIEW).select('id_trang_thai,thong_tin_trang_thai');
+  let q = supa.from(READ_VIEW).select('id_trang_thai_giao_hang,trang_thai');
   if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
   const lo=toISOStart(from), hi=toISONextStart(to);
   if(lo) q=q.gte('ngay',lo);
@@ -1879,7 +1884,9 @@ async function fetchDistinctStatuses(qtxt, from, to){
 }
 
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
+let reloadVersion = 0;
 async function reload(){
+  const version = ++reloadVersion;
   const tb=document.getElementById('tbody');
   if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
@@ -1904,21 +1911,23 @@ async function reload(){
   }
 
   if (FILTER_STATUS) {
-    q = q.eq('id_trang_thai', statusId(FILTER_STATUS));
+    q = q.eq('id_trang_thai_giao_hang', statusId(FILTER_STATUS));
   }
 
-  q = q.order('ngay',{ascending:false});
+  q = q.order('ngay',{ascending:false}).order('id',{ascending:false});
 
   const { from: rFrom, to: rTo } = getPageRange();
 
   let data, count;
   try{
     const res = await q.range(rFrom, rTo).throwOnError();
+    if (version !== reloadVersion) return;
     data  = res.data || [];
     count = res.count ?? 0;
     setTotalCount(count);
     setState(true,'sẵn sàng');
   }catch(err){
+    if (version !== reloadVersion) return;
     setState(false,'lỗi');
     if(tb) tb.innerHTML=`<tr><td colspan="11" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
@@ -1941,7 +1950,7 @@ async function reload(){
     const selCls  = checked ? ' is-selected' : '';
 
     return `
-      <tr class="${selCls}" data-ma="${maRaw}" data-kh="${esc(r.ma_kh||'')}"
+      <tr class="${selCls}" data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}"
           data-xacnhan="${esc(getScannerName(r))}"
           data-dong="${esc(r.nv_dong_hang||'')}"
           data-prepdate="${esc(r.ngay_chuan_bi_don||'')}"
@@ -1958,7 +1967,7 @@ async function reload(){
         <td data-cell="trang_thai">${renderStatusCell(maRaw, statusLabel(r))}</td>
 
         <td data-cell="ngay_xn" class="col-ngay-xn" style="min-width:180px;white-space:nowrap">
-          ${fmtDateHTML(r.ngay_check_don)}
+          ${fmtDateHTML(r.ngay_trang_thai)}
         </td>
 
         <td data-cell="nv_quet" class="col-nv-xn">${esc(getScannerName(r))}</td>
@@ -2176,7 +2185,7 @@ async function init(){
     if (cTen)     cTen.textContent   = (r.ten_kh||'');
     if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
     if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, statusLabel(r));
-    if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_check_don);
+    if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_trang_thai);
     if (cNVXN)    cNVXN.textContent  = getScannerName(r);
     if (inputNVDH)  inputNVDH.value  = (r.nv_dong_hang||'');
 
@@ -2195,6 +2204,8 @@ async function init(){
 
   // Cho các handler bên ngoài init() gọi được hàm cập nhật dòng.
   window.updateRowFromRecord = updateRowFromRecord;
+
+  const refreshHistory = debounce(() => reload(), 500);
 
   function setupRealtime(){
     if (!supa) return false;
@@ -2228,6 +2239,7 @@ async function init(){
           }
         }catch(e){ console.warn('Realtime error:', e); }
       })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'giao_hang' }, () => refreshHistory())
       .subscribe(() => {});
     window.__DON_HANG_RT_CH__ = ch;
     return true;
@@ -2250,8 +2262,9 @@ async function init(){
 /* ================== NHẬN TÍN HIỆU TỪ FORM CON ================== */
 window.addEventListener('message', (ev) => {
   const msg = (ev && ev.data) || {};
-  if (msg.type === 'close-overlay') {
+  if (msg.type === 'close-overlay' && ev.origin === location.origin && ev.source === document.getElementById('detailFrame')?.contentWindow) {
     closeOverlay();
+    reload();
     try {
       const list = document.getElementById('notifyList');
       if (list) {
