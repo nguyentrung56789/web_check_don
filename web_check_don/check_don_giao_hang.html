@@ -192,7 +192,7 @@ tr.show-spin .kiem-input::-webkit-inner-spin-button{
       </div>
       <div class="kv"><div class="k">địa chỉ:</div><div class="v lower" id="v_dc">—</div></div>
       <div class="kv"><div class="k">tổng tiền hd:</div><div class="v" id="v_tong">—</div></div>
-      <div id="state" class="stat" style="margin-top:6px">Supabase: <b class="ok">đang tải…</b></div>
+      <div id="state" class="stat" style="margin-top:6px"><b class="ok">đang tải…</b></div>
     </div>
 
     <div class="box">
@@ -262,7 +262,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 function getParam(n){return new URLSearchParams(location.search).get(n)||''}
 function money(v){try{return Number(v).toLocaleString('vi-VN')}catch{return v??''}}
 function setSBState(ok,msg){
-  document.getElementById('state').innerHTML=`Supabase: <b class="${ok?'ok':'err'}">${esc(msg)}</b>`;
+  const el=document.getElementById('state');
+  el.textContent=String(msg || '');
+  el.style.color=ok?'var(--ok)':'var(--muted)';
+  el.setAttribute('role','status');
 }
 
 /* ===== Supabase client ===== */
@@ -416,8 +419,8 @@ function updateButtonsState(){
     const kiem=Number(tr.querySelector('.kiem-input').value)||0;
     return kiem===qty;
   });
-  document.getElementById('btnConfirm').disabled=!allMatch;
-  document.getElementById('btnShip').disabled=!allMatch;
+  document.getElementById('btnConfirm').disabled=IS_SUBMITTING||!allMatch;
+  document.getElementById('btnShip').disabled=IS_SUBMITTING||!allMatch;
 }
 
 function decorateRow(tr, qty, kiem){
@@ -485,6 +488,7 @@ async function loadOrderInfo(){
     document.getElementById('v_dc').textContent=data.dia_chi||'—';
     document.getElementById('v_tong').textContent=data.tong_tien!=null?money(data.tong_tien):'—';
     setSBState(true,'sẵn sàng');
+    return true;
   }catch(e){
     setSBState(false,e.message||e);
   }
@@ -613,35 +617,60 @@ function ensureAllMatched(states){
   };
 }
 
-/* ===== Ghi DB ===== */
+/* ===== Ghi DB: sử dụng mã trạng thái và lịch sử quét ===== */
+function nowVNHistory(){
+  return new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
+}
+async function getLoggedEmployee(supa){
+  let ma='';
+  for(const [storage,key] of [[sessionStorage,'nv_ctx'],[localStorage,'nv']]){
+    try{ma=String(JSON.parse(storage.getItem(key)||'{}').ma_nv??'').trim();}catch(_){}
+    if(ma) break;
+  }
+  if(!ma) throw new Error('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.');
+  const {data,error}=await supa.from(EMP_TABLE).select('id_nv,ten_nv')
+    .eq('ma_nv',ma).eq('hoat_dong',true).limit(2);
+  if(error) throw error;
+  if(data?.length!==1 || data[0].id_nv==null || String(data[0].id_nv).trim()==='')
+    throw new Error('Không xác định được id_nv của nhân viên đăng nhập.');
+  return {id:String(data[0].id_nv),name:String(data[0].ten_nv||'')};
+}
 async function writeUpdates(states,nvConfirmName,nvShipName){
   const supa=await getClient();
   const ma_hd=getParam('ma_hd').trim();
-
+  const employee=await getLoggedEmployee(supa);
+  if(!ma_hd || !states.length || states.some(s=>s.qty!==s.kiem))
+    throw new Error('Thông tin kiểm hàng chưa hợp lệ.');
+  if(new Set(states.map(s=>s.ma)).size!==states.length)
+    throw new Error('Có mã hàng trùng trong chi tiết. Cần kiểm tra trước khi lưu.');
+  const {data:order,error:orderError}=await supa.from('don_hang')
+    .select('id,id_trang_thai').eq('ma_hd',ma_hd).single();
+  if(orderError) throw orderError;
+  const cur=String(order.id_trang_thai??'').trim();
+  if(cur && cur!=='01') throw new Error('Đơn đã có trạng thái '+cur+'. Không ghi đè về Đã kiểm đơn.');
+  const {data:history,error:historyError}=await supa.from('sql_giao_hang')
+    .select('id_trang_thai').eq('ma_hd',ma_hd).maybeSingle();
+  if(historyError) throw historyError;
+  if(history && history.id_trang_thai!=='01') throw new Error('Đơn đã có lịch sử trạng thái cao hơn 01.');
   const lineResults=await Promise.all(states.map(s=>
-    supa.from('don_hang_chitiet')
-      .update({so_luong_kiem:s.kiem})
-      .eq('ma_hd',ma_hd)
-      .eq('ma_h',s.ma)
-      .select('ma_hd,ma_h')
+    supa.from('don_hang_chitiet').update({so_luong_kiem:s.kiem})
+      .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
   ));
-
-  const affected=lineResults.reduce((n,r)=>n+((r.data&&r.data.length)||0),0);
-  if(affected!==states.length){
-    throw new Error(`chỉ cập nhật được ${affected}/${states.length} dòng (kiểm tra RLS/ma_hd/ma_h).`);
-  }
-
-  const upd = {
-    nv_check_don: nvConfirmName,
-    ngay_check_don: new Date().toISOString(),
-    trang_thai: 'Đã kiểm đơn'
-  };
-
-  if (nvShipName) upd.nv_giao_hang = nvShipName;
-
-  const {data,error}=await supa.from('don_hang').update(upd).eq('ma_hd',ma_hd).select('ma_hd');
+  for(const r of lineResults){if(r.error) throw r.error; if(r.data?.length!==1) throw new Error('Không xác nhận được cập nhật đúng một dòng hàng.');}
+  const upd={nv_check_don:employee.name||nvConfirmName,ngay_check_don:new Date().toISOString(),id_trang_thai:'01'};
+  if(nvShipName) upd.nv_giao_hang=nvShipName;
+  let q=supa.from('don_hang').update(upd).eq('id',order.id);
+  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
+  const {data,error}=await q.select('ma_hd');
   if(error) throw error;
-  if(!data || !data.length) throw new Error('không tìm thấy đơn để cập nhật.');
+  if(data?.length!==1) throw new Error('Đơn hàng đã thay đổi hoặc không có quyền cập nhật.');
+  if(!history){
+    const {error:logError}=await supa.from('giao_hang').insert({
+      ma_hd,id_trang_thai:'01',ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
+    });
+    if(logError) throw new Error('Đã lưu kiểm đơn nhưng chưa ghi được lịch sử giao hàng: '+logError.message);
+  }
+  return employee;
 }
 
 /* ===== Đóng form ===== */
@@ -656,16 +685,6 @@ function closeChildForm(){
 function callWebhookSilent(params){
   const base='https://dhsybbqoe.datadex.vn/webhook/xac-nhan-don-hang';
   const url = `${base}?` + new URLSearchParams(params).toString();
-
-  try{
-    const img=new Image(1,1);
-    img.style.position='absolute';
-    img.style.opacity='0';
-    img.style.pointerEvents='none';
-    img.src=url+'&_='+Date.now();
-    img.onload=img.onerror=()=>{try{img.remove();}catch(_){}}; 
-    document.body.appendChild(img);
-  }catch(_){}
 
   try{
     fetch(url,{method:'GET',mode:'no-cors',keepalive:true}).catch(()=>{});
@@ -751,19 +770,20 @@ function bindItemsUI(){
       return;
     }
 
+    updateButtonsState();
     try{
-      await writeUpdates(states,nvConfirm,nvShip||null);
+      const employee=await writeUpdates(states,nvConfirm,nvShip||null);
 
       const params={
         ma_hd:getParam('ma_hd').trim(),
         id_xac_nhan:getEmpIdByName(nvConfirm),
-        ten_xac_nhan:nvConfirm,
+        ten_xac_nhan:employee.name||nvConfirm,
         id_giao_hang:getEmpIdByName(nvShip),
         ten_giao_hang:nvShip
       };
       callWebhookSilent(params);
 
-      setSBState(true,'xác nhận thành công ✓ (đã gửi webhook)');
+      setSBState(true,'Xác nhận thành công ✓');
 
       try {
         const target = window.opener || window.parent;
@@ -774,17 +794,19 @@ function bindItemsUI(){
             action,
             ma_hd: getParam('ma_hd').trim(),
             nv: action === 'ship' ? nvShip : nvConfirm,
-            status: action === 'ship' ? 'Đang giao hàng' : undefined
-          }, '*');
-          target.postMessage({ type: 'close-overlay' }, '*');
+            status: 'Đã kiểm đơn'
+          }, location.origin);
+          target.postMessage({ type: 'close-overlay' }, location.origin);
         }
       } catch (_) {}
 
       setTimeout(()=>{ try{ closeChildForm(); }catch(_){} }, 80);
     }catch(err){
-      setSBState(false,'lỗi khi cập nhật: '+(err.message||err));
+      console.error('[CHECK_DON]',err);
+      setSBState(false,'Chưa hoàn tất xác nhận. '+(err.code ? 'Vui lòng kiểm tra quyền hoặc kết nối dữ liệu.' : (err.message||err)));
     }finally{
       IS_SUBMITTING = false;
+      updateButtonsState();
     }
   });
 
@@ -809,9 +831,16 @@ function bindItemsUI(){
 
 /* ===== Init ===== */
 document.addEventListener('DOMContentLoaded', async ()=>{
-  await loadOrderInfo();
+  if(!await loadOrderInfo()) return;
   await fillEmployees();
-  prefillNhanVienXacNhanFromParent();
+  try {
+    const employee=await getLoggedEmployee(await getClient());
+    const ip=document.getElementById('nvConfirm');
+    ip.value=employee.name;
+    ip.readOnly=true;
+    ip.removeAttribute('list');
+    ip.classList.add('locked');
+  } catch(e) {setSBState(false,e.message||e);return;}
   bindItemsUI();
   setupScanFocus();
   await loadOrderLines();
