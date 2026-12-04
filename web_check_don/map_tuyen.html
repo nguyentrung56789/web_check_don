@@ -2,7 +2,6 @@
 
 
 
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -291,7 +290,11 @@
         right: 9px;
       }
     }
-  </style>
+  
+#routeOpen{font:700 13px Arial;color:white;background:#2563eb;width:auto;border-radius:20px;padding:0 12px;min-height:44px;box-shadow:0 3px 12px #0003;cursor:pointer;border:0}
+#routePanel{position:fixed;inset:auto 10px 35px auto;width:min(360px,calc(100vw - 20px));max-height:65vh;overflow:auto;z-index:1800;background:white;border:1px solid #d1d5db;border-radius:12px;padding:12px;box-shadow:0 6px 25px #0003;font:13px Arial;color:#172033}
+#routePanel[hidden]{display:none}#routePanel button,#routePanel a{font:inherit;padding:9px;border:1px solid #d1d5db;border-radius:7px;background:white;cursor:pointer;color:#172033;text-decoration:none}#routePanel a{display:block;background:#2563eb;color:white;text-align:center;font-weight:bold;margin-top:8px}#routeList{padding-left:25px;margin:8px 0}#routeList li{padding:4px 0}#routePanel header{display:flex;justify-content:space-between;align-items:center;gap:8px}#routePanel p{margin:8px 0;line-height:1.4}
+</style>
 </head>
 
 <body>
@@ -301,7 +304,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V7 ✓
+    OPENSTREETMAP V8 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -371,6 +374,7 @@
 
   <!-- Nút bên phải -->
   <div id="rightBtns">
+<button id="routeOpen" type="button">🧭 Chỉ đường</button>
 
     <button
       class="mapBtn"
@@ -391,7 +395,12 @@
   </div>
 
   <!-- Bảng cấu hình -->
-  <div id="mapConfigPanel" hidden>
+  <section id="routePanel" hidden aria-label="Tuyến giao hàng">
+<header><b>Tuyến giao hàng</b><button id="routeClose" type="button">Đóng ×</button></header>
+<p id="routeInfo" role="status"></p><ol id="routeList"></ol><div id="routeLinks"></div>
+<button id="routeRefresh" type="button">Tính lại từ GPS</button>
+</section>
+<div id="mapConfigPanel" hidden>
 
     <b>Cấu hình bản đồ</b>
 
@@ -465,14 +474,14 @@
 'use strict';
 
 /* ===================================================
-   OPENSTREETMAP V7
+   OPENSTREETMAP V8
    Không dùng CARTO
    Không cần API KEY
    Không gọi map_tuyen.js cũ
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V7_20261204'
+  '✅ ĐANG CHẠY OPENSTREETMAP V8_20261204'
 );
 
 /* ================= CONFIG ================= */
@@ -914,7 +923,7 @@ function popupHTML(p) {
     ) +
 
     `<div style="margin-top:7px">` +
-    `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coord)}" target="_blank" rel="noopener">Google Maps</a> · ` +
+    `<a href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(coord)}&travelmode=driving&dir_action=navigate" target="_blank" rel="noopener">Google Maps</a> · ` +
     `<a href="https://maps.apple.com/?daddr=${encodeURIComponent(coord)}" target="_blank" rel="noopener">Apple Maps</a>` +
     `</div>`
   );
@@ -930,6 +939,7 @@ function getReferencePoint() {
 }
 
 function rankMarkers() {
+  if (!$('routePanel').hidden && $('routeLinks').children.length) return;
   const ref = getReferencePoint();
 
   const ordered = [...state.shown].sort(
@@ -1024,6 +1034,8 @@ function passesQuery(p, q) {
 /* ================= LỌC VÀ HIỂN THỊ ================= */
 
 function filterAndDraw(autoFit = true) {
+  clearDeliveryRoute();
+  $('routeRefresh').disabled=false;
   state.group.clearLayers();
   state.routes.clearLayers();
   state.nearLabels.clearLayers();
@@ -1797,7 +1809,77 @@ function updateUI() {
 
 /* ================= GẮN SỰ KIỆN ================= */
 
+
+/* Chỉ đường Google Maps: xếp gần nhất liên tiếp theo khoảng cách đường chim bay. */
+let routeGeneration = 0;
+let routeBusy = false;
+function clearDeliveryRoute(){
+  routeGeneration++;
+  routeBusy=false;
+  $('routePanel').hidden=true;
+  $('routeLinks').replaceChildren();
+  $('routeOpen').disabled=false;
+}
+function orderedDelivery(points, origin){
+  const pending=[...points], result=[];
+  let current=origin;
+  while(pending.length){
+    let best=0;
+    for(let i=1;i<pending.length;i++) if(distance(current,pending[i])<distance(current,pending[best])) best=i;
+    current=pending.splice(best,1)[0];result.push(current);
+  }
+  return result;
+}
+function directionsUrl(origin, stops){
+  const coord=p=>`${p.lat},${p.lng}`;
+  const u=new URL('https://www.google.com/maps/dir/');
+  u.searchParams.set('api','1');
+  u.searchParams.set('origin',coord(origin));
+  u.searchParams.set('destination',coord(stops[stops.length-1]));
+  if(stops.length>1)u.searchParams.set('waypoints',stops.slice(0,-1).map(coord).join('|'));
+  u.searchParams.set('travelmode','driving');
+  u.searchParams.set('dir_action','navigate');
+  return u.href;
+}
+function planDelivery(){
+  if(routeBusy)return;
+  if(!state.shown.length){alert('Không có khách hàng đang hiển thị.');return;}
+  if(state.shown.length>100){alert('Hãy lọc tối đa 100 khách hàng trước khi lập tuyến.');return;}
+  if(!navigator.geolocation){alert('Thiết bị không hỗ trợ GPS.');return;}
+  const version=++routeGeneration;
+  const snapshot=[...state.shown];
+  $('routePanel').hidden=false;
+  $('routeInfo').textContent='Đang lấy GPS hiện tại…';
+  $('routeLinks').replaceChildren();$('routeList').replaceChildren();
+  routeBusy=true;$('routeOpen').disabled=true;$('routeRefresh').disabled=true;
+  const finish=()=>{routeBusy=false;$('routeOpen').disabled=false;$('routeRefresh').disabled=false;};
+  navigator.geolocation.getCurrentPosition(pos=>{
+    if(version!==routeGeneration)return;
+    const origin={lat:pos.coords.latitude,lng:pos.coords.longitude};
+    const ordered=orderedDelivery(snapshot,origin);
+    ordered.forEach((p,i)=>{
+      const li=document.createElement('li');li.textContent=p.name||p.code; $('routeList').append(li);
+      p.marker?.setIcon(pinIcon(i+1,i===0?'#22c55e':markerColor(p)));
+    });
+    $('routeInfo').textContent=`${ordered.length} khách · Xếp gần nhất liên tiếp theo khoảng cách thẳng. Google Maps tính đường đi thực tế. Mở từng chặng theo thứ tự.`;
+    let start=origin;
+    for(let i=0;i<ordered.length;i+=4){
+      const stops=ordered.slice(i,i+4);
+      const a=document.createElement('a');a.href=directionsUrl(start,stops);a.target='_blank';a.rel='noopener noreferrer';
+      a.textContent=`Google Maps · ${ordered.length<=4?'Bắt đầu dẫn đường':`Chặng ${Math.floor(i/4)+1} (${i+1}–${i+stops.length})`}`;
+      $('routeLinks').append(a);start=stops[stops.length-1];
+    }
+    finish();
+  },err=>{
+    if(version!==routeGeneration)return;
+    $('routeInfo').textContent='Không lấy được GPS: '+err.message+'. Hãy cấp quyền vị trí rồi bấm Tính lại từ GPS.';finish();
+  },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+}
+
 function bindUI() {
+  $('routeOpen').onclick=planDelivery;
+  $('routeRefresh').onclick=planDelivery;
+  $('routeClose').onclick=()=>{clearDeliveryRoute();$('routeRefresh').disabled=false;rankMarkers();};
   const debounce = (fn, ms = 250) => {
     let t;
 
