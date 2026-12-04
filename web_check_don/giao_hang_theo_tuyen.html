@@ -5,6 +5,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -54,7 +55,7 @@ h1{margin:0;font-size:18px;font-weight:700}
 .muted{color:var(--muted)}
 .bar{
   display:grid;
-  grid-template-columns:minmax(0,1fr) repeat(6,auto);
+  grid-template-columns:minmax(0,1fr) repeat(5,auto);
   gap:8px;
   align-items:center;
 }
@@ -244,7 +245,6 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
 <body>
 <main class="card">
   <h1>Giao hàng theo tuyến</h1>
-  <div class="muted view-name">View: <b>sql_giao_hang_đi_tuyen</b></div>
 
   <div class="bar">
     <input id="q" placeholder="Tìm mã hóa đơn / khách hàng / điện thoại" disabled>
@@ -252,7 +252,6 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
     <button id="filter" type="button" aria-pressed="false" disabled>Lọc đã chọn</button>
     <button id="viewMap" type="button" disabled>Xem bản đồ</button>
     <button id="clear" type="button" disabled>Bỏ chọn tất cả</button>
-    <button id="reload" type="button" disabled>Tải lại</button>
     <span id="count" class="muted">Đã chọn: 0</span>
   </div>
 
@@ -384,7 +383,7 @@ function render(){
 }
 async function load(){
   if(!client)return;
-  const rid=++requestId;busy=true;$('reload').disabled=true;$('filter').disabled=true;message('Đang tải dữ liệu…');
+  const rid=++requestId;busy=true;$('filter').disabled=true;message('Đang tải dữ liệu…');
   rows=[];render();
   try{
     const search=$('q').value.trim();
@@ -404,7 +403,7 @@ async function load(){
     if(!onlySelected){for(const r of rows){if(selected.has(key(r)))chosenRows.set(key(r),r);}}
     message('Đã tải '+rows.length+' dòng.');
   }catch(e){if(rid===requestId)message('Lỗi tải dữ liệu: '+(e.message||e),true);}
-  finally{if(rid===requestId){busy=false;$('reload').disabled=false;$('filter').disabled=false;$('q').disabled=false;render();}}
+  finally{if(rid===requestId){busy=false;$('filter').disabled=false;$('q').disabled=false;render();}}
 }
 function goPage(n){page=Math.max(1,Math.min(pageCount(),Math.trunc(Number(n)||1)));load();}
 $('first').onclick=()=>goPage(1);$('prev').onclick=()=>goPage(page-1);$('next').onclick=()=>goPage(page+1);$('last').onclick=()=>goPage(pageCount());$('pageInput').onchange=()=>goPage($('pageInput').value);
@@ -559,7 +558,6 @@ $('all').addEventListener('change',()=>{
   }
   if(onlySelected)load();else render();
 });
-$('reload').addEventListener('click',load);
 (async()=>{
   try{
     if(typeof window.checkLogin!=='function')throw new Error('Không tìm thấy check_login.js.');
