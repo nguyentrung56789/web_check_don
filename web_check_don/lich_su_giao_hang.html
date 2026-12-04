@@ -1,0 +1,80 @@
+
+
+
+
+
+
+
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lịch sử giao hàng</title>
+<script src="./js/internal_key.js"></script>
+<script src="./js/cod_config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script src="./js/check_login.js"></script>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial,sans-serif;padding:20px}.card{max-width:1000px;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}h1{font-size:23px;margin:0 0 10px}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.muted{color:var(--muted)}#ma{color:var(--brand)}button{border:1px solid var(--line);background:#13244a;color:var(--txt);border-radius:9px;padding:9px 13px;cursor:pointer;font-weight:600}button:disabled{opacity:.6;cursor:wait}.grid{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;min-width:420px}th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#0f2b5a;color:#cfe7ff}td:nth-child(2){white-space:nowrap}.status{font-weight:600;color:#79c7ff}.time{color:#fbbf24;font-weight:600}#msg{margin:12px 0 0;white-space:pre-wrap}.error{color:#ff9a9a}@media(max-width:600px){body{padding:8px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<main class="card">
+<h1>Lịch sử giao hàng</h1>
+<div class="bar"><div>Mã hóa đơn: <strong id="ma"></strong></div><button id="reload" type="button" disabled>⟳ Tải lại</button></div>
+<div class="grid"><table><thead><tr><th>Trạng thái</th><th>Ngày</th><th>NV quét</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p>
+</main>
+<script>
+'use strict';
+const ma = (new URLSearchParams(location.search).get('ma_hd') || '').trim();
+const $ = id => document.getElementById(id);
+$('ma').textContent = ma || '—';
+let client;
+function message(text, error=false){$('msg').textContent=text;$('msg').className=error?'error':'muted';}
+function formatDate(value){
+  if(!value) return '—';
+  const d=new Date(value); if(Number.isNaN(d.getTime())) return String(value);
+  const parts=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);
+  const get=k=>parts.find(p=>p.type===k)?.value||'';
+  return `${get('day')}-${get('month')}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')}`;
+}
+function cell(tr,value,cls){const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);if(cls)td.className=cls;tr.append(td);}
+async function load(){
+  $('reload').disabled=true;$('rows').replaceChildren();message('Đang tải lịch sử…');
+  try{
+    const {data,error}=await client.from('sql_giao_hang').select('*').eq('ma_hd',ma).order('ngay_trang_thai',{ascending:false,nullsFirst:false});
+    if(error)throw error;
+    for(const r of data||[]){const tr=document.createElement('tr');cell(tr,r.trang_thai||r.thong_tin_trang_thai?.trang_thai||r.id_trang_thai,'status');cell(tr,formatDate(r.ngay_trang_thai),'time');cell(tr,r.nv_quet||r.ten_nv||r['nv_quét']);$('rows').append(tr);}
+    message(data?.length?`${data.length} bản ghi`:'Chưa có lịch sử giao hàng cho hóa đơn này.');
+  }catch(e){message('Không tải được lịch sử: '+(e.message||e),true);}finally{$('reload').disabled=false;}
+}
+(async()=>{
+  try{
+    if(!ma)throw new Error('Thiếu mã hóa đơn (ma_hd).');
+    if(typeof window.checkLogin!=='function')throw new Error('Không tìm thấy check_login.js.');
+    if(!await window.checkLogin())return;
+    // Dùng client của trang kiểm đơn nếu mở cùng nguồn trong popup.
+    if(window.parent!==window){try{client=window.parent.supa;}catch{}}
+    if(!client){
+      const q=new URLSearchParams(location.search);
+      let base=q.get('apiBase')||location.origin;
+      if(!q.get('apiBase')&&/localhost|127\.0\.0\.1/.test(location.hostname)&&location.port!=='3000')base='http://localhost:3000';
+      const response=await fetch(base.replace(/\/+$/,'')+'/api/getConfig',{headers:{'x-internal-key':typeof window.getInternalKey==='function'?window.getInternalKey():''}});
+      if(!response.ok)throw new Error('Không lấy được cấu hình ('+response.status+').');
+      const {url,anon}=await response.json();if(!url||!anon)throw new Error('Thiếu url/anon trong cấu hình.');
+      client=window.supabase.createClient(url,anon);
+    }
+    $('reload').addEventListener('click',load);await load();
+  }catch(e){message(e.message||String(e),true);}
+})();
+</script>
+</body>
+</html>
+
+
+
+
