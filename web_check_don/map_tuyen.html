@@ -2,6 +2,11 @@
 
 
 
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -397,7 +402,7 @@
   <!-- Bảng cấu hình -->
   <section id="routePanel" hidden aria-label="Tuyến giao hàng">
 <header><b>Tuyến giao hàng · OSRM</b><button id="routeClose" type="button">Đóng ×</button></header>
-<p id="routeInfo" role="status"></p><ol id="routeList"></ol>
+<p id="routeInfo" role="status"></p><ol id="routeList"></ol><div id="googleRoutes" hidden><b>Google Maps nhiều điểm</b><div id="googleLinks"></div><p style="font-size:11px;color:#64748b">Kiểm tra đủ điểm dừng trước khi bấm Bắt đầu. Nếu thiếu điểm, sử dụng chỉ đường nội bộ.</p></div>
 <button id="routeRefresh" type="button">Tính lại từ GPS</button><p style="font-size:11px;color:#64748b">Tuyến ô tô được tính qua dịch vụ OSRM công cộng; tọa độ GPS và điểm giao được gửi tới dịch vụ. Chưa tự đổi tuyến khi đi sai đường.</p>
 </section>
 <div id="mapConfigPanel" hidden>
@@ -1807,6 +1812,30 @@ function updateUI() {
 /* Chỉ đường nội bộ: xếp gần nhất liên tiếp theo khoảng cách đường chim bay. */
 let routeGeneration = 0;
 let routeBusy = false;
+function googleMultiUrl(origin, stops){
+  const coord=p=>`${Number(p.lat).toFixed(7)},${Number(p.lng).toFixed(7)}`;
+  const url=new URL('https://www.google.com/maps/dir/');
+  url.searchParams.set('api','1');
+  url.searchParams.set('origin',coord(origin));
+  url.searchParams.set('destination',coord(stops[stops.length-1]));
+  url.searchParams.set('travelmode','driving');
+  if(stops.length>1)url.searchParams.set('waypoints',stops.slice(0,-1).map(coord).join('|'));
+  return url.href;
+}
+function renderGoogleRoutes(origin, ordered){
+  const box=$('googleLinks');box.replaceChildren();
+  $('googleRoutes').hidden=!ordered.length;
+  for(let i=0;i<ordered.length;i+=4){
+    const stops=ordered.slice(i,i+4);
+    const start=i===0?origin:ordered[i-1];
+    const a=document.createElement('a');
+    a.href=googleMultiUrl(start,stops);a.target='_blank';a.rel='noopener noreferrer';
+    a.textContent=ordered.length<=4?`Mở Google Maps (${stops.length} khách)`:`Google Maps · Chặng ${Math.floor(i/4)+1} · Khách ${i+1}–${i+stops.length}`;
+    box.append(a);
+  }
+}
+function resetGoogleRoutes(){ $('googleRoutes').hidden=true; $('googleLinks').replaceChildren(); }
+
 let deliveryLine = null, deliveryAbort = null;
 // Đổi sang máy chủ OSRM riêng khi triển khai chính thức.
 const ROUTING_BASE = 'https://routing.openstreetmap.de/routed-car';
@@ -1820,7 +1849,7 @@ function clearDeliveryRoute(){
   removeDeliveryLine();
   routeBusy=false;
   $('routePanel').hidden=true;
-  $('routeList').replaceChildren();
+  $('routeList').replaceChildren();resetGoogleRoutes();
   $('routeOpen').disabled=false;
 }
 function orderedDelivery(points, origin){
@@ -1843,13 +1872,14 @@ function planDelivery(){
   const snapshot=[...state.shown];
   $('routePanel').hidden=false;
   $('routeInfo').textContent='Đang lấy GPS hiện tại…';
-  $('routeList').replaceChildren();
+  $('routeList').replaceChildren();resetGoogleRoutes();
   routeBusy=true;$('routeOpen').disabled=true;$('routeRefresh').disabled=true;
   const finish=()=>{routeBusy=false;$('routeOpen').disabled=false;$('routeRefresh').disabled=false;};
   navigator.geolocation.getCurrentPosition(async pos=>{
     if(version!==routeGeneration)return;
     const origin={lat:pos.coords.latitude,lng:pos.coords.longitude};
     const ordered=orderedDelivery(snapshot,origin);
+    renderGoogleRoutes(origin,ordered);
     ordered.forEach((p,i)=>{
       const li=document.createElement('li');li.textContent=p.name||p.code; $('routeList').append(li);
       p.marker?.setIcon(pinIcon(i+1,i===0?'#22c55e':markerColor(p)));
