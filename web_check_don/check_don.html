@@ -1,5 +1,4 @@
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -560,6 +559,73 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
 <style>
 .history-link{color:var(--brand);font-weight:600;text-decoration:none;white-space:nowrap}.history-link:hover{text-decoration:underline}
 </style>
+
+<style id="compact-responsive">
+/* Giao diện nhỏ gọn, co giãn theo màn hình; giữ nguyên theme tối. */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;overflow:hidden}
+body{font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+.wrap,.wrap.full{height:100vh;height:100dvh;max-width:none!important;width:100%;padding:10px;margin:0;min-width:0}
+.card{min-height:0;height:100%;min-width:0;padding:12px;border-radius:12px;gap:8px;overflow:hidden}
+h1{font-size:18px;line-height:1.4;margin:0;padding-right:210px;min-height:28px}
+input,button,select{font:inherit}
+input,button{padding:7px 9px;border-radius:8px}
+button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
+.scan-row,.top{margin:0;gap:6px;min-width:0}
+#scan{font-size:14px;padding:9px 10px;border-radius:9px;min-width:0;width:100%}
+#scan::placeholder{font-size:13px}
+#scanMsg{margin:0!important;font-size:12px}#scanMsg:empty{display:none}
+#q{min-width:0;width:100%;padding:8px 10px}
+#sbState{gap:6px;font-size:12px;margin:0;min-width:0}
+#sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
+#capDate,#filterTrangThai,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
+.inline-label{font-size:12px}
+.grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
+.grid table{width:100%;min-width:0;table-layout:fixed}
+.grid thead th{font-size:12px;padding:7px 6px;line-height:1.25;white-space:normal;text-transform:none}
+.grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
+.grid th,.grid td{min-width:0!important;max-width:none!important}
+.grid th:nth-child(1){width:11%!important}.grid th:nth-child(2){width:9%!important}.grid th:nth-child(3){width:11%!important}.grid th:nth-child(4){width:19%!important}.grid th:nth-child(5){width:10%!important}.grid th:nth-child(6){width:15%!important}.grid th:nth-child(7){width:11%!important}.grid th:nth-child(8){width:7%!important}.grid th:nth-child(9){width:7%!important}
+.grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
+.status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
+.history-link{white-space:normal;font-size:12px}
+#pager{padding:6px 8px;gap:6px!important;margin-top:0!important;font-size:11px;flex-shrink:0}
+#pager>div{gap:6px!important;flex-wrap:wrap}#pager .btn-action{padding:5px 8px;font-size:11px;border-radius:6px}#pgSize{height:28px}
+#userBar{top:17px;right:22px;padding:0;max-width:175px}#userToggle{max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#userMenu{position:absolute;right:0;top:100%;background:var(--panel);padding:4px;border-radius:8px}#userMenu[hidden]{display:none!important}
+#notifyBell{--bell-size:30px;width:30px;height:30px;top:15px!important;left:auto!important;right:202px!important;transform:none!important;padding:0}
+#notifyPanel{top:49px!important;left:auto!important;right:12px!important;transform:none!important;max-width:calc(100vw - 24px)}
+@media(max-width:900px){
+ .wrap,.wrap.full{padding:6px}.card{padding:8px;gap:6px}h1{font-size:17px;padding-right:155px;min-height:28px}
+ #userBar{top:13px;right:15px;max-width:115px}#userToggle{max-width:115px;font-size:11px;padding:5px 7px}#notifyBell{top:12px!important;right:135px!important;width:26px;height:26px;font-size:16px}
+ #scan,#q{font-size:16px}#scan::placeholder{font-size:12px}
+ #sbState .right-end{margin-left:0;flex:1 1 100%}
+ #sbState .right-end #btnCapNhatDon{flex:1}
+ .grid{overflow-x:hidden;overflow-y:auto}
+ .grid table,.grid tbody{display:block;width:100%;min-width:0}
+ .grid thead{display:none}
+ .grid tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;margin:5px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+ .grid tbody td{display:grid;grid-template-columns:77px minmax(0,1fr);align-items:center;gap:5px;width:auto!important;min-width:0!important;max-width:none!important;padding:2px 0;border:0;font-size:12px;text-align:left!important;white-space:normal!important}
+ .grid tbody td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:400}
+ .grid tbody td[data-cell="ma_hd"]{font-weight:700}
+ .grid tbody td[data-cell="ten_kh"],.grid tbody td[data-cell="trang_thai"]{grid-column:1/-1}
+ .grid tbody td.empty{display:block;grid-column:1/-1;text-align:center!important;padding:12px 0}
+ .grid tbody td.empty::before{content:none}
+ .grid tr:hover td,.grid tr.active-row td{background:transparent!important}
+ .grid tr.active-row{border-color:var(--brand)}
+ .status-row-select{max-width:220px}
+ #pager{justify-content:center!important}#pager>div{justify-content:center}
+ #detailPanel{width:98vw;height:96dvh}#detailHead{gap:5px;padding:6px}#detailHead button{font-size:11px;padding:5px}
+}
+@media(max-width:520px){
+ h1{font-size:15px;padding-right:123px}#userBar{max-width:88px}#userToggle{max-width:88px}#notifyBell{right:104px!important}
+ .grid tbody tr{grid-template-columns:minmax(0,1fr);gap:1px;padding:6px 8px}
+ .grid tbody td{grid-column:1/-1;grid-template-columns:85px minmax(0,1fr)}
+ #sbState{gap:5px}#sbMsg{margin:0 3px!important}#btnViewRoute{padding:6px 7px}#capDate{font-size:12px}
+ .scan-row #btnCheck{max-width:95px;white-space:normal;padding:6px;font-size:11px}
+}
+</style>
+
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -1537,20 +1603,20 @@ async function reload(){
           data-giaothanhcong="${esc(r.ngay_giao_thanh_cong||'')}"
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
-        <td data-cell="ma_hd">${ma}</td>
-        <td class="col-don-hang" data-cell="don_hang" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
-        <td data-cell="ngay">${fmtDateHTML(r.ngay)}</td>
-        <td data-cell="ten_kh">${esc(r.ten_kh||'')}</td>
-        <td data-cell="tong_tien" class="right">${r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : ''}</td>
-        <td data-cell="trang_thai">${renderStatusCell(maRaw, r.id_trang_thai)}</td>
+        <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
+        <td class="col-don-hang" data-cell="don_hang" data-label="Đơn hàng" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
+        <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
+        <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
+        <td data-cell="tong_tien" data-label="Tổng tiền" class="right">${r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : ''}</td>
+        <td data-cell="trang_thai" data-label="Trạng thái">${renderStatusCell(maRaw, r.id_trang_thai)}</td>
 
-        <td data-cell="ngay_xn" class="col-ngay-xn" style="min-width:180px;white-space:nowrap">
+        <td data-cell="ngay_xn" data-label="Ngày quét" class="col-ngay-xn" style="min-width:180px;white-space:nowrap">
           ${fmtDateHTML(r.ngay_trang_thai)}
         </td>
 
-        <td data-cell="nv_quet" class="col-nv-xn">${esc(getScannerName(r))}</td>
+        <td data-cell="nv_quet" data-label="NV quét" class="col-nv-xn">${esc(getScannerName(r))}</td>
 
-        <td class="col-nv-gl" data-cell="lich_su_giao_hang" style="text-align:center">
+        <td class="col-nv-gl" data-cell="lich_su_giao_hang" data-label="Lịch sử GH" style="text-align:center">
           ${renderHistoryCell(maRaw)}
         </td>
       </tr>`;
