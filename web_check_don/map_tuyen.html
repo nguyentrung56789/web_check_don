@@ -2,6 +2,7 @@
 
 
 
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -476,7 +477,7 @@ console.log(
 
 /* ================= CONFIG ================= */
 
-const MAP_TABLE = 'nv_checkin';
+const MAP_TABLE = 'sql_nv_checkin_khach_hang';
 
 const STYLE_URLS = Object.freeze({ liberty: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' });
 
@@ -1275,21 +1276,22 @@ function fillSelects() {
   );
 }
 
-/* ================= SUPABASE: NV_CHECKIN ================= */
+/* ================= SUPABASE: SQL_NV_CHECKIN_KHACH_HANG ================= */
 async function loadCheckins() {
   state.checkinAbort?.abort();
   const ctrl = new AbortController();
   state.checkinAbort = ctrl;
-  setStatus('Đang tải nv_checkin…');
+  setStatus('Đang tải khách hàng…');
   try {
     const params = new URLSearchParams(location.search);
     const ids = [...new Set((params.get('ids') || params.get('ma_kh') || '').split(',').map(x=>x.trim()).filter(Boolean))];
     const result = [];
+    const seen = new Set();
     const batches = ids.length ? Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100)) : [[]];
     for (const batch of batches) {
       let offset = 0;
       while (true) {
-        let query = supa.from(MAP_TABLE).select('*').order('ma_kh',{ascending:true}).range(offset,offset+499).abortSignal(ctrl.signal);
+        let query = supa.from(MAP_TABLE).select('ma_kh,ten_kh,lat,lng,dien_thoai,dia_chi,phuong_xa,thanh_pho,ma_nv,ten_nhan_vien,Da_mua_hang,checkin_thang,con_hoat_dong').eq('con_hoat_dong',true).not('lat','is',null).not('lng','is',null).order('ma_kh',{ascending:true}).range(offset,offset+499).abortSignal(ctrl.signal);
         if (batch.length) query = query.in('ma_kh',batch);
         const {data,error} = await query;
         if (error) throw error;
@@ -1297,7 +1299,10 @@ async function loadCheckins() {
         for (const r of data) {
           const geo = fixCoords(r.lat ?? r.latitude ?? r.vi_do, r.lng ?? r.longitude ?? r.kinh_do);
           if (!geo || !geo.inside || !String(r.ma_kh ?? '').trim()) continue;
-          result.push({lat:geo.lat,lng:geo.lng,code:String(r.ma_kh).trim(),name:String(r.ten_kh ?? r.ma_kh),phone:String(r.dien_thoai ?? r.sdt ?? ''),address:String(r.dia_chi ?? ''),staff:String(r.ten_nv ?? r.ten_nhan_vien ?? r.ma_nv ?? ''),status:String(r.trang_thai ?? ''),marker:null,rank:0});
+          const code = String(r.ma_kh).trim();
+          if (seen.has(code)) continue;
+          seen.add(code);
+          result.push({lat:geo.lat,lng:geo.lng,code:String(r.ma_kh).trim(),name:String(r.ten_kh ?? r.ma_kh),phone:String(r.dien_thoai ?? r.sdt ?? ''),address:String(r.dia_chi ?? ''),staff:String(r.ten_nhan_vien ?? r.ma_nv ?? ''),status:r.Da_mua_hang === true ? 'Đã mua hàng' : r.Da_mua_hang === false ? 'Chưa mua hàng' : '',marker:null,rank:0});
         }
         offset += data.length;
       }
@@ -1307,7 +1312,7 @@ async function loadCheckins() {
     fillSelects();
     filterAndDraw(true);
   } catch (err) {
-    if (!ctrl.signal.aborted) { setStatus('Không tải được nv_checkin: '+err.message); console.error(err); }
+    if (!ctrl.signal.aborted) { setStatus('Không tải được sql_nv_checkin_khach_hang: '+err.message); console.error(err); }
   }
 }
 
