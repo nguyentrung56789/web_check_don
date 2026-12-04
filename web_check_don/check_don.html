@@ -578,14 +578,14 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #q{min-width:0;width:100%;padding:8px 10px}
 #sbState{gap:6px;font-size:12px;margin:0;min-width:0}
 #sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
-#capDate,#filterTrangThai,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
+#capDate,#filterTrangThai,#filterNhanVien,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
 .inline-label{font-size:12px}
 .grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
 .grid table{width:100%;min-width:0;table-layout:fixed}
 .grid thead th{font-size:12px;padding:7px 6px;line-height:1.25;white-space:normal;text-transform:none}
 .grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
 .grid th,.grid td{min-width:0!important;max-width:none!important}
-.grid th:nth-child(1){width:11%!important}.grid th:nth-child(2){width:9%!important}.grid th:nth-child(3){width:11%!important}.grid th:nth-child(4){width:19%!important}.grid th:nth-child(5){width:10%!important}.grid th:nth-child(6){width:15%!important}.grid th:nth-child(7){width:11%!important}.grid th:nth-child(8){width:7%!important}.grid th:nth-child(9){width:7%!important}
+.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:8%!important}.grid th:nth-child(3){width:10%!important}.grid th:nth-child(4){width:16%!important}.grid th:nth-child(5){width:10%!important}.grid th:nth-child(6){width:14%!important}.grid th:nth-child(7){width:10%!important}.grid th:nth-child(8){width:7%!important}.grid th:nth-child(9){width:8%!important}.grid th:nth-child(10){width:7%!important}
 .grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
 .status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
 .history-link{white-space:normal;font-size:12px}
@@ -676,6 +676,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <option value="">Tất cả</option>
       </select>
 
+      <label class="inline-label" for="filterNhanVien">NV bán:</label>
+      <select id="filterNhanVien" title="Lọc chính xác theo id_nv" disabled><option value="">Tất cả nhân viên</option></select>
+
       <span class="right-end">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
         <input id="capDate" type="date" />
@@ -695,11 +698,12 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
             <th class="col-trang-thai" style="width:200px;">trạng thái</th>
             <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
+            <th>nv_bán</th>
             <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="9" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="10" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -1130,6 +1134,9 @@ function bindScanAndButtons(){
     resetToPage1(); reload();
   });
 
+  document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
+    FILTER_NV=e.target.value; resetToPage1(); reload();
+  });
   document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
 }
 
@@ -1536,15 +1543,44 @@ async function fetchDistinctStatuses(qtxt, from, to){
 }
 
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
+let FILTER_NV = '';
+const SELLER_NAMES = new Map();
+function sellerName(r){
+  const id = String(r.id_nv ?? '').trim();
+  return id ? (SELLER_NAMES.get(id) || id) : '—';
+}
+async function loadSellerOptions(){
+  const sel = document.getElementById('filterNhanVien');
+  try {
+    const size = 500;
+    for(let offset=0;;offset+=size){
+      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv').not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
+      if(error) throw error;
+      for(const r of data||[]){
+        const id=String(r.id_nv??'').trim();
+        if(id && !SELLER_NAMES.has(id)) SELLER_NAMES.set(id,String(r.ten_nv??'').trim()||id);
+      }
+      if((data||[]).length<size) break;
+    }
+    const entries=[...SELLER_NAMES].sort((a,b)=>a[1].localeCompare(b[1],'vi')||a[0].localeCompare(b[0]));
+    const counts=new Map();
+    for(const [,name] of entries) counts.set(name,(counts.get(name)||0)+1);
+    for(const [id,name] of entries) sel.add(new Option(counts.get(name)>1 ? `${name} (${id})` : name,id));
+    sel.disabled=false;
+  }catch(e){
+    sel.options[0].textContent='Không tải được nhân viên';
+    console.error('Lỗi tải nhân viên:',e);
+  }
+}
 let reloadVersion = 0;
 async function reload(){
   const version = ++reloadVersion;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
-  if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Đang tải…</td></tr>';
+  if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
 
@@ -1561,6 +1597,8 @@ async function reload(){
     q = q.eq('id_trang_thai', FILTER_STATUS);
   }
 
+  if (FILTER_NV !== '') q = q.eq('id_nv', FILTER_NV);
+
   q = q.order('ngay',{ascending:false}).order('id',{ascending:false});
 
   const { from: rFrom, to: rTo } = getPageRange();
@@ -1576,14 +1614,14 @@ async function reload(){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="9" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="10" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
   }
 
   renderStatusFilterOptions();
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Không có dữ liệu.</td></tr>';
     
     
     
@@ -1615,6 +1653,7 @@ async function reload(){
         </td>
 
         <td data-cell="nv_quet" data-label="NV quét" class="col-nv-xn">${esc(getScannerName(r))}</td>
+        <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
 
         <td class="col-nv-gl" data-cell="lich_su_giao_hang" data-label="Lịch sử GH" style="text-align:center">
           ${renderHistoryCell(maRaw)}
@@ -1696,6 +1735,7 @@ async function init(){
   
 
   await loadStatusCatalog();
+  await loadSellerOptions();
   loadStatusFilter();
   renderStatusFilterOptions();
 
@@ -1821,6 +1861,8 @@ async function init(){
     if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, r.id_trang_thai);
     if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_trang_thai);
     if (cNVXN)    cNVXN.textContent  = getScannerName(r);
+    const cSeller=tr.querySelector('[data-cell="nv_ban"]');
+    if(cSeller) cSeller.textContent=sellerName(r);
 
     // Ẩn nút "Đã giao" nếu trạng thái đã giao xong
     const delivered = (()=> {
@@ -1853,15 +1895,17 @@ async function init(){
             const viewRow = await readOrderFromView(ma);
             const ok = viewRow ? updateRowFromRecord(viewRow) : false;
             const tt = statusLabel(viewRow || rNew).trim();
-            if (FILTER_STATUS) refreshHistory();
+            if (FILTER_STATUS || FILTER_NV) refreshHistory();
             if (!ok) {
               pushNotify(`🔄 Cập nhật đơn ${esc(ma)} (ngoài danh sách hiển thị)`);
             } else {
               pushNotify(`🔄 Cập nhật đơn ${esc(ma)}${tt?` → “${esc(tt)}”`:''}`);
             }
           } else if (type === 'INSERT'){
+            if (FILTER_NV) refreshHistory();
             pushNotify(`➕ Thêm mới đơn ${esc(ma)} (đã đồng bộ)`);
           } else if (type === 'DELETE'){
+            if (FILTER_NV) refreshHistory();
             const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(ma)}"]`);
             if (tr) {
               tr.remove();
