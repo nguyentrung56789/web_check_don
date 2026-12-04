@@ -3,6 +3,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -14,58 +15,92 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="./js/check_login.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff;--ok:#2dd4bf}*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial,sans-serif}.card{height:calc(100dvh - 32px);min-height:260px;display:flex;flex-direction:column;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}h1{margin:0;font-size:25px}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.muted{color:var(--muted)}button,input{font:inherit}button{background:#13244a;color:var(--txt);border:1px solid #334a78;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600}button.primary{background:var(--brand);color:#07142a}button.active{background:var(--ok);color:#07142a}button:disabled{opacity:.55;cursor:not-allowed}#q{flex:1;min-width:200px;background:#111b3a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.grid{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:830px}th,td{padding:12px 14px;text-align:left;border-bottom:1px dashed var(--line)}th{position:sticky;top:0;z-index:2;background:#0f2b5a;color:#cfe7ff;white-space:nowrap}th:first-child,td:first-child{text-align:center;width:55px}input[type=checkbox]{accent-color:var(--ok);width:17px;height:17px;cursor:pointer}tr.selected td{background:#0b2956}tbody tr:hover td{background:#13244a}.coords{font-variant-numeric:tabular-nums;white-space:nowrap;color:#79c7ff}.coords small{display:block;color:var(--muted);margin-top:3px}.empty{text-align:center!important;color:var(--muted);padding:24px}.error{color:#ff9a9a}#msg{margin:0;white-space:pre-wrap}#count{font-variant-numeric:tabular-nums}.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}@media(max-width:600px){body{padding:6px}.card{height:calc(100dvh - 12px);padding:10px}h1{font-size:21px}}
-.map-link{color:var(--brand);font-weight:600;white-space:nowrap}dialog{width:min(680px,94vw);min-height:220px;background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:14px;padding:20px}dialog::backdrop{background:#0009}.map-head{display:flex;justify-content:space-between;align-items:center;gap:12px}</style>
+:root{color-scheme:light;--txt:#111;--muted:#666;--line:#e5e5e5}
+*{box-sizing:border-box}body{margin:0;padding:12px 8px;background:#fafafa;color:var(--txt);font:14px Arial,sans-serif}
+.card{width:100%;max-width:920px;margin:0 auto;padding:14px 12px;background:#fff;border:1px solid #ddd;border-radius:10px;display:flex;flex-direction:column;gap:10px;min-width:0;min-height:0;height:calc(100dvh - 24px)}
+h1{font-size:20px;line-height:1.3;margin:0 0 2px;font-weight:700}.muted{color:var(--muted)}
+.bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}button,input,select{font:inherit;color:inherit}button,select,#q{background:#fff;border:1px solid #ddd;border-radius:7px;padding:7px 6px}button{cursor:pointer;min-height:30px;white-space:nowrap}button.active{background:#222;color:#fff}button:disabled,select:disabled{opacity:.45;cursor:default}
+#q{flex:1 0 100%;width:100%;min-width:0;padding:11px 9px;font-size:16px;margin-bottom:4px}#count{flex:1 0 100%;margin-top:6px;font-size:15px}
+.grid{flex:1;min-height:0;overflow:auto}table{width:100%;border-collapse:separate;border-spacing:0;table-layout:fixed}th,td{text-align:left;padding:10px 3px;border-bottom:1px solid #eee;vertical-align:top;overflow-wrap:anywhere}th{position:sticky;top:0;background:#fff;z-index:2;font-weight:700;vertical-align:middle}th:first-child,td:first-child{width:9%;padding-left:1px}th:nth-child(2){width:26%}th:nth-child(4){width:24%}input[type=checkbox]{accent-color:#222;width:16px;height:16px;margin:0;vertical-align:middle;cursor:pointer}tr.selected td{background:#f1f1f1}.coords{font-variant-numeric:tabular-nums;line-height:1.4}.coords small{display:block;color:#666;font-size:inherit}.empty{text-align:center!important;color:#666;padding:16px}.error{color:#111;font-weight:bold}
+.pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px}.pager>div{display:flex;align-items:center;gap:7px}.pager .page-size{margin-left:auto;gap:2px}.page-size select{padding:5px 2px;border:0;color:#666;max-width:75px}.page-size label{white-space:nowrap}.pager #pageInfo{flex:1 0 100%;font-size:15px}.footer{font-size:12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}.footer p{margin:0;overflow-wrap:anywhere}.footer.ready{display:none}
+@media(max-width:480px){body{padding:8px}.card{padding:12px 9px;height:calc(100dvh - 16px);gap:9px}h1{font-size:19px}button{font-size:12px}th,td{font-size:12px;padding:10px 3px}th:nth-child(2){width:26%}th:nth-child(4){width:25%}.coords{font-size:11px}#pageInfo{font-size:13px!important}.page-size{font-size:12px}#count{font-size:14px}}
+@media(max-width:340px){th,td{font-size:11px}.coords{font-size:10px}button{padding:6px 4px}}
+</style>
 </head>
 <body>
 <main class="card">
 <h1>Giao hàng theo tuyến</h1>
-<div class="muted">View: <b>sql_giao_hang_đi_tuyen</b></div>
+
 <div class="bar">
-<input id="q" placeholder="Tìm mã hóa đơn / khách hàng / địa chỉ / điện thoại" disabled>
+<input id="q" placeholder="Tìm mã hóa đơn / khách hàng" disabled>
 <button id="filter" type="button" aria-pressed="false" disabled>Lọc đã chọn</button>
 <button id="clear" type="button" disabled>Bỏ chọn tất cả</button>
 <button id="reload" type="button" class="primary" disabled>⟳ Tải lại</button>
 <span id="count" class="muted">Đã chọn: 0</span>
 </div>
 <div class="grid"><table><thead><tr>
-<th><input type="checkbox" id="all" title="Chọn tất cả dòng đang hiển thị" aria-label="Chọn tất cả dòng đang hiển thị" disabled></th><th>Mã hóa đơn</th><th>Tên khách hàng</th><th>Địa chỉ</th><th>Điện thoại</th><th>Xem bản đồ</th>
-</tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody></table></div>
+<th><input type="checkbox" id="all" title="Chọn tất cả dòng đang hiển thị" aria-label="Chọn tất cả dòng đang hiển thị" disabled></th><th>Mã hóa đơn</th><th>Tên KH</th><th>Lat / Lng</th>
+</tr></thead><tbody id="rows"><tr><td colspan="4" class="empty">Đang tải…</td></tr></tbody></table></div>
+<div class="pager"><div><button id="prev" disabled>« Trước</button><button id="next" disabled>Sau »</button></div><div class="page-size"><select id="pageSize" aria-label="Số dòng mỗi trang" disabled><option>50</option><option selected>100</option><option>200</option></select><label for="pageSize" class="muted">dòng/trang</label></div><span id="pageInfo" class="muted">Trang 1/1 — 0 bản ghi</span></div>
 <div class="footer"><p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p><span id="visible" class="muted"></span></div>
 </main>
-<dialog id="mapDialog"><div class="map-head"><h2 style="margin:0">Xem bản đồ</h2><button id="closeMap" type="button">Đóng ×</button></div><p id="mapCustomer"></p><p class="muted">Form bản đồ đang chờ tích hợp.</p></dialog>
 <script>
 'use strict';
 const VIEW='sql_giao_hang_đi_tuyen';
 const $=id=>document.getElementById(id);
 let client, rows=[], selected=new Set(), onlySelected=false, busy=false;
+let page=1, pageSize=100, total=0, request=0, searchTimer;
+const chosenRows=new Map();
 const key=r=>String(r.id??r.ma_hd??'');
 const val=v=>v==null||String(v).trim()===''?'—':String(v);
 const fold=v=>String(v??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/đ/gi,'d').toLowerCase();
 function coordinate(...values){for(const v of values){if(v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v)))return Number(v);}return null;}
 function coords(r){let c=r.thong_tin_checkin??{};if(typeof c==='string'){try{c=JSON.parse(c)||{};}catch{c={};}}
- if(!c||typeof c!=='object')c={};
  const lat=coordinate(c.lat,c.latitude,c.vi_do,r.lat,r.latitude,r.vi_do);
  const lng=coordinate(c.lng,c.lon,c.long,c.longitude,c.kinh_do,r.lng,r.lon,r.long,r.longitude,r.kinh_do);
- return lng!==null&&Math.abs(lng)<=180?{lat:lat!==null&&Math.abs(lat)<=90?lat:null,lng}:null;
+ return lat!==null&&lng!==null&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat,lng}:null;
 }
-function message(t,error=false){$('msg').textContent=t;$('msg').className=error?'error':'muted';}
-function filtered(){const q=fold($('q').value.trim());return rows.filter(r=>(!onlySelected||selected.has(key(r)))&&(!q||r._search.includes(q)));}
+function message(t,error=false){document.querySelector('.footer').classList.toggle('ready',!error&&(t==='Supabase: sẵn sàng'||t==='Đang lọc các đơn đã chọn.'));$('msg').textContent=t;$('msg').className=error?'error':'muted';}
+function filtered(){return rows;}
+function pages(){return Math.max(1,Math.ceil(total/pageSize));}
+function toggleRow(r,on){const k=key(r);if(!k)return;if(on){selected.add(k);chosenRows.set(k,r);}else{selected.delete(k);chosenRows.delete(k);}}
+function selectedList(){const q=fold($('q').value.trim());return [...chosenRows.values()].filter(r=>!q||fold([r.ma_hd,r.ten_kh].join(' ')).includes(q));}
 function td(tr,v){const e=document.createElement('td');e.textContent=val(v);tr.append(e);return e;}
 function render(){const list=filtered(), body=$('rows');body.replaceChildren();const frag=document.createDocumentFragment();
- for(const r of list){const tr=document.createElement('tr'), k=key(r);tr.classList.toggle('selected',selected.has(k));const cell=document.createElement('td'), chk=document.createElement('input');chk.type='checkbox';chk.checked=selected.has(k);chk.disabled=!k||busy;chk.setAttribute('aria-label','Chọn '+val(r.ma_hd));chk.addEventListener('change',()=>{if(chk.checked)selected.add(k);else selected.delete(k);render();});cell.append(chk);tr.append(cell);td(tr,r.ma_hd);td(tr,r.ten_kh);td(tr,r.dia_chi);td(tr,r.dien_thoai);const loc=r._loc, coord=td(tr,'');if(loc){const a=document.createElement('a');a.href='#';a.className='map-link';a.textContent='Xem bản đồ';a.addEventListener('click',e=>{e.preventDefault();openMap(r);});coord.append(a);}frag.append(tr);}
- if(!list.length){const tr=document.createElement('tr'),c=td(tr,busy?'Đang tải…':'Không có đơn hàng phù hợp.');c.colSpan=6;c.className='empty';frag.append(tr);}body.append(frag);
- const keys=[...new Set(list.map(key).filter(Boolean))], n=keys.filter(k=>selected.has(k)).length;$('all').checked=keys.length>0&&n===keys.length;$('all').indeterminate=n>0&&n<keys.length;$('all').disabled=busy||!keys.length;$('count').textContent='Đã chọn: '+selected.size;$('visible').textContent='Hiển thị '+list.length+' / '+rows.length+' dòng';$('filter').classList.toggle('active',onlySelected);$('filter').setAttribute('aria-pressed',String(onlySelected));$('filter').textContent=onlySelected?'Hiện tất cả':'Lọc đã chọn';$('clear').disabled=busy||!selected.size;
+ for(const r of list){const tr=document.createElement('tr'), k=key(r);tr.classList.toggle('selected',selected.has(k));const cell=document.createElement('td'), chk=document.createElement('input');chk.type='checkbox';chk.checked=selected.has(k);chk.disabled=!k||busy;chk.setAttribute('aria-label','Chọn '+val(r.ma_hd));chk.addEventListener('change',()=>{toggleRow(r,chk.checked);if(onlySelected)load();else render();});cell.append(chk);tr.append(cell);td(tr,r.ma_hd);td(tr,r.ten_kh);const loc=coords(r), coord=td(tr,loc?loc.lat.toFixed(6):'Chưa có tọa độ');coord.className=loc?'coords':'muted';if(loc){const lng=document.createElement('small');lng.textContent=loc.lng.toFixed(6);coord.append(lng);}frag.append(tr);}
+ if(!list.length){const tr=document.createElement('tr'),c=td(tr,busy?'Đang tải…':'Không có đơn hàng phù hợp.');c.colSpan=4;c.className='empty';frag.append(tr);}body.append(frag);
+ const keys=[...new Set(list.map(key).filter(Boolean))], n=keys.filter(k=>selected.has(k)).length;$('all').checked=keys.length>0&&n===keys.length;$('all').indeterminate=n>0&&n<keys.length;$('all').disabled=busy||!keys.length;$('count').textContent='Đã chọn: '+selected.size;$('visible').textContent='Hiển thị '+list.length+' / '+total+' dòng';$('pageInfo').textContent='Trang '+page+'/'+pages()+' — '+total+' bản ghi';$('prev').disabled=busy||page<=1;$('next').disabled=busy||page>=pages();$('pageSize').disabled=busy;$('filter').classList.toggle('active',onlySelected);$('filter').setAttribute('aria-pressed',String(onlySelected));$('filter').textContent=onlySelected?'Hiện tất cả':'Lọc đã chọn';$('clear').disabled=busy||!selected.size;
 }
-async function load(){if(busy)return;busy=true;$('reload').disabled=true;$('filter').disabled=true;message('Đang tải dữ liệu…');render();try{const result=[];const size=1000;let offset=0;while(true){const {data,error}=await client.from(VIEW).select('id,ma_hd,ten_kh,dia_chi,dien_thoai,thong_tin_checkin').order('id',{ascending:false}).range(offset,offset+size-1);if(error)throw error;if(!data?.length)break;result.push(...data.map(r=>({...r,_loc:coords(r),_search:fold([r.ma_hd,r.ten_kh,r.dia_chi,r.dien_thoai].join(' '))})));offset+=data.length;message('Đã tải '+offset+' dòng…');if(offset===data.length){rows=result.slice();render();}}rows=result;const valid=new Set(rows.map(key));selected=new Set([...selected].filter(k=>valid.has(k)));message('Đã tải '+rows.length+' dòng.');}catch(e){message('Lỗi tải dữ liệu: '+(e.message||e),true);}finally{busy=false;$('reload').disabled=false;$('filter').disabled=false;$('q').disabled=false;render();}}
-function openMap(r){const d=$('mapDialog');d.dataset.lat=r._loc.lat??'';d.dataset.lng=r._loc.lng;d.dataset.maHd=r.ma_hd??'';$('mapCustomer').textContent=[r.ma_hd,r.ten_kh,r.dia_chi].filter(Boolean).join(' · ');d.showModal();}
-$('closeMap').addEventListener('click',()=>$('mapDialog').close());
-let searchTimer;$('q').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,150);});$('filter').addEventListener('click',()=>{onlySelected=!onlySelected;render();});$('clear').addEventListener('click',()=>{selected.clear();onlySelected=false;render();});$('all').addEventListener('change',()=>{const checked=$('all').checked;for(const r of filtered()){const k=key(r);if(k){if(checked)selected.add(k);else selected.delete(k);}}render();});$('reload').addEventListener('click',load);
+async function load(){
+ if(!client)return;
+ const token=++request;busy=true;rows=[];$('reload').disabled=true;$('filter').disabled=true;message('Đang tải dữ liệu…');render();
+ try{
+  if(onlySelected){const list=selectedList();total=list.length;page=Math.min(page,pages());rows=list.slice((page-1)*pageSize,page*pageSize);}
+  else{
+   const term=$('q').value.trim();
+   const query=()=>{let q=client.from(VIEW).select('id,ma_hd,ten_kh,thong_tin_checkin',{count:'exact'});
+    if(term){const pattern='"%'+term.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'%"';q=q.or(['ma_hd','ten_kh'].map(c=>c+'.ilike.'+pattern).join(','));}
+    return q.order('id',{ascending:false}).order('ma_hd',{ascending:false}).range((page-1)*pageSize,page*pageSize-1);
+   };
+   let result=await query();if(token!==request)return;if(result.error)throw result.error;
+   total=result.count??0;
+   if(page>pages()){page=pages();result=await query();if(token!==request)return;if(result.error)throw result.error;total=result.count??0;}
+   rows=result.data??[];for(const r of rows)if(selected.has(key(r)))chosenRows.set(key(r),r);
+  }
+  message(onlySelected?'Đang lọc các đơn đã chọn.':'Supabase: sẵn sàng');
+ }catch(e){if(token!==request)return;rows=[];total=0;message('Lỗi tải dữ liệu: '+(e.message||e),true);}
+ finally{if(token===request){busy=false;$('reload').disabled=false;$('filter').disabled=false;$('q').disabled=false;render();}}
+}
+$('q').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;load();},350);});
+$('filter').addEventListener('click',()=>{onlySelected=!onlySelected;page=1;load();});
+$('clear').addEventListener('click',()=>{selected.clear();chosenRows.clear();onlySelected=false;page=1;load();});
+$('all').addEventListener('change',()=>{const checked=$('all').checked;for(const r of rows)toggleRow(r,checked);if(onlySelected)load();else render();});
+$('reload').addEventListener('click',load);
+$('prev').addEventListener('click',()=>{if(page>1){page--;load();}});
+$('next').addEventListener('click',()=>{if(page<pages()){page++;load();}});
+$('pageSize').addEventListener('change',()=>{pageSize=Number($('pageSize').value)||100;page=1;load();});
 (async()=>{try{if(typeof window.checkLogin!=='function')throw new Error('Không tìm thấy check_login.js.');if(!await window.checkLogin()){message('Chưa xác thực đăng nhập.');return;}if(window.parent!==window){try{client=window.parent.supa;}catch{}}if(!client){let base=location.origin;if(/localhost|127\.0\.0\.1/.test(location.hostname)&&location.port!=='3000')base='http://localhost:3000';const response=await fetch(base.replace(/\/+$/,'')+'/api/getConfig',{headers:{'x-internal-key':typeof window.getInternalKey==='function'?window.getInternalKey():''}});if(!response.ok)throw new Error('Không lấy được cấu hình ('+response.status+').');const {url,anon}=await response.json();if(!url||!anon)throw new Error('Thiếu url/anon trong cấu hình.');client=window.supabase.createClient(url,anon);}await load();}catch(e){message(e.message||String(e),true);}})();
 </script>
 </body>
 </html>
-
-
-
 
