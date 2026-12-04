@@ -2,6 +2,9 @@
 
 
 
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -437,6 +440,29 @@ function openSelectedMap(){
 /* Quét QR: tìm chính xác ma_hd, không tự cập nhật trạng thái đơn. */
 let qrScanner=null, qrSession=0, qrTask=Promise.resolve(), qrLibrary=null;
 let qrProcessing=false, qrLast='', qrLastAt=0;
+let qrAudio=null;
+function unlockQRAudio(){
+  try{
+    const AudioCtx=window.AudioContext||window.webkitAudioContext;
+    if(!AudioCtx)return;
+    if(!qrAudio||qrAudio.state==='closed')qrAudio=new AudioCtx();
+    if(qrAudio.state!=='running')qrAudio.resume().catch(()=>{});
+  }catch(e){console.warn('QR audio:',e);}
+}
+function qrBeep(){
+  try{
+    if(!qrAudio||qrAudio.state!=='running')return;
+    const t=qrAudio.currentTime, osc=qrAudio.createOscillator(), gain=qrAudio.createGain();
+    osc.type='sine';osc.frequency.value=1250;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(0.35,t+0.01);
+    gain.gain.setValueAtTime(0.35,t+0.13);
+    gain.gain.exponentialRampToValueAtTime(0.001,t+0.22);
+    osc.connect(gain);gain.connect(qrAudio.destination);
+    osc.onended=()=>{osc.disconnect();gain.disconnect();};
+    osc.start(t);osc.stop(t+0.23);
+  }catch(e){console.warn('QR beep:',e);}
+}
 function qrStatus(text,error=false){
   $('qrStatus').textContent=text;
   $('qrStatus').style.color=error?'#b00020':'#175ca8';
@@ -483,10 +509,10 @@ async function acceptQR(raw){
     if(selected.has(key(r))||[...chosenRows.values()].some(x=>String(x.ma_hd)===String(r.ma_hd))){qrStatus('Hóa đơn '+code+' đã được chọn.');return;}
     const record={...r,_loc:coords(r),_search:fold([r.ma_hd,r.ten_kh,r.dien_thoai].join(' '))};
     selectRow(record,true);
+    qrBeep();
     if(onlySelected)await load();else render();
     if(session!==qrSession||!$('qrDialog').open)return;
-    const missing=!record._loc||record._loc.lat===null;
-    qrStatus('Đã chọn: '+code+' - '+val(r.ten_kh)+(missing?'\nCảnh báo: khách hàng chưa có vị trí GPS đầy đủ.':'\nSẵn sàng quét hóa đơn tiếp theo.'),missing);
+    qrStatus('Đã chọn: '+code+' - '+val(r.ten_kh)+'\nSẵn sàng quét hóa đơn tiếp theo.');
     $('qrManual').value='';
   }catch(e){if(session===qrSession)qrStatus('Lỗi tìm hóa đơn: '+(e.message||e),true);}
   finally{qrProcessing=false;}
@@ -498,6 +524,7 @@ async function stopQR(){
   try{scanner.clear();}catch(e){console.warn(e);}
 }
 $('scanQR').addEventListener('click',()=>{
+  unlockQRAudio();
   const session=++qrSession;
   qrLast='';qrLastAt=0;$('qrCount').textContent=selected.size;
   $('qrDialog').showModal();qrStatus('Đang mở camera…');
@@ -515,7 +542,7 @@ $('scanQR').addEventListener('click',()=>{
 });
 $('closeQR').addEventListener('click',()=>$('qrDialog').close());
 $('qrDialog').addEventListener('close',()=>{++qrSession;qrTask=qrTask.catch(()=>{}).then(stopQR);});
-$('qrManualForm').addEventListener('submit',e=>{e.preventDefault();acceptQR($('qrManual').value);});
+$('qrManualForm').addEventListener('submit',e=>{e.preventDefault();unlockQRAudio();acceptQR($('qrManual').value);});
 window.addEventListener('pagehide',()=>{++qrSession;qrTask=qrTask.catch(()=>{}).then(stopQR);});
 $('viewMap').addEventListener('click',openSelectedMap);
 $('closeMap').addEventListener('click',()=>$('mapDialog').close());
