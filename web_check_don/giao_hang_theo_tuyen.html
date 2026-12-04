@@ -1,3 +1,7 @@
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -47,7 +51,7 @@ h1{margin:0;font-size:18px;font-weight:700}
 .muted{color:var(--muted)}
 .bar{
   display:grid;
-  grid-template-columns:minmax(0,1fr) auto auto auto auto auto;
+  grid-template-columns:minmax(0,1fr) repeat(6,auto);
   gap:8px;
   align-items:center;
 }
@@ -227,6 +231,11 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
 #viewMap{background:#175ca8;color:white;border-color:#175ca8;font-weight:600}#viewMap:hover:not(:disabled){background:#124b8a}
 @media(max-width:820px){.bar{grid-template-columns:repeat(2,minmax(0,1fr))}.bar #count{grid-column:1/-1}}
 #mapTitle{overflow-wrap:anywhere;min-width:0}#closeMap{flex-shrink:0}
+#scanQR{background:#175ca8;color:white;border-color:#175ca8;font-weight:600}
+#qrReader{width:100%;overflow:hidden;background:#eee;border-radius:8px;min-height:80px}
+#qrStatus{white-space:pre-wrap;overflow-wrap:anywhere;padding:8px;background:#f4f5f7;border-radius:6px;min-height:38px}
+#qrManual{width:100%;min-width:0;padding:10px;border:1px solid #ccc;border-radius:8px;font-size:16px}
+#qrDialog{overflow:auto}
 </style>
 </head>
 <body>
@@ -236,6 +245,7 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
 
   <div class="bar">
     <input id="q" placeholder="Tìm mã hóa đơn / khách hàng / điện thoại" disabled>
+    <button id="scanQR" type="button" disabled>Quét QR</button>
     <button id="filter" type="button" aria-pressed="false" disabled>Lọc đã chọn</button>
     <button id="viewMap" type="button" disabled>Xem bản đồ</button>
     <button id="clear" type="button" disabled>Bỏ chọn tất cả</button>
@@ -275,6 +285,16 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
   </div>
 </dialog>
 
+<dialog id="qrDialog">
+  <div class="form-head"><h2>Quét QR hóa đơn</h2><button id="closeQR" type="button">Đóng ×</button></div>
+  <div id="qrReader"></div>
+  <p id="qrStatus" role="status" aria-live="polite">Đưa mã QR vào khung camera.</p>
+  <p class="helper">Đã chọn: <b id="qrCount">0</b> hóa đơn. Có thể quét liên tục.</p>
+  <form id="qrManualForm" style="display:flex;gap:6px;margin-top:10px">
+    <input id="qrManual" placeholder="Nhập mã hóa đơn / máy quét" autocomplete="off">
+    <button type="submit">Thêm</button>
+  </form>
+</dialog>
 <script>
 'use strict';
 const VIEW='sql_giao_hang_đi_tuyen';
@@ -356,6 +376,8 @@ function render(){
   $('filter').textContent=onlySelected?'Hiện tất cả':'Lọc đã chọn';
   $('clear').disabled=busy||!selected.size;
   $('viewMap').disabled=busy||!selected.size;
+  $('scanQR').disabled=busy||!client;
+  $('qrCount').textContent=selected.size;
 }
 async function load(){
   if(!client)return;
@@ -402,9 +424,9 @@ function openMap(r){
 function openSelectedMap(){
   const orders=[...selected].map(k=>chosenRows.get(k));
   if(!orders.length){alert('Vui lòng chọn hóa đơn trước khi xem bản đồ.');return;}
-  const missing=orders.filter(r=>!r||!coords(r));
+  const missing=orders.filter(r=>{const c=r&&coords(r);return !c||c.lat===null;});
   if(missing.length){
-    alert('Không thể xem bản đồ vì có khách hàng chưa có vị trí (lng).\n\n'+missing.map(r=>r?val(r.ma_hd)+' - '+val(r.ten_kh):'Không tìm thấy thông tin hóa đơn đã chọn').join('\n'));
+    alert('Không thể xem bản đồ vì có khách hàng chưa có vị trí GPS đầy đủ (lat/lng).\n\n'+missing.map(r=>r?val(r.ma_hd)+' - '+val(r.ten_kh):'Không tìm thấy thông tin hóa đơn đã chọn').join('\n'));
     return;
   }
   const noCode=orders.filter(r=>!customerCode(r));
@@ -412,6 +434,89 @@ function openSelectedMap(){
   const ids=[...new Set(orders.map(customerCode))];
   showMap(ids,'Bản đồ giao hàng: '+ids.length+' khách / '+orders.length+' hóa đơn');
 }
+/* Quét QR: tìm chính xác ma_hd, không tự cập nhật trạng thái đơn. */
+let qrScanner=null, qrSession=0, qrTask=Promise.resolve(), qrLibrary=null;
+let qrProcessing=false, qrLast='', qrLastAt=0;
+function qrStatus(text,error=false){
+  $('qrStatus').textContent=text;
+  $('qrStatus').style.color=error?'#b00020':'#175ca8';
+}
+function invoiceCode(raw){
+  const value=String(raw??'').trim();
+  if(!value||value.length>4096)return '';
+  try{
+    const url=new URL(value,location.href);
+    const code=url.searchParams.get('ma_hd');
+    if(code)return code.trim();
+  }catch{}
+  // QR chứa URL nhưng không có ma_hd: không truy cập URL đó.
+  if(/^(https?:\/\/|www\.)/i.test(value))return '';
+  return value.length<=200?value:'';
+}
+function ensureQRLibrary(){
+  if(window.Html5Qrcode)return Promise.resolve();
+  if(!qrLibrary)qrLibrary=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
+    script.onload=()=>window.Html5Qrcode?resolve():reject(new Error('Không tìm thấy thư viện QR.'));
+    script.onerror=()=>{script.remove();reject(new Error('Không tải được thư viện QR.'));};
+    document.head.append(script);
+  }).catch(e=>{qrLibrary=null;throw e;});
+  return qrLibrary;
+}
+async function acceptQR(raw){
+  if(qrProcessing||!$('qrDialog').open)return;
+  const code=invoiceCode(raw), session=qrSession;
+  if(!code){qrStatus('QR không chứa mã hóa đơn hợp lệ.',true);return;}
+  const now=Date.now();
+  if(code===qrLast&&now-qrLastAt<3000)return;
+  qrLast=code;qrLastAt=now;qrProcessing=true;
+  qrStatus('Đang tìm hóa đơn '+code+'…');
+  try{
+    const {data,error}=await client.from(VIEW).select('*').eq('ma_hd',code).limit(2);
+    if(session!==qrSession||!$('qrDialog').open)return;
+    if(error)throw error;
+    if(!data?.length){qrStatus('Không tìm thấy hóa đơn '+code,true);return;}
+    const r=data[0];
+    if(data.length>1&&data.some(x=>String(x.ma_kh??'')!==String(r.ma_kh??''))){qrStatus('Mã hóa đơn có nhiều khách hàng khác nhau: '+code,true);return;}
+    if(!key(r)){qrStatus('Hóa đơn không có khóa hợp lệ.',true);return;}
+    if(selected.has(key(r))||[...chosenRows.values()].some(x=>String(x.ma_hd)===String(r.ma_hd))){qrStatus('Hóa đơn '+code+' đã được chọn.');return;}
+    const record={...r,_loc:coords(r),_search:fold([r.ma_hd,r.ten_kh,r.dien_thoai].join(' '))};
+    selectRow(record,true);
+    if(onlySelected)await load();else render();
+    if(session!==qrSession||!$('qrDialog').open)return;
+    const missing=!record._loc||record._loc.lat===null;
+    qrStatus('Đã chọn: '+code+' - '+val(r.ten_kh)+(missing?'\nCảnh báo: khách hàng chưa có vị trí GPS đầy đủ.':'\nSẵn sàng quét hóa đơn tiếp theo.'),missing);
+    $('qrManual').value='';
+  }catch(e){if(session===qrSession)qrStatus('Lỗi tìm hóa đơn: '+(e.message||e),true);}
+  finally{qrProcessing=false;}
+}
+async function stopQR(){
+  const scanner=qrScanner;qrScanner=null;
+  if(!scanner)return;
+  try{if(scanner.isScanning)await scanner.stop();}catch(e){console.warn(e);}
+  try{scanner.clear();}catch(e){console.warn(e);}
+}
+$('scanQR').addEventListener('click',()=>{
+  const session=++qrSession;
+  qrLast='';qrLastAt=0;$('qrCount').textContent=selected.size;
+  $('qrDialog').showModal();qrStatus('Đang mở camera…');
+  qrTask=qrTask.catch(()=>{}).then(async()=>{
+    try{
+      await ensureQRLibrary();
+      if(session!==qrSession||!$('qrDialog').open)return;
+      if(!navigator.mediaDevices?.getUserMedia)throw new Error('Camera cần HTTPS và quyền truy cập camera.');
+      qrScanner=new Html5Qrcode('qrReader',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE],verbose:false});
+      await qrScanner.start({facingMode:'environment'},{fps:8,qrbox:{width:220,height:220}},acceptQR,()=>{});
+      if(session!==qrSession||!$('qrDialog').open){await stopQR();return;}
+      qrStatus('Đưa mã QR hóa đơn vào khung.');
+    }catch(e){await stopQR();if(session===qrSession)qrStatus('Không mở được camera: '+(e.message||e)+'\nBạn có thể nhập mã hoặc dùng máy quét bên dưới.',true);}
+  });
+});
+$('closeQR').addEventListener('click',()=>$('qrDialog').close());
+$('qrDialog').addEventListener('close',()=>{++qrSession;qrTask=qrTask.catch(()=>{}).then(stopQR);});
+$('qrManualForm').addEventListener('submit',e=>{e.preventDefault();acceptQR($('qrManual').value);});
+window.addEventListener('pagehide',()=>{++qrSession;qrTask=qrTask.catch(()=>{}).then(stopQR);});
 $('viewMap').addEventListener('click',openSelectedMap);
 $('closeMap').addEventListener('click',()=>$('mapDialog').close());
 $('mapDialog').addEventListener('close',()=>{$('mapFrame').src='about:blank';});
@@ -452,3 +557,4 @@ $('reload').addEventListener('click',load);
 </script>
 </body>
 </html>
+
