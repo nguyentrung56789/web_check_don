@@ -1,8 +1,5 @@
 
 
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1808,7 +1805,7 @@ function bindViewRouteButton(){
   if(!btn) return;
   btn.addEventListener('click', (e)=>{
     e.preventDefault();
-    handleViewRouteOverlay();
+    window.open(new URL('./giao_hang_theo_tuyen.html', location.href).href, '_blank', 'noopener,noreferrer');
   });
 
 
