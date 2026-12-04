@@ -587,6 +587,9 @@ td:first-child input[type="checkbox"] {
     transition:opacity .12s ease;
   }
 </style>
+<style>
+.history-link{color:var(--brand);font-weight:600;text-decoration:none;white-space:nowrap}.history-link:hover{text-decoration:underline}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -659,7 +662,7 @@ td:first-child input[type="checkbox"] {
               <input type="checkbox" id="chkAll" title="Chọn tất cả" />
             </th>
             <th style="width:170px">mã hóa đơn</th>
-            <th class="col-don-hang">đơn hàng</th>
+            <th class="col-don-hang" style="text-transform:none">LS giao hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
             <th style="width:150px" class="right">tổng tiền</th>
@@ -986,9 +989,10 @@ function isCOD(v){
 /* DON_HANG cell */
 function renderDonHangCell(v, ma_hd){
   const cod = isCOD(v);
-  if (!cod) return '';
-  const href = `xem_don_cod.html?ma_hd=${encodeURIComponent(ma_hd||'')}`;
-  return `<a class="link-cod" href="${href}" target="_blank" rel="noopener">đơn hàng cod</a>`;
+  const qs = new URLSearchParams({ma_hd: ma_hd || ''});
+  const history = `<a class="history-link" href="lich_su_giao_hang.html?${esc(qs.toString())}">Xem lịch sử GH</a>`;
+  const href = `xem_don_cod.html?${qs.toString()}`;
+  return history + (cod ? `<div><a class="link-cod" href="${esc(href)}" target="_blank" rel="noopener">đơn hàng cod</a></div>` : '');
 }
 
 /* Polyfill CSS.escape */
@@ -1132,6 +1136,8 @@ function bindOverlayControls(){
   document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const open=ov && getComputedStyle(ov).display!=='none'; if(open) closeOverlay(); }});
 }
 function openOverlay(url){
+  const heading = document.querySelector("#detailHead .title");
+  if(heading) heading.textContent = url.startsWith("lich_su_giao_hang.html?") ? "Lịch sử giao hàng" : "Chi tiết đơn giao hàng";
   const ov=document.getElementById('detailOverlay'); const fr=document.getElementById('detailFrame');
   if(!ov||!fr) return;
   fr.removeAttribute('src'); fr.src=url; ov.style.display='flex';
@@ -1142,6 +1148,13 @@ function closeOverlay(){
   const scan=document.getElementById('scan'); scan?.focus(); scan?.select?.();
 }
 window.closeOverlay=closeOverlay;
+document.getElementById('tbody')?.addEventListener('click', e => {
+  const link = e.target.closest('.history-link');
+  if (!link) return;
+  e.preventDefault();
+  e.stopPropagation();
+  openOverlay(link.getAttribute('href'));
+});
 
 /* ================== SCAN / NÚT ================== */
 function bindScanAndButtons(){
@@ -2339,9 +2352,6 @@ window.addEventListener('message', (ev) => {
 
 </body>
 </html>
-
-
-
 
 
 
