@@ -2,6 +2,8 @@
 
 
 
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -374,7 +376,7 @@
 
   <!-- Nút bên phải -->
   <div id="rightBtns">
-<button id="routeOpen" type="button">🧭 Chỉ đường</button>
+<button id="routeOpen" type="button">🧭 Chỉ đường nội bộ</button>
 
     <button
       class="mapBtn"
@@ -396,9 +398,9 @@
 
   <!-- Bảng cấu hình -->
   <section id="routePanel" hidden aria-label="Tuyến giao hàng">
-<header><b>Tuyến giao hàng</b><button id="routeClose" type="button">Đóng ×</button></header>
+<header><b>Tuyến giao hàng · OSRM</b><button id="routeClose" type="button">Đóng ×</button></header>
 <p id="routeInfo" role="status"></p><ol id="routeList"></ol><div id="routeLinks"></div>
-<button id="routeRefresh" type="button">Tính lại từ GPS</button>
+<button id="routeRefresh" type="button">Tính lại từ GPS</button><p style="font-size:11px;color:#64748b">Tuyến ô tô được tính qua dịch vụ OSRM công cộng; tọa độ GPS và điểm giao được gửi tới dịch vụ. Chưa tự đổi tuyến khi đi sai đường.</p>
 </section>
 <div id="mapConfigPanel" hidden>
 
@@ -1813,8 +1815,17 @@ function updateUI() {
 /* Chỉ đường Google Maps: xếp gần nhất liên tiếp theo khoảng cách đường chim bay. */
 let routeGeneration = 0;
 let routeBusy = false;
+let deliveryLine = null, deliveryAbort = null;
+// Đổi sang máy chủ OSRM riêng khi triển khai chính thức.
+const ROUTING_BASE = 'https://routing.openstreetmap.de/routed-car';
+function removeDeliveryLine(){
+  if(deliveryAbort){deliveryAbort.abort();deliveryAbort=null;}
+  if(deliveryLine){deliveryLine.remove();deliveryLine=null;}
+}
+
 function clearDeliveryRoute(){
   routeGeneration++;
+  removeDeliveryLine();
   routeBusy=false;
   $('routePanel').hidden=true;
   $('routeLinks').replaceChildren();
@@ -1844,8 +1855,9 @@ function directionsUrl(origin, stops){
 function planDelivery(){
   if(routeBusy)return;
   if(!state.shown.length){alert('Không có khách hàng đang hiển thị.');return;}
-  if(state.shown.length>100){alert('Hãy lọc tối đa 100 khách hàng trước khi lập tuyến.');return;}
+  if(state.shown.length>99){alert('Hãy lọc tối đa 99 khách hàng trước khi lập tuyến.');return;}
   if(!navigator.geolocation){alert('Thiết bị không hỗ trợ GPS.');return;}
+  removeDeliveryLine();
   const version=++routeGeneration;
   const snapshot=[...state.shown];
   $('routePanel').hidden=false;
@@ -1853,7 +1865,7 @@ function planDelivery(){
   $('routeLinks').replaceChildren();$('routeList').replaceChildren();
   routeBusy=true;$('routeOpen').disabled=true;$('routeRefresh').disabled=true;
   const finish=()=>{routeBusy=false;$('routeOpen').disabled=false;$('routeRefresh').disabled=false;};
-  navigator.geolocation.getCurrentPosition(pos=>{
+  navigator.geolocation.getCurrentPosition(async pos=>{
     if(version!==routeGeneration)return;
     const origin={lat:pos.coords.latitude,lng:pos.coords.longitude};
     const ordered=orderedDelivery(snapshot,origin);
@@ -1866,10 +1878,38 @@ function planDelivery(){
     for(let i=0;i<ordered.length;i+=4){
       const stops=ordered.slice(i,i+4);
       const a=document.createElement('a');a.href=directionsUrl(start,stops);a.target='_blank';a.rel='noopener noreferrer';
-      a.textContent=`Google Maps · ${ordered.length<=4?'Bắt đầu dẫn đường':`Chặng ${Math.floor(i/4)+1} (${i+1}–${i+stops.length})`}`;
+      a.textContent=`Google Maps dự phòng · ${ordered.length<=4?'Bắt đầu dẫn đường':`Chặng ${Math.floor(i/4)+1} (${i+1}–${i+stops.length})`}`;
       $('routeLinks').append(a);start=stops[stops.length-1];
     }
-    finish();
+    // OSRM nhận kinh độ,vĩ độ; không gửi tên, địa chỉ hay mã khách.
+    $('routeInfo').textContent='Đang tính đường đi thực tế…';
+    const controller=new AbortController();deliveryAbort=controller;
+    const timeout=setTimeout(()=>controller.abort(),25000);
+    try{
+      const coords=[origin,...ordered].map(p=>`${p.lng},${p.lat}`).join(';');
+      const endpoint=`${ROUTING_BASE}/route/v1/driving/${coords}?overview=full&geometries=geojson&steps=false`;
+      const response=await fetch(endpoint,{signal:controller.signal,credentials:'omit',referrerPolicy:'no-referrer'});
+      if(!response.ok)throw new Error('HTTP '+response.status);
+      const result=await response.json();
+      if(version!==routeGeneration)return;
+      const route=result.routes?.[0];
+      if(result.code!=='Ok'||!route?.geometry?.coordinates?.length)throw new Error('Không tìm được tuyến đường');
+      deliveryLine=L.geoJSON(route.geometry,{style:{color:'#2563eb',weight:6,opacity:.88},interactive:false}).addTo(state.map);
+      drawMyLocation(origin.lat,origin.lng,pos.coords.accuracy);
+      state.map.fitBounds(deliveryLine.getBounds().extend([origin.lat,origin.lng]),{padding:[40,40],maxZoom:17});
+      const km=(route.distance/1000).toFixed(1);
+      const minutes=Math.round(route.duration/60);
+      $('routeInfo').textContent=`${ordered.length} khách · ${km} km · khoảng ${minutes} phút (ô tô, chưa tính giao hàng và giao thông). Đường xanh là tuyến thực tế.`;
+      ordered.forEach((p,i)=>{
+        const leg=route.legs?.[i];
+        if(leg && $('routeList').children[i]) $('routeList').children[i].textContent=`${p.name||p.code} — ${(leg.distance/1000).toFixed(1)} km · ${Math.round(leg.duration/60)} phút`;
+      });
+    }catch(err){
+      if(version===routeGeneration)$('routeInfo').textContent='Không tải được tuyến đường: '+(err.name==='AbortError'?'quá thời gian chờ':err.message)+'. Có thể tính lại hoặc dùng Google Maps bên dưới.';
+    }finally{
+      clearTimeout(timeout);
+      if(version===routeGeneration){deliveryAbort=null;finish();}
+    }
   },err=>{
     if(version!==routeGeneration)return;
     $('routeInfo').textContent='Không lấy được GPS: '+err.message+'. Hãy cấp quyền vị trí rồi bấm Tính lại từ GPS.';finish();
