@@ -2,18 +2,13 @@
 
 
 
-
-
-
-
-
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bản đồ khách hàng — OpenStreetMap</title>
-  <meta name="map-build" content="OSM_V6_20261204">
+  <meta name="map-build" content="OSM_V7_20261204">
 
   <!-- Xác thực và cấu hình -->
   
@@ -29,7 +24,6 @@
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="./js/check_login.js" defer></script>
 
@@ -306,7 +300,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V6 ✓
+    OPENSTREETMAP V7 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -470,19 +464,19 @@
 'use strict';
 
 /* ===================================================
-   OPENSTREETMAP V6
+   OPENSTREETMAP V7
    Không dùng CARTO
    Không cần API KEY
    Không gọi map_tuyen.js cũ
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V6_20261204'
+  '✅ ĐANG CHẠY OPENSTREETMAP V7_20261204'
 );
 
 /* ================= CONFIG ================= */
 
-let CSV_URL_OVERRIDE = '';
+const MAP_TABLE = 'nv_checkin';
 
 const STYLE_URLS = Object.freeze({ liberty: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' });
 
@@ -555,7 +549,7 @@ const state = {
   radius: null,
   watch: null,
   lastSave: 0,
-  csvAbort: null,
+  checkinAbort: null,
   lastNearKey: '',
   lastNearBand: null,
   lastVoiceAt: 0,
@@ -1281,166 +1275,39 @@ function fillSelects() {
   );
 }
 
-/* ================= CSV CONFIG ================= */
-
-function csvFromConfig() {
-  try {
-    const a =
-      typeof window.getConfig === 'function'
-        ? window.getConfig('csv_url')
-        : '';
-
-    const b =
-      typeof window.getConfig === 'function'
-        ? window.getConfig('map')
-        : null;
-
-    return (
-      CSV_URL_OVERRIDE ||
-      a ||
-      b?.CSV_URL ||
-      b?.csv_url ||
-      ''
-    );
-
-  } catch {
-    return CSV_URL_OVERRIDE;
-  }
-}
-
-/* ================= TẢI CSV ================= */
-
-async function loadCSV() {
-  if (state.csvAbort) {
-    state.csvAbort.abort();
-  }
-
+/* ================= SUPABASE: NV_CHECKIN ================= */
+async function loadCheckins() {
+  state.checkinAbort?.abort();
   const ctrl = new AbortController();
-
-  state.csvAbort = ctrl;
-
-  const csvURL = csvFromConfig();
-
-  if (!csvURL) {
-    setStatus(
-      '❌ Thiếu csv_url trong /api/getConfig'
-    );
-
-    console.error('Thiếu csv_url');
-    return;
-  }
-
-  setStatus('Đang tải dữ liệu khách hàng…');
-
+  state.checkinAbort = ctrl;
+  setStatus('Đang tải nv_checkin…');
   try {
-    const u = new URL(
-      csvURL,
-      location.href
-    );
-
-    if (u.pathname.endsWith('/pub')) {
-      if (!u.searchParams.has('output')) {
-        u.searchParams.set('output', 'csv');
-      }
-
-      if (!u.searchParams.has('single')) {
-        u.searchParams.set('single', 'true');
-      }
-    }
-
-    u.searchParams.set(
-      't',
-      Date.now()
-    );
-
-    const response = await fetch(
-      u.toString(),
-      {
-        cache: 'no-store',
-        signal: ctrl.signal
-      }
-    );
-
-    if (!response.ok) {
-      throw Error(
-        'HTTP ' + response.status
-      );
-    }
-
-    const content = await response.text();
-
-    if (!window.Papa) {
-      throw Error(
-        'Không tải được thư viện PapaParse'
-      );
-    }
-
-    const parsed = Papa.parse(
-      content,
-      {
-        header: true,
-        skipEmptyLines: true
-      }
-    );
-
-    const rows = parsed.data;
-
-    if (!rows.length) {
-      throw Error(
-        'CSV không có dữ liệu'
-      );
-    }
-
-    const col = getColumns(rows[0]);
-
-    if (!col.lat || !col.lng) {
-      throw Error(
-        'Không tìm thấy cột lat/lng trong CSV'
-      );
-    }
-
+    const params = new URLSearchParams(location.search);
+    const ids = [...new Set((params.get('ids') || params.get('ma_kh') || '').split(',').map(x=>x.trim()).filter(Boolean))];
     const result = [];
-
-    for (const row of rows) {
-      const geo = fixCoords(
-        row[col.lat],
-        row[col.lng]
-      );
-
-      if (!geo || !geo.inside) continue;
-
-      result.push({
-        lat: geo.lat,
-        lng: geo.lng,
-
-        code: String(row[col.code] ?? ''),
-        name: String(row[col.name] ?? ''),
-        phone: String(row[col.phone] ?? ''),
-        address: String(row[col.address] ?? ''),
-        staff: String(row[col.staff] ?? ''),
-        status: String(row[col.status] ?? ''),
-
-        marker: null,
-        rank: 0
-      });
+    const batches = ids.length ? Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100)) : [[]];
+    for (const batch of batches) {
+      let offset = 0;
+      while (true) {
+        let query = supa.from(MAP_TABLE).select('*').order('ma_kh',{ascending:true}).range(offset,offset+499).abortSignal(ctrl.signal);
+        if (batch.length) query = query.in('ma_kh',batch);
+        const {data,error} = await query;
+        if (error) throw error;
+        if (!data?.length) break;
+        for (const r of data) {
+          const geo = fixCoords(r.lat ?? r.latitude ?? r.vi_do, r.lng ?? r.longitude ?? r.kinh_do);
+          if (!geo || !geo.inside || !String(r.ma_kh ?? '').trim()) continue;
+          result.push({lat:geo.lat,lng:geo.lng,code:String(r.ma_kh).trim(),name:String(r.ten_kh ?? r.ma_kh),phone:String(r.dien_thoai ?? r.sdt ?? ''),address:String(r.dia_chi ?? ''),staff:String(r.ten_nv ?? r.ten_nhan_vien ?? r.ma_nv ?? ''),status:String(r.trang_thai ?? ''),marker:null,rank:0});
+        }
+        offset += data.length;
+      }
     }
-
     if (ctrl.signal.aborted) return;
-
     state.points = result;
-
     fillSelects();
     filterAndDraw(true);
-
   } catch (err) {
-    if (err.name !== 'AbortError') {
-      setStatus(
-        '❌ Không tải được CSV: ' +
-        err.message
-      );
-
-      console.error(err);
-    }
+    if (!ctrl.signal.aborted) { setStatus('Không tải được nv_checkin: '+err.message); console.error(err); }
   }
 }
 
@@ -1955,7 +1822,7 @@ function bindUI() {
 
   $('reload').addEventListener(
     'click',
-    loadCSV
+    loadCheckins
   );
 
   $('btnMyLocation').addEventListener(
@@ -2037,10 +1904,10 @@ function applyURL() {
     } catch {}
   }
 
-  if (!q && p.get('ids')) {
+  if (!q && (p.get('ids') || p.get('ma_kh'))) {
     q =
       'ma: ' +
-      p.get('ids')
+      (p.get('ids') || p.get('ma_kh'))
         .split(',')
         .join(' ');
   }
@@ -2085,7 +1952,6 @@ document.addEventListener(
       const config = await response.json();
       if (!config.url || !config.anon) throw Error('Thiếu cấu hình Supabase.');
       supa = window.supabase.createClient(config.url, config.anon);
-      CSV_URL_OVERRIDE = config.csv_url || config.map?.CSV_URL || config.map?.csv_url || '';
       const {data: permissions,error: permissionError} = await supa.from('sql_phan_quyen_nhan_vien').select('duoc_xem').eq('ma_nv',maNv).eq('duong_dan','main.html').eq('id_chucnang','mapview').limit(2);
       if (permissionError) throw Error('Không kiểm tra được quyền bản đồ: '+permissionError.message);
       if (!permissions?.length || !permissions.every(p=>p.duoc_xem===true)) throw Error('Nhân viên chưa được cấp quyền mapview trong main.html.');
@@ -2108,7 +1974,7 @@ document.addEventListener(
         }
       }
 
-      await loadCSV();
+      await loadCheckins();
 
       if (
         localStorage.getItem(
