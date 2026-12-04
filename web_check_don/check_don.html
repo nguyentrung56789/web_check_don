@@ -3,9 +3,6 @@
 
 
 
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -662,15 +659,15 @@ td:first-child input[type="checkbox"] {
               <input type="checkbox" id="chkAll" title="Chọn tất cả" />
             </th>
             <th style="width:170px">mã hóa đơn</th>
-            <th class="col-don-hang" style="text-transform:none">LS giao hàng</th>
+            <th class="col-don-hang">đơn hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
             <th style="width:150px" class="right">tổng tiền</th>
             <th class="col-trang-thai" style="width:200px;">trạng thái</th>
             <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
-            <th class="col-nv-gl">nhân viên giao</th>
-            <th style="width:120px">gửi tin</th>
+            <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
+            <th style="width:260px">gửi tin</th>
           </tr>
         </thead>
         <tbody id="tbody">
@@ -988,11 +985,13 @@ function isCOD(v){
 
 /* DON_HANG cell */
 function renderDonHangCell(v, ma_hd){
-  const cod = isCOD(v);
+  if (!isCOD(v)) return '';
+  const href = `xem_don_cod.html?ma_hd=${encodeURIComponent(ma_hd||'')}`;
+  return `<a class="link-cod" href="${esc(href)}" target="_blank" rel="noopener">đơn hàng cod</a>`;
+}
+function renderHistoryCell(ma_hd){
   const qs = new URLSearchParams({ma_hd: ma_hd || ''});
-  const history = `<a class="history-link" href="lich_su_giao_hang.html?${esc(qs.toString())}">Xem lịch sử GH</a>`;
-  const href = `xem_don_cod.html?${qs.toString()}`;
-  return history + (cod ? `<div><a class="link-cod" href="${esc(href)}" target="_blank" rel="noopener">đơn hàng cod</a></div>` : '');
+  return `<a class="history-link" href="lich_su_giao_hang.html?${esc(qs.toString())}">Xem lịch sử GH</a>`;
 }
 
 /* Polyfill CSS.escape */
@@ -1988,14 +1987,16 @@ async function reload(){
 
         <td data-cell="nv_quet" class="col-nv-xn">${esc(getScannerName(r))}</td>
 
-        <td data-cell="nv_dong" class="col-nv-dh">
-          <input class="emp-input" list="empList" data-ma="${ma}"
-                 style="min-width:160px"
-                 placeholder="— chọn / tìm NV —" value="${esc(r.nv_dong_hang||'')}">
+        <td class="col-nv-gl" data-cell="lich_su_giao_hang" style="text-align:center">
+          ${renderHistoryCell(maRaw)}
         </td>
-
         <td data-cell="btn_send">
-          ${!r.ngay_dong_hang ? `<button class="btn-send-row" data-ma="${ma}">Gửi tin</button>` : ''}
+          <div style="display:flex;align-items:center;gap:6px">
+            <input class="emp-input" list="empList" data-ma="${ma}"
+                   style="min-width:0;width:100%;box-sizing:border-box;flex:1"
+                   placeholder="— chọn / tìm NV —" value="${esc(r.nv_dong_hang||'')}">
+            ${!r.ngay_dong_hang ? `<button class="btn-send-row" data-ma="${ma}">Gửi tin</button>` : ''}
+          </div>
         </td>
       </tr>`;
   }).join('');
@@ -2192,7 +2193,7 @@ async function init(){
     const cTT      = tr.querySelector('[data-cell="trang_thai"]');
     const cNgayXN  = tr.querySelector('[data-cell="ngay_xn"]');
     const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
-    const cNVDH    = tr.querySelector('[data-cell="nv_dong"]');
+    const cNVDH    = tr.querySelector('[data-cell="btn_send"]');
     const inputNVDH  = cNVDH?.querySelector('.emp-input');
     const btnSend    = tr.querySelector('.btn-send-row');
 
