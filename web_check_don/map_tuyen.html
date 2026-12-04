@@ -1,16 +1,13 @@
 
 
 
-
-
-
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bản đồ khách hàng — OpenStreetMap</title>
-  <meta name="map-build" content="OSM_V7_20261204">
+  <meta name="map-build" content="OSM_V9_20261204">
 
   <!-- Xác thực và cấu hình -->
   
@@ -306,7 +303,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V8 ✓
+    OPENSTREETMAP V9 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -399,7 +396,7 @@
   <!-- Bảng cấu hình -->
   <section id="routePanel" hidden aria-label="Tuyến giao hàng">
 <header><b>Tuyến giao hàng · OSRM</b><button id="routeClose" type="button">Đóng ×</button></header>
-<p id="routeInfo" role="status"></p><ol id="routeList"></ol><div id="routeLinks"></div>
+<p id="routeInfo" role="status"></p><ol id="routeList"></ol><div id="routeLinks"></div><button id="copyRoute" type="button" disabled style="width:100%;margin:8px 0;font-weight:bold">📋 Copy tuyến Google Maps</button><p id="copyStatus" role="status"></p><textarea id="copyFallback" hidden readonly aria-label="Đường dẫn tuyến" style="width:100%;min-height:100px;box-sizing:border-box"></textarea>
 <button id="routeRefresh" type="button">Tính lại từ GPS</button><p style="font-size:11px;color:#64748b">Tuyến ô tô được tính qua dịch vụ OSRM công cộng; tọa độ GPS và điểm giao được gửi tới dịch vụ. Chưa tự đổi tuyến khi đi sai đường.</p>
 </section>
 <div id="mapConfigPanel" hidden>
@@ -476,14 +473,14 @@
 'use strict';
 
 /* ===================================================
-   OPENSTREETMAP V8
+   OPENSTREETMAP V9
    Không dùng CARTO
    Không cần API KEY
    Không gọi map_tuyen.js cũ
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V8_20261204'
+  '✅ ĐANG CHẠY OPENSTREETMAP V9_20261204'
 );
 
 /* ================= CONFIG ================= */
@@ -1828,7 +1825,7 @@ function clearDeliveryRoute(){
   removeDeliveryLine();
   routeBusy=false;
   $('routePanel').hidden=true;
-  $('routeLinks').replaceChildren();
+  $('routeLinks').replaceChildren(); $('copyRoute').disabled=true; $('copyStatus').textContent=''; $('copyFallback').hidden=true; $('copyFallback').value='';
   $('routeOpen').disabled=false;
 }
 function orderedDelivery(points, origin){
@@ -1862,7 +1859,7 @@ function planDelivery(){
   const snapshot=[...state.shown];
   $('routePanel').hidden=false;
   $('routeInfo').textContent='Đang lấy GPS hiện tại…';
-  $('routeLinks').replaceChildren();$('routeList').replaceChildren();
+  $('routeLinks').replaceChildren(); $('copyRoute').disabled=true; $('copyStatus').textContent=''; $('copyFallback').hidden=true; $('copyFallback').value='';$('routeList').replaceChildren();
   routeBusy=true;$('routeOpen').disabled=true;$('routeRefresh').disabled=true;
   const finish=()=>{routeBusy=false;$('routeOpen').disabled=false;$('routeRefresh').disabled=false;};
   navigator.geolocation.getCurrentPosition(async pos=>{
@@ -1878,9 +1875,10 @@ function planDelivery(){
     for(let i=0;i<ordered.length;i+=4){
       const stops=ordered.slice(i,i+4);
       const a=document.createElement('a');a.href=directionsUrl(start,stops);a.target='_blank';a.rel='noopener noreferrer';
-      a.textContent=`Google Maps dự phòng · ${ordered.length<=4?'Bắt đầu dẫn đường':`Chặng ${Math.floor(i/4)+1} (${i+1}–${i+stops.length})`}`;
+      a.textContent=`Mở Google Maps · ${ordered.length<=4?'Bắt đầu dẫn đường':`Chặng ${Math.floor(i/4)+1} (${i+1}–${i+stops.length})`}`;
       $('routeLinks').append(a);start=stops[stops.length-1];
     }
+    $('copyRoute').disabled=false;
     // OSRM nhận kinh độ,vĩ độ; không gửi tên, địa chỉ hay mã khách.
     $('routeInfo').textContent='Đang tính đường đi thực tế…';
     const controller=new AbortController();deliveryAbort=controller;
@@ -1916,7 +1914,25 @@ function planDelivery(){
   },{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 }
 
+async function copyDeliveryLinks(){
+  const links=[...$('routeLinks').querySelectorAll('a[href]')];
+  if(!links.length)return;
+  const text=links.length===1?links[0].href:links.map((a,i)=>`Chặng ${i+1}: ${a.href}`).join('\n');
+  const version=routeGeneration;
+  try{
+    if(!navigator.clipboard?.writeText)throw new Error('Clipboard unavailable');
+    await navigator.clipboard.writeText(text);
+    if(version===routeGeneration)$('copyStatus').textContent='Đã sao chép. Có thể dán vào Zalo hoặc trình duyệt.';
+  }catch(e){
+    if(version!==routeGeneration)return;
+    const field=$('copyFallback');field.hidden=false;field.value=text;field.focus();field.select();
+    let copied=false;try{copied=document.execCommand('copy');}catch(_){}
+    if(copied){field.hidden=true;$('copyStatus').textContent='Đã sao chép.';}
+    else $('copyStatus').textContent='Trình duyệt chưa cho sao chép tự động. Hãy sao chép đường dẫn trong ô bên dưới.';
+  }
+}
 function bindUI() {
+  $('copyRoute').onclick=copyDeliveryLinks;
   $('routeOpen').onclick=planDelivery;
   $('routeRefresh').onclick=planDelivery;
   $('routeClose').onclick=()=>{clearDeliveryRoute();$('routeRefresh').disabled=false;rankMarkers();};
