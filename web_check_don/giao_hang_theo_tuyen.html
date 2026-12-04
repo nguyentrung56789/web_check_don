@@ -16,9 +16,29 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="./js/check_login.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff;--ok:#2dd4bf}*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial,sans-serif}.card{height:calc(100dvh - 32px);min-height:260px;display:flex;flex-direction:column;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}h1{margin:0;font-size:25px}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.muted{color:var(--muted)}button,input{font:inherit}button{background:#13244a;color:var(--txt);border:1px solid #334a78;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600}button.primary{background:var(--brand);color:#07142a}button.active{background:var(--ok);color:#07142a}button:disabled{opacity:.55;cursor:not-allowed}#q{flex:1;min-width:200px;background:#111b3a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.grid{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:830px}th,td{padding:12px 14px;text-align:left;border-bottom:1px dashed var(--line)}th{position:sticky;top:0;z-index:2;background:#0f2b5a;color:#cfe7ff;white-space:nowrap}th:first-child,td:first-child{text-align:center;width:55px}input[type=checkbox]{accent-color:var(--ok);width:17px;height:17px;cursor:pointer}tr.selected td{background:#0b2956}tbody tr:hover td{background:#13244a}.coords{font-variant-numeric:tabular-nums;white-space:nowrap;color:#79c7ff}.coords small{display:block;color:var(--muted);margin-top:3px}.empty{text-align:center!important;color:var(--muted);padding:24px}.error{color:#ff9a9a}#msg{margin:0;white-space:pre-wrap}#count{font-variant-numeric:tabular-nums}.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}@media(max-width:600px){body{padding:6px}.card{height:calc(100dvh - 12px);padding:10px}h1{font-size:21px}}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff;--ok:#2dd4bf}*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial,sans-serif}.card{height:calc(100dvh - 32px);min-height:260px;display:flex;flex-direction:column;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}h1{margin:0;font-size:25px}.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.muted{color:var(--muted)}button,input{font:inherit}button{background:#13244a;color:var(--txt);border:1px solid #334a78;padding:9px 14px;border-radius:10px;cursor:pointer;font-weight:600}button.primary{background:var(--brand);color:#07142a}button.active{background:var(--ok);color:#07142a}button:disabled{opacity:.55;cursor:not-allowed}#q{flex:1;min-width:200px;background:#111b3a;color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 12px}.grid{flex:1;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px}table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;table-layout:fixed}th,td{padding:12px 14px;text-align:left;border-bottom:1px dashed var(--line)}th{position:sticky;top:0;z-index:2;background:#0f2b5a;color:#cfe7ff;white-space:nowrap}th:first-child,td:first-child{text-align:center;width:55px}input[type=checkbox]{accent-color:var(--ok);width:17px;height:17px;cursor:pointer}tr.selected td{background:#0b2956}tbody tr:hover td{background:#13244a}.coords{font-variant-numeric:tabular-nums;white-space:nowrap;color:#79c7ff}.coords small{display:block;color:var(--muted);margin-top:3px}.empty{text-align:center!important;color:var(--muted);padding:24px}.error{color:#ff9a9a}#msg{margin:0;white-space:pre-wrap}#count{font-variant-numeric:tabular-nums}.footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}@media(max-width:600px){body{padding:6px}.card{height:calc(100dvh - 12px);padding:10px}h1{font-size:21px}}
 
 .pager{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#0f1830;border-top:1px solid var(--line);padding:10px 0}.pager>div{display:flex;align-items:center;gap:10px}#pageSize{background:#0b1220;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px}
+
+/* Responsive: không cần cuộn ngang trên điện thoại */
+th,td{overflow-wrap:anywhere}th{white-space:normal}
+th:nth-child(2){width:24%}th:nth-child(4){width:28%}
+.coords{white-space:normal}
+@media(max-width:600px){
+ body{padding:4px;font-size:13px}
+ .card{height:calc(100dvh - 8px);min-height:0;padding:8px;gap:8px;border-radius:10px;min-width:0}
+ h1{font-size:20px}
+ .bar{gap:6px}.bar #q{flex:1 0 100%;width:100%;min-width:0;font-size:16px;padding:9px}
+ button{padding:9px 8px;font-size:12px;min-height:40px}
+ .grid{width:100%;min-width:0}
+ th,td{padding:10px 5px;font-size:12px;vertical-align:middle}
+ th:first-child,td:first-child{width:30px;padding:6px 2px}
+ th:nth-child(2){width:25%}th:nth-child(4){width:32%}
+ .coords,.coords small{font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+ .pager{gap:6px;padding:6px 0}.pager>div{gap:6px;flex-wrap:wrap;min-width:0}
+ .pager>div:last-child{flex:1 1 100%}#pageInfo{font-size:12px;margin-left:auto}
+ .footer{gap:4px;font-size:11px}#msg{overflow-wrap:anywhere}
+}
 </style>
 </head>
 <body>
@@ -26,15 +46,15 @@
 <h1>Giao hàng theo tuyến</h1>
 <div class="muted">View: <b>sql_giao_hang_đi_tuyen</b></div>
 <div class="bar">
-<input id="q" placeholder="Tìm mã hóa đơn / khách hàng / địa chỉ / điện thoại" disabled>
+<input id="q" placeholder="Tìm mã hóa đơn / khách hàng" disabled>
 <button id="filter" type="button" aria-pressed="false" disabled>Lọc đã chọn</button>
 <button id="clear" type="button" disabled>Bỏ chọn tất cả</button>
 <button id="reload" type="button" class="primary" disabled>⟳ Tải lại</button>
 <span id="count" class="muted">Đã chọn: 0</span>
 </div>
 <div class="grid"><table><thead><tr>
-<th><input type="checkbox" id="all" title="Chọn tất cả dòng đang hiển thị" aria-label="Chọn tất cả dòng đang hiển thị" disabled></th><th>Mã hóa đơn</th><th>Tên khách hàng</th><th>Địa chỉ</th><th>Điện thoại</th><th>Lat / Lng</th>
-</tr></thead><tbody id="rows"><tr><td colspan="6" class="empty">Đang tải…</td></tr></tbody></table></div>
+<th><input type="checkbox" id="all" title="Chọn tất cả dòng đang hiển thị" aria-label="Chọn tất cả dòng đang hiển thị" disabled></th><th>Mã hóa đơn</th><th>Tên khách hàng</th><th>Lat / Lng</th>
+</tr></thead><tbody id="rows"><tr><td colspan="4" class="empty">Đang tải…</td></tr></tbody></table></div>
 <div class="pager"><div><button id="prev" disabled>« Trước</button><button id="next" disabled>Sau »</button></div><div><label for="pageSize" class="muted">Dòng/trang:</label><select id="pageSize" disabled><option>50</option><option selected>100</option><option>200</option></select><span id="pageInfo" class="muted">Trang 1/1 — 0 bản ghi</span></div></div>
 <div class="footer"><p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p><span id="visible" class="muted"></span></div>
 </main>
@@ -58,11 +78,11 @@ function message(t,error=false){$('msg').textContent=t;$('msg').className=error?
 function filtered(){return rows;}
 function pages(){return Math.max(1,Math.ceil(total/pageSize));}
 function toggleRow(r,on){const k=key(r);if(!k)return;if(on){selected.add(k);chosenRows.set(k,r);}else{selected.delete(k);chosenRows.delete(k);}}
-function selectedList(){const q=fold($('q').value.trim());return [...chosenRows.values()].filter(r=>!q||fold([r.ma_hd,r.ten_kh,r.dia_chi,r.dien_thoai].join(' ')).includes(q));}
+function selectedList(){const q=fold($('q').value.trim());return [...chosenRows.values()].filter(r=>!q||fold([r.ma_hd,r.ten_kh].join(' ')).includes(q));}
 function td(tr,v){const e=document.createElement('td');e.textContent=val(v);tr.append(e);return e;}
 function render(){const list=filtered(), body=$('rows');body.replaceChildren();const frag=document.createDocumentFragment();
- for(const r of list){const tr=document.createElement('tr'), k=key(r);tr.classList.toggle('selected',selected.has(k));const cell=document.createElement('td'), chk=document.createElement('input');chk.type='checkbox';chk.checked=selected.has(k);chk.disabled=!k||busy;chk.setAttribute('aria-label','Chọn '+val(r.ma_hd));chk.addEventListener('change',()=>{toggleRow(r,chk.checked);if(onlySelected)load();else render();});cell.append(chk);tr.append(cell);td(tr,r.ma_hd);td(tr,r.ten_kh);td(tr,r.dia_chi);td(tr,r.dien_thoai);const loc=coords(r), coord=td(tr,loc?'Lat: '+loc.lat:'Chưa có tọa độ');coord.className=loc?'coords':'muted';if(loc){const lng=document.createElement('small');lng.textContent='Lng: '+loc.lng;coord.append(lng);}frag.append(tr);}
- if(!list.length){const tr=document.createElement('tr'),c=td(tr,busy?'Đang tải…':'Không có đơn hàng phù hợp.');c.colSpan=6;c.className='empty';frag.append(tr);}body.append(frag);
+ for(const r of list){const tr=document.createElement('tr'), k=key(r);tr.classList.toggle('selected',selected.has(k));const cell=document.createElement('td'), chk=document.createElement('input');chk.type='checkbox';chk.checked=selected.has(k);chk.disabled=!k||busy;chk.setAttribute('aria-label','Chọn '+val(r.ma_hd));chk.addEventListener('change',()=>{toggleRow(r,chk.checked);if(onlySelected)load();else render();});cell.append(chk);tr.append(cell);td(tr,r.ma_hd);td(tr,r.ten_kh);const loc=coords(r), coord=td(tr,loc?'Lat: '+loc.lat.toFixed(6):'Chưa có tọa độ');coord.className=loc?'coords':'muted';if(loc){const lng=document.createElement('small');lng.textContent='Lng: '+loc.lng.toFixed(6);coord.append(lng);}frag.append(tr);}
+ if(!list.length){const tr=document.createElement('tr'),c=td(tr,busy?'Đang tải…':'Không có đơn hàng phù hợp.');c.colSpan=4;c.className='empty';frag.append(tr);}body.append(frag);
  const keys=[...new Set(list.map(key).filter(Boolean))], n=keys.filter(k=>selected.has(k)).length;$('all').checked=keys.length>0&&n===keys.length;$('all').indeterminate=n>0&&n<keys.length;$('all').disabled=busy||!keys.length;$('count').textContent='Đã chọn: '+selected.size;$('visible').textContent='Hiển thị '+list.length+' / '+total+' dòng';$('pageInfo').textContent='Trang '+page+'/'+pages()+' — '+total+' bản ghi';$('prev').disabled=busy||page<=1;$('next').disabled=busy||page>=pages();$('pageSize').disabled=busy;$('filter').classList.toggle('active',onlySelected);$('filter').setAttribute('aria-pressed',String(onlySelected));$('filter').textContent=onlySelected?'Hiện tất cả':'Lọc đã chọn';$('clear').disabled=busy||!selected.size;
 }
 async function load(){
@@ -72,8 +92,8 @@ async function load(){
   if(onlySelected){const list=selectedList();total=list.length;page=Math.min(page,pages());rows=list.slice((page-1)*pageSize,page*pageSize);}
   else{
    const term=$('q').value.trim();
-   const query=()=>{let q=client.from(VIEW).select('id,ma_hd,ten_kh,dia_chi,dien_thoai,thong_tin_checkin',{count:'exact'});
-    if(term){const pattern='"%'+term.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'%"';q=q.or(['ma_hd','ten_kh','dia_chi','dien_thoai'].map(c=>c+'.ilike.'+pattern).join(','));}
+   const query=()=>{let q=client.from(VIEW).select('id,ma_hd,ten_kh,thong_tin_checkin',{count:'exact'});
+    if(term){const pattern='"%'+term.replace(/\\/g,'\\\\').replace(/"/g,'\\"')+'%"';q=q.or(['ma_hd','ten_kh'].map(c=>c+'.ilike.'+pattern).join(','));}
     return q.order('id',{ascending:false}).order('ma_hd',{ascending:false}).range((page-1)*pageSize,page*pageSize-1);
    };
    let result=await query();if(token!==request)return;if(result.error)throw result.error;
