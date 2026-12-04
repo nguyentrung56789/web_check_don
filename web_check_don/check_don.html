@@ -1,5 +1,243 @@
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -42,8 +280,8 @@ html, body {
   font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; /* font fallback */
 }
 .wrap {
-  height: 100vh;                      /* đủ 1 màn hình */
-  max-width: 1200px;                  /* bề ngang tối đa */
+  height: 100vh; box-sizing: border-box;                      /* đủ 1 màn hình */
+  max-width: 100%;                  /* bề ngang tối đa */
   margin: 0 auto;                     /* căn giữa theo ngang */
   padding: 20px;                      /* khoảng đệm ngoài */
   display: flex;                      /* dùng flex để chứa .card */
@@ -148,13 +386,6 @@ tr:hover td{ background:#0e1731 }     /* hiệu ứng hover hàng */
 .btn-action:active{ transform:translateY(0); }
 .btn-action.active{ background:#2dd4bf; color:#07142a; border-color:#1aa795; } /* trạng thái bật */
 
-/* input chọn nhân viên giao hàng */
-.emp-input{
-  width:100%; min-width:210px; background:#111b3a; color:#e6edff; border:1px solid #223a5c;
-  border-radius:10px; padding:8px 10px; outline:none;
-}
-.emp-input.err{ border-color:#ff6b6b; box-shadow:0 0 0 2px rgba(255,107,107,.25); } /* báo lỗi */
-
 /* nút “Giao hàng” từng dòng */
 .btn-ship-row{
   background:#153a21; border:1px solid #1e7f3b; color:#9FE870; font-weight:700;
@@ -219,7 +450,6 @@ tr.active-row td{ background:#0b2956 !important; }
 }
 
 /* checkbox đẹp hơn (màu xanh ngọc) */
-#chkAll, .row-chk { accent-color: var(--ok); }
 
 /* =========================
    “ĐƠN HÀNG COD” – hiển thị riêng
@@ -427,22 +657,6 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
 }
 
 #pgInfo{ color:#9aa7c7; }
-/* ===== Căn giữa ô checkbox trong bảng ===== */
-td:first-child, 
-th:first-child {
-  text-align: center;          /* căn giữa ngang */
-  vertical-align: middle;      /* căn giữa dọc */
-  width: 48px;                 /* giữ độ rộng hợp lý cho checkbox */
-}
-
-td:first-child input[type="checkbox"] {
-  display: flex;
-  margin: 0 auto;              /* giữa ngang trong ô */
-  transform: scale(1.2);       /* phóng to nhẹ cho dễ bấm (tùy chọn) */
-  accent-color: var(--ok);     /* màu xanh ngọc cho đồng bộ theme */
-}
-
-
 /* Banner trượt từ trên xuống */
 .slide-banner{
   position:fixed; top:-80px; left:50%; transform:translateX(-50%);
@@ -621,19 +835,12 @@ td:first-child input[type="checkbox"] {
 
     <div class="top">
       <input id="q" class="grow" placeholder="Nhập ma_hd / tên KH…" />
-      <input id="from" class="grow" placeholder="Từ ngày (dd-mm-yyyy hoặc yyyy-mm-dd)" />
-      <input id="to" class="grow" placeholder="Đến ngày (dd-mm-yyyy hoặc yyyy-mm-dd)" />
-      <button id="btnReload">⟳ Tải lại</button>
-      <button id="btnExpand" title="Mở rộng/thu gọn vùng làm việc">↔ Mở rộng</button>
     </div>
 
-    <div class="muted">View: <b id="tblName">sql_kiem_tra_don_hang</b> — hiển thị <b>dd-mm-yyyy</b></div>
 
     <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
       Supabase: <b id="sbMsg" class="muted" style="margin:0 8px;">đang tải…</b>
 
-      <button id="btnFilterChecked" class="btn-action" title="Chỉ hiển thị các đơn đã chọn">Lọc đã chọn</button>
-      <span id="selCount" class="badge" style="margin-left:8px">Đã chọn: <b id="chkCount">0</b></span>
       <button id="btnViewRoute" class="btn" type="button">Xem bản đồ tuyến</button>
 
       <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
@@ -652,9 +859,6 @@ td:first-child input[type="checkbox"] {
       <table>
         <thead>
           <tr>
-            <th style="width:48px;text-align:center">
-              <input type="checkbox" id="chkAll" title="Chọn tất cả" />
-            </th>
             <th style="width:170px">mã hóa đơn</th>
             <th class="col-don-hang">đơn hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
@@ -664,11 +868,10 @@ td:first-child input[type="checkbox"] {
             <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
             <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
-            <th style="width:260px">gửi tin</th>
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="11" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="9" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -689,7 +892,6 @@ td:first-child input[type="checkbox"] {
         </div>
       </div>
 
-      <datalist id="empList"></datalist>
     </div>
   </div>
 </div>
@@ -838,19 +1040,6 @@ function bindPager(){
 if (typeof window.checkAccess === 'function') { try { window.checkAccess(); } catch(_) {} }
 const __ACCESS_OK__ = true;
 
-/* ================== CHỌN/TÍCH (ghi theo ma_hd) ================== */
-const SELECT_KEY = 'dh_selected_ma_hd';
-let SELECTED = new Set();
-function loadSelected(){ try{ SELECTED = new Set(JSON.parse(localStorage.getItem(SELECT_KEY)||'[]')); }catch{ SELECTED = new Set(); } }
-function saveSelected(){ try{ localStorage.setItem(SELECT_KEY, JSON.stringify([...SELECTED])); }catch{} }
-window.getSelectedOrders = () => [...SELECTED];
-
-/* filter “đã chọn” */
-const FILTER_KEY = 'dh_filter_checked';
-let FILTER_CHECKED = false;
-function loadFilterState(){ try{ FILTER_CHECKED = localStorage.getItem(FILTER_KEY) === '1'; }catch{} }
-function saveFilterState(){ try{ localStorage.setItem(FILTER_KEY, FILTER_CHECKED ? '1' : '0'); }catch{} }
-
 /* filter “loại đơn hàng” dựa trên cột don_hang: boolean true (COD) / false / null */
 let FILTER_COD = '';
 
@@ -958,12 +1147,6 @@ function getCapDateISO(){
   return ymd;
 }
 
-/* Mặc định ô to = hôm nay khi đang trống */
-function setDefaultDateFilters(){
-  const toEl = document.getElementById('to');
-  if (toEl && !toEl.value) toEl.value = todayYMD();
-}
-
 function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
 function setScanMsg(cls,text){
   const el=document.getElementById('scanMsg');
@@ -1047,80 +1230,11 @@ function showUserBar(){
   if (oldBtn) oldBtn.style.display = 'none';
 }
 
-/* layout mở rộng */
-function applyExpandState(){
-  const on = localStorage.getItem('dh_expand_full') === '1';
-  document.querySelector('.wrap')?.classList.toggle('full', on);
-  const b = document.getElementById('btnExpand'); if (b) b.textContent = on ? '↔ Thu gọn' : '↔ Mở rộng';
-}
-function bindExpandButton(){
-  const btn = document.getElementById('btnExpand'); if (!btn) return;
-  btn.addEventListener('click', () => {
-    const cur = localStorage.getItem('dh_expand_full') === '1';
-    localStorage.setItem('dh_expand_full', cur ? '0' : '1'); applyExpandState();
-  });
-}
-
 /* ================== NHÂN VIÊN (chọn NV giao) ================== */
-let EMPLOYEES=[]; 
 let LAST_ACTIVE_TR=null;
-
 /* Bỏ dấu tiếng Việt để so khớp tên linh hoạt */
 function vnFold(s){
   return String(s||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
-}
-
-/* ===== Chỉ mục nhân viên: tra nhanh theo ID hoặc tên (không dấu) ===== */
-let EMP_BY_ID   = new Map();   // "216939" -> {id, ten_nv, sender_id}
-let EMP_BY_NAME = new Map();   // "phong be" -> {id, ten_nv, sender_id}
-
-function buildEmpIndex(){
-  EMP_BY_ID.clear(); EMP_BY_NAME.clear();
-  for (const e of (EMPLOYEES||[])) {
-    if (!e) continue;
-    const idStr = String(e.id ?? '').trim();
-    if (idStr) EMP_BY_ID.set(idStr, e);
-    const nameKey = vnFold(e.ten_nv);
-    if (nameKey) EMP_BY_NAME.set(nameKey, e);
-  }
-}
-
-/* Tìm NV theo nội dung gõ trong ô:
-   - Nếu toàn số -> coi là ID
-   - Ngược lại -> coi là TÊN (không dấu, không phân biệt hoa/thường)
-*/
-function findEmpByInput(inputVal){
-  const v = String(inputVal || '').trim();
-  if (!v) return null;
-
-  if (/^\d+$/.test(v)) return EMP_BY_ID.get(v) || null; // gõ ID
-
-  const key = vnFold(v); // gõ tên
-  let emp = EMP_BY_NAME.get(key);
-  if (emp) return emp;
-  for (const [k, e] of EMP_BY_NAME.entries()){ // bắt đầu bằng...
-    if (k.startsWith(key)) return e;
-  }
-  return null;
-}
-
-async function loadEmployees(){
-  try{
-    const {data,error}=await supa.from('kv_nhan_vien')
-      .select('id,ten_nv,sender_id').eq('hoat_dong', true).order('ten_nv',{ascending:true});
-    if(error) throw error;
-    EMPLOYEES = Array.isArray(data)?data:[];
-  }catch(e){
-    EMPLOYEES = [];
-    setState(false,'không tải được danh sách nhân viên');
-  }
-}
-function renderEmpDatalist(){
-  const el = document.getElementById('empList');
-  if(!el) return;
-  el.innerHTML = (EMPLOYEES||[])
-    .map(e => `<option value="${esc(e.ten_nv || '')}"></option>`)
-    .join('');
 }
 
 /* ================== OVERLAY CHI TIẾT ================== */
@@ -1172,15 +1286,8 @@ function bindScanAndButtons(){
   scan?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); processScan(); }});
   scan?.addEventListener('input',()=>{ const v=scan.value; if(v && v.includes('\n')){ scan.value=v.replace(/\s+$/,''); processScan(); }});
 
-  const $q=document.getElementById('q'), $from=document.getElementById('from'), $to=document.getElementById('to');
-  if($q)   $q.oninput   = debounce(()=>{ resetToPage1(); reload(); },300);
-  if($from)$from.onchange=()=>{ resetToPage1(); reload(); };
-  if($to)  $to.onchange  =()=>{ resetToPage1(); reload(); };
-  document.getElementById('btnReload')?.addEventListener('click', ()=>{
-    if($q) $q.value=''; if($from) $from.value=''; if($to) $to.value='';
-    setDefaultDateFilters();
-    resetToPage1(); reload();
-  });
+  const $q=document.getElementById('q');
+  if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload(); },300);
 
   const selCOD = document.getElementById('filterLoaiDon');
   selCOD?.addEventListener('change', ()=>{
@@ -1299,63 +1406,6 @@ function getWebhookUrl(){
     return FALLBACK_WEBHOOK_URL;
   }
 }
-function getOrderInfoFromRow(tr){
-  if (!tr) return { ma_hd:'', ten_kh:'', dia_chi:'' };
-  const ma_hd  = String(tr.getAttribute('data-ma') || '').trim();
-  const ten_kh = (tr.querySelector('[data-cell="ten_kh"]')?.textContent || '').trim();
-  const dia_chi = String(tr.getAttribute('data-diachi') || '').trim();
-  return { ma_hd, ten_kh, dia_chi };
-}
-
-/**
- * Gửi webhook giao hàng DIGIAOHANG.
- * YÊU CẦU: url webhook; có ma_nv, ma_hd, ten_kh, sender_id; dia_chi optional
- * @returns {Promise<boolean>} true nếu gửi OK, false nếu lỗi
- */
-async function sendGiaohangWebhook({ ma_nv, ma_hd, ten_kh, sender_id, dia_chi }) {
-  const url = getWebhookUrl();
-  if (!url) { showSlideBanner('❌ Thiếu webhook', 'err'); return false; }
-  if (!ma_hd) { showSlideBanner('❌ Thiếu mã hóa đơn (ma_hd)', 'err'); return false; }
-  if (!ma_nv) { showSlideBanner('❌ Thiếu mã nhân viên (ma_nv)', 'err'); return false; }
-  if (!sender_id) { showSlideBanner('⚠️ Nhân viên chưa đăng ký gửi tin (thiếu sender_id)', 'err'); return false; }
-
-  try {
-    const payload = {
-      action: 'digiaohang',
-      ma_nv: String(ma_nv),
-      ma_hd: String(ma_hd),
-      ten_kh: String(ten_kh || ''),
-      sender_id: String(sender_id),
-      dia_chi: String(dia_chi || '')
-    };
-
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!res.ok) {
-      const t = await res.text().catch(() => '');
-      showSlideBanner('❌ Gửi tin thất bại: ' + (t || res.status), 'err');
-      return false;
-    }
-
-    showSlideBanner('✅ Đã gửi tin nhắn giao hàng (digiaohang)', 'ok');
-    try {
-      if (typeof pushNotify === 'function') {
-        const kh = ten_kh ? ` • KH: <i>${esc(ten_kh)}</i>` : '';
-        const dc = dia_chi ? ` • ĐC: <i>${esc(dia_chi)}</i>` : '';
-        pushNotify(`✉️ digiaohang • Đơn <b>${esc(String(ma_hd))}</b> • NV <i>${esc(String(ma_nv))}</i>${kh}${dc}`);
-      }
-    } catch {}
-    return true;
-  } catch (e) {
-    showSlideBanner('❌ Lỗi kết nối webhook', 'err');
-    return false;
-  }
-}
-
 /* ================== TRẠNG THÁI + NÚT "ĐÃ GIAO" ================== */
 function statusClass(val){
   const s = vnFold(STATUS_CATALOG.find(([id]) => id === String(val ?? '').trim())?.[1] || val || '');
@@ -1542,20 +1592,6 @@ function bindTableActions(){
       return;
     }
 
-    // ===== Checkbox chọn đơn =====
-    const cb = e.target.closest?.('.row-chk');
-    if(!cb) return;
-    const tr = cb.closest('tr[data-ma]'); if(!tr) return;
-    const ma = tr.dataset.ma;
-    if(cb.checked){ SELECTED.add(ma); tr.classList.add('is-selected'); }
-    else{ SELECTED.delete(ma); tr.classList.remove('is-selected'); }
-    saveSelected();
-    updateCheckedCount();
-    syncHeaderCheckbox();
-    if(FILTER_CHECKED && !cb.checked){ 
-      tr.style.display='none'; 
-      updateCheckedCount(); syncHeaderCheckbox(); 
-    }
   });
 
   tb?.addEventListener('click', (e)=>{
@@ -1576,230 +1612,9 @@ function bindTableActions(){
       return;
     }
 
-    // ====== GỬI TIN từng dòng → webhook action="digiaohang" ======
-    const btn = e.target.closest?.('.btn-send-row');
-    if(!btn) return;
-
-    const tr = btn.closest('tr[data-ma]');
-    if(!tr){ showSlideBanner('❌ Không xác định được dòng', 'err'); return; }
-
-    const { ma_hd, ten_kh, dia_chi } = getOrderInfoFromRow(tr);
-    if(!ma_hd){ showSlideBanner('❌ Thiếu mã hóa đơn', 'err'); return; }
-
-    const inp = tr.querySelector('.emp-input');
-    const emp = findEmpByInput(inp?.value || '');
-    if (!emp){
-      showSlideBanner('⚠️ Vui lòng chọn nhân viên giao hàng (gõ tên/ID)', 'err');
-      inp?.focus();
-      return;
-    }
-    if (!emp.sender_id){
-      showSlideBanner('⚠️ Nhân viên chưa đăng ký gửi tin (thiếu sender_id)', 'err');
-      return;
-    }
-
-    const old = btn.textContent;
-    btn.disabled = true; btn.textContent = 'Đang gửi…';
-    await sendGiaohangWebhook({
-      ma_nv: String(emp.id),
-      ma_hd,
-      ten_kh,
-      sender_id: String(emp.sender_id),
-      dia_chi
-    });
-    btn.disabled = false; btn.textContent = old || 'Gửi tin';
   });
 }
 
-/* ======= Header checkbox & đếm theo dòng đang HIỂN THỊ ======= */
-function getVisibleRows(){
-  return [...document.querySelectorAll('#tbody tr[data-ma]')].filter(tr=>getComputedStyle(tr).display!=='none');
-}
-function syncHeaderCheckbox(){
-  const head = document.getElementById('chkAll');
-  if(!head) return;
-  const rows = getVisibleRows();
-  const all = rows.map(tr=>tr.querySelector('.row-chk')).filter(Boolean);
-  const checked = all.filter(cb=>cb.checked);
-  head.indeterminate = checked.length>0 && checked.length<all.length;
-  head.checked = all.length>0 && checked.length===all.length;
-}
-function bindHeaderSelectAll(){
-  const head = document.getElementById('chkAll');
-  if(!head) return;
-  head.addEventListener('change', ()=>{
-    const rows = getVisibleRows();
-    rows.forEach(tr=>{
-      const ma = tr.dataset.ma;
-      const cb = tr.querySelector('.row-chk');
-      if(!cb) return;
-      cb.checked = head.checked;
-      if(head.checked){ SELECTED.add(ma); tr.classList.add('is-selected'); }
-      else{ SELECTED.delete(ma); tr.classList.remove('is-selected'); }
-    });
-    saveSelected();
-    updateCheckedCount();
-    syncHeaderCheckbox();
-  });
-}
-function updateCheckedCount(){
-  const el = document.getElementById('chkCount');
-  if (!el) return;
-  const count = getVisibleRows().filter(tr => tr.querySelector('.row-chk')?.checked).length;
-  el.textContent = String(count);
-}
-
-/* ===== Lọc “đã chọn” ===== */
-function applyFilterChecked(){
-  const btn = document.getElementById('btnFilterChecked');
-  const rows = document.querySelectorAll('#tbody tr[data-ma]');
-  rows.forEach(tr=>{
-    const ma = tr.dataset.ma;
-    const isSel = SELECTED.has(ma);
-    tr.style.display = FILTER_CHECKED ? (isSel ? '' : 'none') : '';
-  });
-  if(btn){ btn.classList.toggle('active', FILTER_CHECKED); btn.textContent = FILTER_CHECKED ? 'Bỏ lọc' : 'Lọc đã chọn'; }
-  updateCheckedCount();
-  syncHeaderCheckbox();
-}
-function bindFilterCheckedOnly(){
-  const btn = document.getElementById('btnFilterChecked');
-  if(!btn) return;
-  btn.addEventListener('click', ()=>{
-    FILTER_CHECKED = !FILTER_CHECKED;
-    saveFilterState();
-    applyFilterChecked();
-  });
-}
-
-/* ================== XEM BẢN ĐỒ TUYẾN (overlay) ================== */
-function getCheckedOrderIds() {
-  const rows = [...document.querySelectorAll('#tbody tr[data-ma] .row-chk:checked')]
-    .map(cb => cb.closest('tr[data-ma]'))
-    .filter(tr => tr && getComputedStyle(tr).display !== 'none');
-
-  const seen = new Set(); const out = [];
-  for (const tr of rows) {
-    const ma = (tr.dataset.ma || '').trim();
-    if (ma && !seen.has(ma)) { seen.add(ma); out.push(ma); }
-  }
-  return out;
-}
-
-function getCheckedCustomerIdsFromDOM(){
-  const rows = [...document.querySelectorAll('#tbody tr[data-ma] .row-chk:checked')]
-    .map(cb => cb.closest('tr[data-ma]'))
-    .filter(tr => tr && getComputedStyle(tr).display !== 'none');
-
-  const seen = new Set(); const ids = [];
-  for (const tr of rows){
-    const kh = (tr.getAttribute('data-kh') || '').trim();
-    if (kh && !seen.has(kh)){ seen.add(kh); ids.push(kh); }
-  }
-  return ids;
-}
-
-function previewMAKH(ids){
-  const total = Array.isArray(ids) ? ids.length : 0;
-  if (!total){
-    try { showSlideBanner('⚠️ Không có mã khách (ma_kh)', 'err'); } catch {}
-    return;
-  }
-  const short = ids.slice(0, 20).join(' ');
-  const more  = total > 20 ? ` … (+${total-20} nữa)` : '';
-  try { showSlideBanner(`🔎 Thu được ${total} mã KH: ${short}${more}`, 'ok'); } catch {}
-  try { 
-    if (typeof pushNotify === 'function'){
-      pushNotify(`📍 Đã thu <b>${total}</b> mã KH:<br><pre style="white-space:pre-wrap;margin:6px 0 0">${ids.join(' ')}</pre>`);
-    } 
-  } catch {}
-}
-
-async function openMapOverlayInjected(maList){
-  const ids = (Array.isArray(maList)?maList:[])
-    .map(s=>String(s||'').trim()).filter(Boolean);
-  if (!ids.length){ alert('Không có mã khách.'); return; }
-
-  const q = 'ma: ' + ids.join(' ');
-
-  const ov=document.getElementById('detailOverlay');
-  const fr=document.getElementById('detailFrame');
-  if(!ov || !fr){ alert('Thiếu overlay/frame (#detailOverlay, #detailFrame).'); return; }
-
-  const target = new URL('map_tuyen.html', location.href);
-  target.searchParams.set('no_logo', '1');
-  target.searchParams.set('q', q); // truyền q qua URL để chắc chắn
-
-  let token = '';
-  try { token = sessionStorage.getItem('APP_ACCESS') || ''; } catch {}
-  if (!token && typeof window.makeAccess === 'function') {
-    try { token = window.makeAccess(); } catch {}
-  }
-  if (token) target.searchParams.set('token', token);
-
-  fr.removeAttribute('src');
-  ov.style.display='flex';
-
-  const inject = ()=>{
-    try{
-      const doc = fr.contentWindow?.document;
-      if (!doc) return false;
-      const input = doc.getElementById('q') || doc.querySelector('input[name="q"]');
-      if (!input) return false;
-      input.value = q;
-      input.dispatchEvent(new Event('input', { bubbles:true }));
-      return true;
-    }catch(_){ return false; }
-  };
-
-  fr.onload = ()=>{
-    if (inject()) return;
-    let n=0, max=20;
-    const iv = setInterval(()=>{ if (inject() || ++n>=max) clearInterval(iv); }, 150);
-  };
-
-  fr.src = target.toString();
-
-  previewMAKH(ids);
-  try { showSlideBanner('🗺️ Đang mở bản đồ tuyến (overlay)…', 'ok'); } catch {}
-  try { if (typeof pushNotify==='function') pushNotify('🗺️ Mở map (overlay) với truy vấn: <code>'+q.replace(/</g,'&lt;')+'</code>'); } catch {}
-}
-
-async function handleViewRouteOverlay(){
-  try{
-    let ids = getCheckedCustomerIdsFromDOM();
-
-    if (!ids.length){
-      const selHD = getCheckedOrderIds();
-      if (!selHD.length){ alert('⚠️ Chưa chọn đơn nào!'); return; }
-      if (!supa) throw new Error('Supabase chưa khởi tạo');
-
-      const { data, error } = await supa
-        .from(READ_VIEW)
-        .select('ma_hd, ma_kh')
-        .in('ma_hd', selHD);
-      if (error) throw error;
-
-      const seen = new Set(); ids = [];
-      for (const r of (data || [])){
-        const v = (r.ma_kh || '').trim();
-        if (v && !seen.has(v)){ seen.add(v); ids.push(v); }
-      }
-    }
-
-    if (!ids.length){
-      alert('⚠️ Các dòng đã chọn không có ma_kh. Vui lòng kiểm tra dữ liệu.');
-      try { showSlideBanner('⚠️ Không có ma_kh để mở bản đồ', 'err'); } catch {}
-      return;
-    }
-
-    await openMapOverlayInjected(ids);
-
-  }catch(e){
-    console.error(e);
-    alert('❌ Lỗi khi mở bản đồ tuyến (overlay): ' + (e.message || e));
-  }
-}
 function bindViewRouteButton(){
   const btn = document.getElementById('btnViewRoute');
   if(!btn) return;
@@ -1885,9 +1700,6 @@ function renderStatusFilterOptions(statusList){
 async function fetchDistinctStatuses(qtxt, from, to){
   let q = supa.from(READ_VIEW).select('id_trang_thai');
   if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
-  const lo=toISOStart(from), hi=toISONextStart(to);
-  if(lo) q=q.gte('ngay',lo);
-  if(hi) q=q.lt('ngay',hi);
   if (FILTER_COD === 'true') q = q.eq('don_hang', true);
   else if (FILTER_COD === 'false') q = q.or('don_hang.eq.false,don_hang.is.null');
   const { data } = await q;
@@ -1900,21 +1712,16 @@ let reloadVersion = 0;
 async function reload(){
   const version = ++reloadVersion;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
-  const from=document.getElementById('from')?.value.trim()||'';
-  const to=document.getElementById('to')?.value.trim()||'';
 
-  if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Đang tải…</td></tr>';
+  if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Đang tải…</td></tr>';
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
 
   if(qtxt) q=q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
 
-  const lo=toISOStart(from), hi=toISONextStart(to);
-  if(lo) q=q.gte('ngay',lo);
-  if(hi) q=q.lt('ngay',hi);
 
   if (FILTER_COD === 'true') {
     q = q.eq('don_hang', true);
@@ -1941,28 +1748,26 @@ async function reload(){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="11" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="9" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
   }
 
   renderStatusFilterOptions();
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Không có dữ liệu.</td></tr>';
-    applyFilterChecked();
-    updateCheckedCount();
-    syncHeaderCheckbox();
+    if(tb) tb.innerHTML='<tr><td colspan="9" class="empty">Không có dữ liệu.</td></tr>';
+    
+    
+    
     return;
   }
 
   if (tb) tb.innerHTML = data.map(r=>{
     const maRaw = r.ma_hd || '';
     const ma = esc(maRaw);
-    const checked = SELECTED.has(maRaw) ? 'checked' : '';
-    const selCls  = checked ? ' is-selected' : '';
 
     return `
-      <tr class="${selCls}" data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}"
+      <tr data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}"
           data-xacnhan="${esc(getScannerName(r))}"
           data-dong="${esc(r.nv_dong_hang||'')}"
           data-prepdate="${esc(r.ngay_chuan_bi_don||'')}"
@@ -1970,7 +1775,6 @@ async function reload(){
           data-giaothanhcong="${esc(r.ngay_giao_thanh_cong||'')}"
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
-        <td class="sel"><input type="checkbox" class="row-chk" ${checked} /></td>
         <td data-cell="ma_hd">${ma}</td>
         <td class="col-don-hang" data-cell="don_hang" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
         <td data-cell="ngay">${fmtDateHTML(r.ngay)}</td>
@@ -1987,27 +1791,18 @@ async function reload(){
         <td class="col-nv-gl" data-cell="lich_su_giao_hang" style="text-align:center">
           ${renderHistoryCell(maRaw)}
         </td>
-        <td data-cell="btn_send">
-          <div style="display:flex;align-items:center;gap:6px">
-            <input class="emp-input" list="empList" data-ma="${ma}"
-                   style="min-width:0;width:100%;box-sizing:border-box;flex:1"
-                   placeholder="— chọn / tìm NV —" value="${esc(r.nv_dong_hang||'')}">
-            ${!r.ngay_dong_hang ? `<button class="btn-send-row" data-ma="${ma}">Gửi tin</button>` : ''}
-          </div>
-        </td>
       </tr>`;
   }).join('');
 
-  applyFilterChecked();
-  updateCheckedCount();
-  syncHeaderCheckbox();
+  
+  
+  
 }
 
 /* ================== KHỞI TẠO ================== */
 async function init(){
   if (!__ACCESS_OK__) return;
   try{
-    const nameCell = document.getElementById('tblName'); if(nameCell) nameCell.textContent = READ_VIEW;
 
     if (!window.supabase || !window.supabase.createClient) {
       setState(false, 'Thiếu supabase-js (chưa load script @supabase/supabase-js@2 trước file app)');
@@ -2070,20 +1865,20 @@ async function init(){
 
   const capEl = document.getElementById('capDate');
   if (capEl && !capEl.value) capEl.value = todayYMD();
-  setDefaultDateFilters();
+  
 
   await loadStatusCatalog();
-  loadSelected(); loadFilterState(); loadStatusFilter();
+  loadStatusFilter();
   renderStatusFilterOptions();
 
-  applyExpandState(); bindExpandButton(); showUserBar();
+  showUserBar();
   bindPager();
-  await loadEmployees(); buildEmpIndex(); renderEmpDatalist();
+    
   bindScanAndButtons(); bindOverlayControls();
-  bindTableActions(); bindHeaderSelectAll();
-  bindFilterCheckedOnly(); bindViewRouteButton();
+  bindTableActions();
+  bindViewRouteButton();
 
-  applyFilterChecked(); updateCheckedCount();
+   
   await reload();
 }
 // init() sẽ được gọi sau khi checkLogin() thành công trong HTML.
@@ -2190,9 +1985,6 @@ async function init(){
     const cTT      = tr.querySelector('[data-cell="trang_thai"]');
     const cNgayXN  = tr.querySelector('[data-cell="ngay_xn"]');
     const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
-    const cNVDH    = tr.querySelector('[data-cell="btn_send"]');
-    const inputNVDH  = cNVDH?.querySelector('.emp-input');
-    const btnSend    = tr.querySelector('.btn-send-row');
 
     if (cDonHang) cDonHang.innerHTML = renderDonHangCell(r.don_hang, r.ma_hd);
     if (cNgay)    cNgay.innerHTML    = fmtDateHTML(r.ngay);
@@ -2201,7 +1993,6 @@ async function init(){
     if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, r.id_trang_thai);
     if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_trang_thai);
     if (cNVXN)    cNVXN.textContent  = getScannerName(r);
-    if (inputNVDH)  inputNVDH.value  = (r.nv_dong_hang||'');
 
     // Ẩn nút "Đã giao" nếu trạng thái đã giao xong
     const delivered = (()=> {
@@ -2212,7 +2003,6 @@ async function init(){
       tr.querySelectorAll('.btn-da-giao').forEach(b=> b.style.display='none');
     }
 
-    if (btnSend){ btnSend.style.display = r.ngay_dong_hang ? 'none' : ''; }
     return true;
   }
 
@@ -2247,8 +2037,8 @@ async function init(){
             const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(ma)}"]`);
             if (tr) {
               tr.remove();
-              updateCheckedCount();
-              syncHeaderCheckbox();
+              
+              
             }
             pushNotify(`🗑️ Xóa đơn ${esc(ma)}`);
           }
