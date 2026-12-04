@@ -3,7 +3,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -267,25 +266,13 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
   </div>
 </main>
 
-<dialog id="mapDialog">
-  <div class="form-head">
-    <h2>Xem vị trí</h2>
-    <button id="closeMap" type="button">Đóng</button>
-  </div>
-  <div class="form-box">
-    <div class="form-row">
-      <label>Mã hóa đơn</label>
-      <div id="mapMaHd" class="form-value"></div>
+<dialog id="mapDialog" style="width:min(1100px,96vw);height:90dvh;padding:8px;max-height:94dvh;overflow:hidden">
+  <div style="display:flex;flex-direction:column;height:100%;gap:8px">
+    <div class="form-head" style="margin:0;flex-shrink:0">
+      <h2 id="mapTitle">Xem vị trí</h2>
+      <button id="closeMap" type="button">Đóng ×</button>
     </div>
-    <div class="form-row">
-      <label>Tên khách hàng</label>
-      <div id="mapCustomer" class="form-value"></div>
-    </div>
-    <div class="form-row">
-      <label>Tọa độ</label>
-      <div id="mapCoords" class="form-value"></div>
-    </div>
-    <p class="helper">Đây là form chờ. Có thể gắn iframe bản đồ hoặc nút mở Google Maps sau.</p>
+    <iframe id="mapFrame" title="Bản đồ khách hàng" src="about:blank" allow="geolocation" style="flex:1;min-height:0;width:100%;border:0;border-radius:6px"></iframe>
   </div>
 </dialog>
 
@@ -341,7 +328,7 @@ function render(){
     locCell.dataset.label='Vị trí';
     if(r._loc){
       const a=document.createElement('a');
-      a.href='#';
+      a.href=customerCode(r)?'./map_tuyen.html?ids='+encodeURIComponent(customerCode(r)):'#';
       a.className='map-link';
       a.textContent='Xem vị trí';
       a.addEventListener('click',e=>{e.preventDefault();openMap(r);});
@@ -395,17 +382,20 @@ async function load(){
 }
 function goPage(n){page=Math.max(1,Math.min(pageCount(),Math.trunc(Number(n)||1)));load();}
 $('first').onclick=()=>goPage(1);$('prev').onclick=()=>goPage(page-1);$('next').onclick=()=>goPage(page+1);$('last').onclick=()=>goPage(pageCount());$('pageInput').onchange=()=>goPage($('pageInput').value);
+function customerCode(r){
+  return String(r.ma_kh ?? '').trim();
+}
 function openMap(r){
-  const d=$('mapDialog');
-  d.dataset.lat=r._loc?.lat ?? '';
-  d.dataset.lng=r._loc?.lng ?? '';
-  d.dataset.maHd=r.ma_hd ?? '';
-  $('mapMaHd').textContent=val(r.ma_hd);
-  $('mapCustomer').textContent=val(r.ten_kh);
-  $('mapCoords').textContent='Lat: '+(r._loc?.lat ?? 'Chưa có')+' | Lng: '+(r._loc?.lng ?? 'Chưa có');
-  d.showModal();
+  const maKh=customerCode(r);
+  if(!maKh){alert('Đơn hàng chưa có mã khách hàng (ma_kh).');return;}
+  const url=new URL('./map_tuyen.html',location.href);
+  url.searchParams.set('ids',maKh);
+  $('mapTitle').textContent='Vị trí: '+val(r.ten_kh)+' ('+maKh+')';
+  $('mapFrame').src=url.href;
+  $('mapDialog').showModal();
 }
 $('closeMap').addEventListener('click',()=>$('mapDialog').close());
+$('mapDialog').addEventListener('close',()=>{$('mapFrame').src='about:blank';});
 let searchTimer;
 $('q').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;load();},350);});
 $('filter').addEventListener('click',()=>{onlySelected=!onlySelected;page=1;load();});
