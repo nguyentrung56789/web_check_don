@@ -1,4 +1,16 @@
 
+
+
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -583,9 +595,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 .grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
 .grid table{width:100%;min-width:0;table-layout:fixed}
 .grid thead th{font-size:12px;padding:7px 6px;line-height:1.25;white-space:normal;text-transform:none}
+#tbody[aria-busy="true"]{opacity:.65;pointer-events:none}
 .grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
 .grid th,.grid td{min-width:0!important;max-width:none!important}
-.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:8%!important}.grid th:nth-child(3){width:10%!important}.grid th:nth-child(4){width:16%!important}.grid th:nth-child(5){width:10%!important}.grid th:nth-child(6){width:14%!important}.grid th:nth-child(7){width:10%!important}.grid th:nth-child(8){width:7%!important}.grid th:nth-child(9){width:8%!important}.grid th:nth-child(10){width:7%!important}
+.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:8%!important}.grid th:nth-child(3){width:10%!important}.grid th:nth-child(4){width:16%!important}.grid th:nth-child(5){width:8%!important}.grid th:nth-child(6){width:10%!important}.grid th:nth-child(7){width:14%!important}.grid th:nth-child(8){width:10%!important}.grid th:nth-child(9){width:7%!important}.grid th:nth-child(10){width:7%!important}
 .grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
 .status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
 .history-link{white-space:normal;font-size:12px}
@@ -694,11 +707,11 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
             <th class="col-don-hang">đơn hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
+            <th>nv_bán</th>
             <th style="width:150px" class="right">tổng tiền</th>
             <th class="col-trang-thai" style="width:200px;">trạng thái</th>
             <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
-            <th>nv_bán</th>
             <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
           </tr>
         </thead>
@@ -1135,6 +1148,7 @@ function bindScanAndButtons(){
   });
 
   document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
+    if (FILTER_NV === e.target.value) return;
     FILTER_NV=e.target.value; resetToPage1(); reload();
   });
   document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
@@ -1573,18 +1587,30 @@ async function loadSellerOptions(){
   }
 }
 let reloadVersion = 0;
+let reloadController = null;
 async function reload(){
   const version = ++reloadVersion;
+  reloadController?.abort();
+  const controller = new AbortController();
+  reloadController = controller;
   const tb=document.getElementById('tbody');
   if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
-  if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
+  setState(true, "đang lọc…");
+  if(tb){
+    tb.setAttribute("aria-busy", "true");
+    tb.inert = true;
+    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
+  }
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
 
-  if(qtxt) q=q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
+  if(qtxt){
+    const safe = qtxt.replace(/["\\(),%_*]/g, " ").trim();
+    if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
+  }
 
 
   if (FILTER_COD === 'true') {
@@ -1605,20 +1631,21 @@ async function reload(){
 
   let data, count;
   try{
-    const res = await q.range(rFrom, rTo).throwOnError();
+    const res = await q.range(rFrom, rTo).abortSignal(controller.signal).throwOnError();
     if (version !== reloadVersion) return;
     data  = res.data || [];
     count = res.count ?? 0;
     setTotalCount(count);
+    if (rFrom >= count && count > 0) return reload();
     setState(true,'sẵn sàng');
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
     if(tb) tb.innerHTML=`<tr><td colspan="10" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
+  } finally {
+    if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
   }
-
-  renderStatusFilterOptions();
 
   if (!data.length){
     if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Không có dữ liệu.</td></tr>';
@@ -1645,6 +1672,7 @@ async function reload(){
         <td class="col-don-hang" data-cell="don_hang" data-label="Đơn hàng" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
         <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
+        <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
         <td data-cell="tong_tien" data-label="Tổng tiền" class="right">${r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : ''}</td>
         <td data-cell="trang_thai" data-label="Trạng thái">${renderStatusCell(maRaw, r.id_trang_thai)}</td>
 
@@ -1653,7 +1681,6 @@ async function reload(){
         </td>
 
         <td data-cell="nv_quet" data-label="NV quét" class="col-nv-xn">${esc(getScannerName(r))}</td>
-        <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
 
         <td class="col-nv-gl" data-cell="lich_su_giao_hang" data-label="Lịch sử GH" style="text-align:center">
           ${renderHistoryCell(maRaw)}
@@ -1734,8 +1761,7 @@ async function init(){
   if (capEl && !capEl.value) capEl.value = todayYMD();
   
 
-  await loadStatusCatalog();
-  await loadSellerOptions();
+  await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
   loadStatusFilter();
   renderStatusFilterOptions();
 
