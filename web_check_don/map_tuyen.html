@@ -1,17 +1,18 @@
 
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Bản đồ khách hàng — OpenFreeMap</title>
-  <meta name="map-build" content="OPENFREEMAP_V4_20261031">
+  <title>Bản đồ khách hàng — OpenStreetMap</title>
+  <meta name="map-build" content="OSM_V5_20261204">
 
   <!-- Xác thực và cấu hình -->
   <script src="./js/auth_token.js"></script>
-  <script>
-    if (typeof checkAccess === 'function') checkAccess();
-  </script>
+
   <script src="./js/internal_key.js" defer></script>
 
   <!-- Leaflet -->
@@ -19,12 +20,8 @@
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
 
-  <!-- OpenFreeMap / MapLibre -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.css">
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.24.0/dist/maplibre-gl.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@maplibre/maplibre-gl-leaflet@0.1.4/leaflet-maplibre-gl.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -302,7 +299,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENFREEMAP V4 ✓
+    OPENSTREETMAP V5 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -398,12 +395,7 @@
 
     <label>
       Nền bản đồ
-      <select id="cfgTheme">
-        <option value="liberty">Liberty (đường phố)</option>
-        <option value="positron">Positron (sáng)</option>
-        <option value="bright">Bright (nổi bật)</option>
-        <option value="dark">Dark (tối)</option>
-      </select>
+      <select id="cfgTheme"><option value="liberty">OpenStreetMap</option></select>
     </label>
 
     <label>
@@ -471,33 +463,21 @@
 'use strict';
 
 /* ===================================================
-   OPENFREEMAP V4
+   OPENSTREETMAP V5
    Không dùng CARTO
    Không cần API KEY
    Không gọi map_tuyen.js cũ
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENFREEMAP V4_20261031'
+  '✅ ĐANG CHẠY OPENSTREETMAP V5_20261204'
 );
 
 /* ================= CONFIG ================= */
 
 const CSV_URL_OVERRIDE = '';
 
-const STYLE_URLS = Object.freeze({
-  liberty:
-    'https://tiles.openfreemap.org/styles/liberty',
-
-  positron:
-    'https://tiles.openfreemap.org/styles/positron',
-
-  bright:
-    'https://tiles.openfreemap.org/styles/bright',
-
-  dark:
-    'https://tiles.openfreemap.org/styles/dark'
-});
+const STYLE_URLS = Object.freeze({ liberty: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' });
 
 const VN_BOX = {
   minLat: 7,
@@ -592,7 +572,7 @@ const setStatus = txt => {
 };
 
 function mapError(message) {
-  console.error('[OpenFreeMap]', message);
+  console.error('[OpenStreetMap]', message);
 
   $('mapError').textContent = message;
 
@@ -762,25 +742,7 @@ function getColumns(row) {
 /* ================= KHỞI TẠO MAP ================= */
 
 function makeMap() {
-  if (
-    !window.L ||
-    !window.maplibregl ||
-    typeof L.maplibreGL !== 'function'
-  ) {
-    throw Error(
-      'Thiếu Leaflet / MapLibre GL / cầu nối Leaflet. Kiểm tra các đường dẫn CDN.'
-    );
-  }
-
-  if (
-    typeof maplibregl.supported === 'function' &&
-    !maplibregl.supported()
-  ) {
-    throw Error(
-      'Trình duyệt chưa hỗ trợ WebGL để hiển thị OpenFreeMap. Hãy bật tăng tốc phần cứng trên Chrome.'
-    );
-  }
-
+  if (!window.L) throw Error('Không tải được Leaflet.');
   state.map = L.map('map', {
     preferCanvas: true,
     zoomControl: false,
@@ -813,56 +775,14 @@ function makeMap() {
 /* ================= OPENFREEMAP ================= */
 
 function setTheme() {
-  if (state.base) {
-    state.map.removeLayer(state.base);
-    state.base = null;
-  }
-
-  if (!STYLE_URLS[state.cfg.theme]) {
-    state.cfg.theme = 'liberty';
-  }
-
-  const style = STYLE_URLS[state.cfg.theme];
-
-  state.base = L.maplibreGL({
-    style,
-
-    attribution:
-      '<a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> · ' +
-      '© <a href="https://openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> · ' +
-      'Data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-
+  if (state.base) state.map.removeLayer(state.base);
+  state.cfg.theme = 'liberty';
+  state.base = L.tileLayer(STYLE_URLS.liberty, {
+    maxZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
   }).addTo(state.map);
-
-  try {
-    const gl = state.base.getMaplibreMap?.();
-
-    if (gl) {
-      gl.on('error', event => {
-        const message =
-          event?.error?.message ||
-          'Không tải được nền bản đồ.';
-
-        mapError(
-          'Không tải được OpenFreeMap: ' +
-          message
-        );
-      });
-
-      gl.once('load', () => {
-        $('mapError').classList.remove('visible');
-      });
-    }
-  } catch (err) {
-    console.warn(
-      'Kiểm tra nền OpenFreeMap:',
-      err
-    );
-  }
-
-  if (state.group?.bringToFront) {
-    state.group.bringToFront();
-  }
+  state.base.on('tileerror', () => mapError('Không tải được một số ô bản đồ OpenStreetMap.'));
+  state.base.on('tileload', () => $('mapError').classList.remove('visible'));
 }
 
 /* ================= CLUSTER ================= */
@@ -1079,7 +999,7 @@ function passesQuery(p, q) {
     words.some(w => contains(text, w));
 
   return (
-    check(q.ma, p.code) &&
+    (q.ma.length === 0 || q.ma.some(w => norm(p.code) === norm(w))) &&
     check(q.ten, p.name) &&
     check(q.sdt, p.phone) &&
     check(q.dc, p.address) &&
@@ -2147,6 +2067,13 @@ document.addEventListener(
         );
       }
 
+      // Không đưa token mới lên URL. Dùng cơ chế kiểm quyền hiện có.
+      if (typeof window.checkAccess !== 'function') {
+        throw Error('Thiếu auth_token.js. Không thể xác minh quyền truy cập.');
+      }
+      if (!await window.checkAccess()) {
+        throw Error('Không có quyền truy cập bản đồ. Vui lòng đăng nhập lại từ menu.');
+      }
       makeMap();
 
       bindUI();
@@ -2204,3 +2131,4 @@ document.addEventListener(
 
 </body>
 </html>
+
