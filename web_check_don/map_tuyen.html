@@ -2,18 +2,24 @@
 
 
 
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bản đồ khách hàng — OpenStreetMap</title>
-  <meta name="map-build" content="OSM_V5_20261204">
+  <meta name="map-build" content="OSM_V6_20261204">
 
   <!-- Xác thực và cấu hình -->
-  <script src="./js/auth_token.js"></script>
+  
 
   <script src="./js/internal_key.js" defer></script>
+  <script src="./js/cod_config.js" defer></script>
 
   <!-- Leaflet -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
@@ -25,6 +31,7 @@
   <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="./js/check_login.js" defer></script>
 
   <style>
     * {
@@ -299,7 +306,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V5 ✓
+    OPENSTREETMAP V6 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -463,19 +470,19 @@
 'use strict';
 
 /* ===================================================
-   OPENSTREETMAP V5
+   OPENSTREETMAP V6
    Không dùng CARTO
    Không cần API KEY
    Không gọi map_tuyen.js cũ
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V5_20261204'
+  '✅ ĐANG CHẠY OPENSTREETMAP V6_20261204'
 );
 
 /* ================= CONFIG ================= */
 
-const CSV_URL_OVERRIDE = '';
+let CSV_URL_OVERRIDE = '';
 
 const STYLE_URLS = Object.freeze({ liberty: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' });
 
@@ -2067,13 +2074,21 @@ document.addEventListener(
         );
       }
 
-      // Không đưa token mới lên URL. Dùng cơ chế kiểm quyền hiện có.
-      if (typeof window.checkAccess !== 'function') {
-        throw Error('Thiếu auth_token.js. Không thể xác minh quyền truy cập.');
-      }
-      if (!await window.checkAccess()) {
-        throw Error('Không có quyền truy cập bản đồ. Vui lòng đăng nhập lại từ menu.');
-      }
+      if (typeof window.checkLogin !== 'function') throw Error('Thiếu check_login.js');
+      const loginOk = await window.checkLogin();
+      if (!loginOk) throw Error('Phiên đăng nhập không hợp lệ.');
+      const nv = typeof loginOk === 'object' ? loginOk : JSON.parse(localStorage.getItem('nv') || '{}');
+      const maNv = String(nv.ma_nv || '').trim();
+      if (!maNv) throw Error('Thiếu mã nhân viên đã đăng nhập.');
+      const response = await fetch('/api/getConfig', {headers:{'x-internal-key': typeof window.getInternalKey === 'function' ? window.getInternalKey() : ''},cache:'no-store'});
+      if (!response.ok) throw Error('Không tải được cấu hình xác thực: HTTP '+response.status);
+      const config = await response.json();
+      if (!config.url || !config.anon) throw Error('Thiếu cấu hình Supabase.');
+      supa = window.supabase.createClient(config.url, config.anon);
+      CSV_URL_OVERRIDE = config.csv_url || config.map?.CSV_URL || config.map?.csv_url || '';
+      const {data: permissions,error: permissionError} = await supa.from('sql_phan_quyen_nhan_vien').select('duoc_xem').eq('ma_nv',maNv).eq('duong_dan','main.html').eq('id_chucnang','mapview').limit(2);
+      if (permissionError) throw Error('Không kiểm tra được quyền bản đồ: '+permissionError.message);
+      if (!permissions?.length || !permissions.every(p=>p.duoc_xem===true)) throw Error('Nhân viên chưa được cấp quyền mapview trong main.html.');
       makeMap();
 
       bindUI();
