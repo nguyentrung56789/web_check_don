@@ -226,6 +226,10 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
   .footer{font-size:11px}
   dialog{padding:12px}
 }
+
+:root{color-scheme:light;--bg:#f4f5f7;--panel:#fff;--panel-2:#f5f5f5;--line:#d4d4d4;--line-soft:#e5e5e5;--txt:#222;--muted:#666;--btn:#fff;--btn-hover:#eee;--accent:#222}
+#q,.grid,dialog,.form-value{background:#fff;color:#222}th,thead th:first-child{background:#eee;color:#222}tbody tr:hover td{background:#f5f5f5}tr.selected td{background:#e8eef5}button.active{background:#333;color:#fff}input[type=checkbox]{accent-color:#333}.map-link{color:#175ca8}.error{color:#b00020}th,td{padding:7px 9px}table{min-width:0;table-layout:fixed}th:nth-child(2){width:18%}th:nth-child(4){width:20%}th:nth-child(5){width:16%}td{overflow-wrap:anywhere}.pager{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap}.pager input{width:65px;padding:6px;border:1px solid var(--line);border-radius:5px;text-align:center}.pager button{padding:6px 10px}.pager span{font-size:12px}
+@media(max-width:640px){tbody tr{background:#fff;margin:5px;padding:6px}tr.selected{background:#e8eef5}tr.selected td,tbody tr:hover td{background:transparent}.pager{gap:4px}.pager button{padding:6px}.pager input{width:48px}tbody td{padding:3px 0}}
 </style>
 </head>
 <body>
@@ -256,6 +260,7 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
     </table>
   </div>
 
+  <nav class="pager" aria-label="Phân trang"><button id="first" disabled>« Đầu</button><button id="prev" disabled>‹ Trước</button><span>Trang</span><input id="pageInput" type="number" min="1" value="1" aria-label="Số trang" disabled><span id="pageTotal">/ 1</span><button id="next" disabled>Sau ›</button><button id="last" disabled>Cuối »</button><span>100 dòng/trang</span></nav>
   <div class="footer">
     <p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p>
     <span id="visible" class="muted"></span>
@@ -288,7 +293,8 @@ dialog::backdrop{background:rgba(0,0,0,.68)}
 'use strict';
 const VIEW='sql_giao_hang_đi_tuyen';
 const $=id=>document.getElementById(id);
-let client, rows=[], selected=new Set(), onlySelected=false, busy=false;
+let client, rows=[], selected=new Set(), chosenRows=new Map(), onlySelected=false, busy=false;
+const PAGE_SIZE=100; let page=1,total=0,requestId=0;
 const key=r=>String(r.id??r.ma_hd??'');
 const val=v=>v==null||String(v).trim()===''?'—':String(v);
 const fold=v=>String(v??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').replace(/đ/gi,'d').toLowerCase();
@@ -303,10 +309,10 @@ function coords(r){
   return lng!==null && Math.abs(lng)<=180 ? {lat:lat!==null&&Math.abs(lat)<=90?lat:null,lng} : null;
 }
 function message(t,error=false){$('msg').textContent=t;$('msg').className=error?'error':'muted';}
-function filtered(){
-  const q=fold($('q').value.trim());
-  return rows.filter(r=>(!onlySelected||selected.has(key(r)))&&(!q||r._search.includes(q)));
-}
+function filtered(){return rows;}
+function selectRow(r,checked){const k=key(r);if(!k)return;if(checked){selected.add(k);chosenRows.set(k,r);}else{selected.delete(k);chosenRows.delete(k);}}
+function pageCount(){return Math.max(1,Math.ceil(total/PAGE_SIZE));}
+function updatePager(){ $('pageInput').value=page;$('pageInput').max=pageCount();$('pageTotal').textContent='/ '+pageCount();$('pageInput').disabled=busy;$('first').disabled=$('prev').disabled=busy||page<=1;$('last').disabled=$('next').disabled=busy||page>=pageCount();}
 function td(tr,v){const e=document.createElement('td');e.textContent=val(v);tr.append(e);return e;}
 function render(){
   const list=filtered(), body=$('rows');
@@ -323,7 +329,7 @@ function render(){
     chk.checked=selected.has(k);
     chk.disabled=!k||busy;
     chk.setAttribute('aria-label','Chọn '+val(r.ma_hd));
-    chk.addEventListener('change',()=>{if(chk.checked)selected.add(k);else selected.delete(k);render();});
+    chk.addEventListener('change',()=>{selectRow(r,chk.checked);if(onlySelected)load();else render();});
     c0.append(chk);
     tr.append(c0);
 
@@ -331,7 +337,7 @@ function render(){
     td(tr,r.ten_kh).dataset.label='Khách hàng';
     td(tr,r.dien_thoai).dataset.label='Điện thoại';
 
-    const locCell=td(tr,'');
+    const locCell=td(tr,'');locCell.textContent='';
     locCell.dataset.label='Vị trí';
     if(r._loc){
       const a=document.createElement('a');
@@ -358,50 +364,37 @@ function render(){
   $('all').indeterminate=n>0&&n<keys.length;
   $('all').disabled=busy||!keys.length;
   $('count').textContent='Đã chọn: '+selected.size;
-  $('visible').textContent='Hiển thị '+list.length+' / '+rows.length+' dòng';
+  $('visible').textContent='Hiển thị '+(list.length?(page-1)*PAGE_SIZE+1:0)+'–'+((list.length?(page-1)*PAGE_SIZE:0)+list.length)+' / '+total+' dòng';updatePager();
   $('filter').classList.toggle('active',onlySelected);
   $('filter').setAttribute('aria-pressed',String(onlySelected));
   $('filter').textContent=onlySelected?'Hiện tất cả':'Lọc đã chọn';
   $('clear').disabled=busy||!selected.size;
 }
 async function load(){
-  if(busy)return;
-  busy=true;
-  $('reload').disabled=true;
-  $('filter').disabled=true;
-  message('Đang tải dữ liệu…');
-  render();
+  if(!client)return;
+  const rid=++requestId;busy=true;$('reload').disabled=true;$('filter').disabled=true;message('Đang tải dữ liệu…');
+  rows=[];render();
   try{
-    const result=[];
-    const size=1000;
-    let offset=0;
-    while(true){
-      const {data,error}=await client.from(VIEW).select('*').order('id',{ascending:false}).range(offset,offset+size-1);
+    const search=$('q').value.trim();
+    if(onlySelected){
+      const all=[...chosenRows.values()].filter(r=>!search||r._search.includes(fold(search)));
+      total=all.length;page=Math.min(page,pageCount());rows=all.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
+    }else{
+      let query=client.from(VIEW).select('*',{count:'exact'}).order('id',{ascending:false});
+      if(search){const safe=search.replace(/["\\(),%_*]/g,' ').trim();if(safe){const pattern='"%'+safe+'%"';query=query.or('ma_hd.ilike.'+pattern+',ten_kh.ilike.'+pattern+',dien_thoai.ilike.'+pattern);}}
+      const {data,error,count}=await query.range((page-1)*PAGE_SIZE,page*PAGE_SIZE-1);
+      if(rid!==requestId)return;
       if(error)throw error;
-      if(!data?.length)break;
-      result.push(...data.map(r=>({
-        ...r,
-        _loc:coords(r),
-        _search:fold([r.ma_hd,r.ten_kh,r.dien_thoai].join(' '))
-      })));
-      offset+=data.length;
-      message('Đã tải '+offset+' dòng…');
-      if(offset===data.length){rows=result.slice();render();}
+      total=count??0;
+      if(page>pageCount()){page=pageCount();return load();}
+      rows=(data??[]).map(r=>({...r,_loc:coords(r),_search:fold([r.ma_hd,r.ten_kh,r.dien_thoai].join(' '))}));
     }
-    rows=result;
-    const valid=new Set(rows.map(key));
-    selected=new Set([...selected].filter(k=>valid.has(k)));
     message('Đã tải '+rows.length+' dòng.');
-  }catch(e){
-    message('Lỗi tải dữ liệu: '+(e.message||e),true);
-  }finally{
-    busy=false;
-    $('reload').disabled=false;
-    $('filter').disabled=false;
-    $('q').disabled=false;
-    render();
-  }
+  }catch(e){if(rid===requestId)message('Lỗi tải dữ liệu: '+(e.message||e),true);}
+  finally{if(rid===requestId){busy=false;$('reload').disabled=false;$('filter').disabled=false;$('q').disabled=false;render();}}
 }
+function goPage(n){page=Math.max(1,Math.min(pageCount(),Math.trunc(Number(n)||1)));load();}
+$('first').onclick=()=>goPage(1);$('prev').onclick=()=>goPage(page-1);$('next').onclick=()=>goPage(page+1);$('last').onclick=()=>goPage(pageCount());$('pageInput').onchange=()=>goPage($('pageInput').value);
 function openMap(r){
   const d=$('mapDialog');
   d.dataset.lat=r._loc?.lat ?? '';
@@ -414,16 +407,16 @@ function openMap(r){
 }
 $('closeMap').addEventListener('click',()=>$('mapDialog').close());
 let searchTimer;
-$('q').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(render,150);});
-$('filter').addEventListener('click',()=>{onlySelected=!onlySelected;render();});
-$('clear').addEventListener('click',()=>{selected.clear();onlySelected=false;render();});
+$('q').addEventListener('input',()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{page=1;load();},350);});
+$('filter').addEventListener('click',()=>{onlySelected=!onlySelected;page=1;load();});
+$('clear').addEventListener('click',()=>{selected.clear();chosenRows.clear();onlySelected=false;page=1;load();});
 $('all').addEventListener('change',()=>{
   const checked=$('all').checked;
   for(const r of filtered()){
     const k=key(r);
-    if(k){if(checked)selected.add(k);else selected.delete(k);}
+    if(k)selectRow(r,checked);
   }
-  render();
+  if(onlySelected)load();else render();
 });
 $('reload').addEventListener('click',load);
 (async()=>{
@@ -450,7 +443,4 @@ $('reload').addEventListener('click',load);
 </script>
 </body>
 </html>
-
-
-
 
