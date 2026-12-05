@@ -2,6 +2,8 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -661,7 +663,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 </style>
 <style>
 .grid th:nth-child(2){width:9%!important}.grid th:nth-child(3){width:5%!important}.grid th:nth-child(8){width:12%!important}
-.delivery-order{background:#2563eb;color:#fff;border:1px solid #60a5fa;border-radius:7px;padding:5px 7px;font-weight:600;font-size:11px;white-space:normal;cursor:default;max-width:100%}
+.delivery-order{display:inline-flex;align-items:center;justify-content:center;width:max-content;max-width:100%;height:auto;min-height:0;background:#2563eb;color:#fff;border:1px solid #60a5fa;border-radius:5px;padding:3px 5px;font-weight:600;font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:normal;cursor:pointer}
+.delivery-order:hover{filter:brightness(1.12)}
 </style>
 </head>
 <body>
@@ -1035,7 +1038,7 @@ function setScanMsg(cls,text){
 
 /* Hiển thị đơn giao hàng; không tự ghi dữ liệu khi chưa có quy tắc thao tác. */
 function renderDeliveryCell(v){
-  if(v !== false && String(v).trim().toLowerCase() !== 'false') return '';
+  if(v === true || String(v).trim().toLowerCase() === 'true') return '';
   return '<button type="button" class="delivery-order" title="Đơn giao hàng">Đơn giao hàng</button>';
 }
 function renderLocationCell(r){
