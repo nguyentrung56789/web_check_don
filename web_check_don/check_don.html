@@ -3,6 +3,8 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -631,11 +633,29 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 }
 </style>
 
+<style id="center-bell-update-spinner">
+#notifyBell{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:15px!important}
+#notifyPanel{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:49px!important;max-width:calc(100vw - 24px)}
+#btnCapNhatDon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+#btnCapNhatDon:disabled{opacity:.75;cursor:wait}
+.update-spinner{display:none;width:14px;height:14px;flex:0 0 14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:update-spin 1s linear infinite}
+#btnCapNhatDon[aria-busy="true"] .update-spinner{display:inline-block}
+@keyframes update-spin{to{transform:rotate(360deg)}}
+@media(max-width:900px){#notifyBell{top:12px!important}#notifyPanel{top:43px!important}}
+@media(max-width:520px){h1{padding-right:0;max-width:calc(50% - 19px);font-size:14px;overflow-wrap:anywhere}}
+/* Badge gắn trực tiếp lên góc phải biểu tượng chuông. */
+#notifyBell{position:fixed!important;overflow:visible!important;display:flex!important;align-items:center;justify-content:center;isolation:isolate}
+#notifyBell .bell-icon{display:block;font-size:20px;line-height:1}
+#notifyBell .bell-count{position:absolute;top:-2px;right:-3px;z-index:2;min-width:15px;height:15px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;line-height:1;border:1px solid #0f1830;box-shadow:0 1px 3px #0005;pointer-events:none}
+#notifyBell .bell-count[hidden]{display:none!important}
+#notifyBell::after{content:none!important}
+@media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
 
-<button id="notifyBell" title="Thông báo" aria-label="Thông báo" aria-controls="notifyPanel" aria-expanded="false">🔔</button>
+<button id="notifyBell" title="Thông báo" aria-label="Thông báo" aria-controls="notifyPanel" aria-expanded="false"><span class="bell-icon" aria-hidden="true">🔔</span><span id="notifyCount" class="bell-count" hidden aria-hidden="true">0</span></button>
 
 <div id="userBar" class="ub">
   <button id="userToggle" class="ub-toggle" type="button">
@@ -687,7 +707,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <span class="right-end">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
         <input id="capDate" type="date" />
-        <button id="btnCapNhatDon" class="btn-action">⚡ Cập nhật đơn hàng</button>
+        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
       </span>
     </div>
 
@@ -1472,52 +1492,49 @@ function bindViewRouteButton(){
 }
 
 /* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
+let invoiceUpdateBusy = false;
 async function onCapNhatDon(){
+  if(invoiceUpdateBusy) return;
+  if(!supa){showSlideBanner('Supabase chưa khởi tạo','err');return;}
   const ymd = getCapDateISO();
-  setState(true, 'đang cập nhật…');
-
+  const btn = document.getElementById('btnCapNhatDon');
+  const label = document.getElementById('updateButtonLabel');
+  invoiceUpdateBusy = true;
+  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
+  if(label) label.textContent='Đang cập nhật…';
+  setState(true,'đang cập nhật…');
+  const controller = new AbortController();
+  const timeout = setTimeout(()=>controller.abort(), 300000);
   try{
     const webhookUrl = getWebhookUrl();
-
-    console.log('[CAP NHAT DON] webhook =', webhookUrl);
-    console.log('[CAP NHAT DON] ngay_cap_nhat =', ymd);
-
-    if (!webhookUrl) {
-      setState(false, 'Thiếu webhook');
-      return;
-    }
-
+    if(!webhookUrl) throw new Error('Thiếu webhook');
     const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        action: 'capnhathoadon',
-        ngay_cap_nhat: ymd
-      })
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({action:'capnhathoadon',ngay_cap_nhat:ymd}),
+      signal:controller.signal
     });
-
-    const responseText = await res.text().catch(() => '');
-
-    if (!res.ok) {
-      console.error('[CAP NHAT DON] HTTP ERROR', {
-        status: res.status,
-        url: webhookUrl,
-        response: responseText
-      });
-
-      setState(false, `Cập nhật lỗi (${res.status}): ${responseText || 'Webhook trả lỗi'}`);
-      setTimeout(() => setState(true, 'sẵn sàng'), 5000);
-      return;
+    const responseText = await res.text();
+    if(!res.ok) throw new Error(`HTTP ${res.status}: ${responseText || 'Webhook trả lỗi'}`);
+    // Sau khi webhook phản hồi, đọc lại dữ liệu theo bộ lọc hiện tại.
+    await reload();
+    // Nếu truy vấn vừa bị thay thế bởi bộ lọc/Realtime, chờ truy vấn mới nhất.
+    while(document.getElementById('tbody')?.getAttribute('aria-busy')==='true'){
+      await new Promise(resolve=>setTimeout(resolve,100));
     }
-
-    console.log('[CAP NHAT DON] OK:', responseText);
-    setState(true, `đã gửi cập nhật cho ${isoToVN(ymd)}`);
-    setTimeout(() => setState(true, 'sẵn sàng'), 2000);
-
-  } catch(e) {
-    console.error('[CAP NHAT DON] FETCH ERROR:', e);
-    setState(false, 'Lỗi kết nối webhook: ' + (e?.message || e));
-    setTimeout(() => setState(true, 'sẵn sàng'), 5000);
+    if(document.getElementById('sbMsg')?.classList.contains('err')){
+      showSlideBanner('Webhook đã phản hồi nhưng tải lại bảng thất bại','err');
+    }else{
+      showSlideBanner('✅ Webhook đã phản hồi, danh sách đã được tải lại','ok');
+    }
+  }catch(e){
+    const msg = e.name==='AbortError' ? 'Hết thời gian chờ webhook; chưa xác nhận kết quả cập nhật.' : (e.message||String(e));
+    setState(false,msg);
+    showSlideBanner(msg,'err');
+  }finally{
+    clearTimeout(timeout);
+    invoiceUpdateBusy=false;
+    if(btn){btn.disabled=false;btn.setAttribute('aria-busy','false');}
+    if(label) label.textContent='⚡ Cập nhật đơn hàng';
   }
 }
 
@@ -1782,20 +1799,6 @@ async function init(){
   (function injectNotifyStyles(){
     if (document.getElementById('notifyPatch')) return;
     const css = `
-      #notifyBell{ position:relative; }
-      #notifyBell::after{
-        content: attr(data-count);
-        position:absolute; top:-6px; right:-6px;
-        min-width:18px; height:18px; padding:0 6px;
-        border-radius:999px; background:#ef4444; color:#fff;
-        font-weight:700; font-size:11px; line-height:18px; text-align:center;
-        box-shadow:0 0 0 2px rgba(255,255,255,.9);
-        opacity:0; transform:scale(.6);
-        transition:opacity .15s ease, transform .15s ease;
-      }
-      #notifyBell[data-count="0"]::after{ opacity:0; transform:scale(.6); }
-      #notifyBell:not([data-count="0"])::after{ opacity:1; transform:scale(1); }
-
       #notifyPanel{
         background:#ffffff !important; color:#111827 !important;
         border:1px solid #e5e7eb !important; border-radius:12px !important;
@@ -1826,7 +1829,12 @@ async function init(){
   function setBellCount(n){
     NOTIFY_COUNT = Math.max(0, Math.min(99, Number(n)||0));
     const bell = document.getElementById('notifyBell');
-    if (bell) bell.setAttribute('data-count', String(NOTIFY_COUNT));
+    if (bell) {
+      bell.setAttribute('data-count', String(NOTIFY_COUNT));
+      bell.setAttribute('aria-label', NOTIFY_COUNT ? `Thông báo: ${NOTIFY_COUNT} chưa đọc` : 'Thông báo');
+    }
+    const badge = document.getElementById('notifyCount');
+    if (badge) { badge.textContent = String(NOTIFY_COUNT); badge.hidden = NOTIFY_COUNT === 0; }
   }
   function bumpBell(n=1){ setBellCount(NOTIFY_COUNT + n); }
 
@@ -1918,7 +1926,7 @@ async function init(){
   async function flushRefresh(){
     refreshTimer = null;
     if (stopped || !pendingRefresh) return;
-    if (document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
+    if (invoiceUpdateBusy || document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
         document.querySelector('#tbody .status-row-select:disabled')) {
       refreshTimer = setTimeout(flushRefresh, 350); return;
     }
