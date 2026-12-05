@@ -3,14 +3,6 @@
 
 
 
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -643,7 +635,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <body>
 <div id="slideBanner" class="slide-banner"></div>
 
-<button id="notifyBell" title="Thông báo" aria-label="Thông báo">🔔</button>
+<button id="notifyBell" title="Thông báo" aria-label="Thông báo" aria-controls="notifyPanel" aria-expanded="false">🔔</button>
 
 <div id="userBar" class="ub">
   <button id="userToggle" class="ub-toggle" type="button">
@@ -657,7 +649,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 </div>
 
 <div id="notifyPanel" role="dialog" aria-hidden="true">
-  <div class="np-head">Thông báo</div>
+  <div class="np-head">Thông báo <span id="rtStatus" role="status">Đang kết nối…</span></div>
   <div class="np-body" id="notifyList">
     <div class="np-empty">Chưa có thông báo.</div>
   </div>
@@ -763,12 +755,16 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
   bell.addEventListener('click', () => {
     panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
+    panel.setAttribute('aria-hidden', String(panel.style.display !== 'block'));
+    bell.setAttribute('aria-expanded', String(panel.style.display === 'block'));
   });
 
   document.addEventListener('click', (e) => {
     if (panel.style.display !== 'block') return;
     if (panel.contains(e.target) || bell.contains(e.target)) return;
     panel.style.display = 'none';
+    panel.setAttribute('aria-hidden','true');
+    bell.setAttribute('aria-expanded','false');
   });
 
   if (list) {
@@ -1420,7 +1416,7 @@ async function markDaGiao(ma_hd, btnEl){
     showSlideBanner(result.duplicate ? 'ℹ️ Trạng thái 03 đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.' : '✅ Đã cập nhật: Giao thành công và lưu lịch sử', 'ok');
     try{
       if (typeof pushNotify === 'function'){
-        pushNotify(`✅ Đơn <b>${esc(ma_hd)}</b> → <i>Giao thành công</i> • NV: <b>${esc(nv_id)}</b>`);
+        pushNotify(`✅ Đơn ${ma_hd} → Giao thành công • NV: ${nv_id}`);
       }
     }catch{}
   }catch(e){
@@ -1773,6 +1769,7 @@ async function init(){
   bindViewRouteButton();
 
    
+  window.startOrderRealtime?.();
   await reload();
 }
 // init() sẽ được gọi sau khi checkLogin() thành công trong HTML.
@@ -1818,6 +1815,7 @@ async function init(){
       #notifyPanel .np-item:last-child{ border-bottom:none !important; }
       #notifyPanel .np-item time{ color:#6b7280 !important; font-size:12px !important; }
       #notifyPanel .np-empty{ color:#6b7280 !important; }
+      #rtStatus{font-size:10px;font-weight:600;float:right;line-height:20px;}
     `;
     const style = document.createElement('style');
     style.id = 'notifyPatch'; style.textContent = css;
@@ -1851,12 +1849,16 @@ async function init(){
     const item = document.createElement('div');
     item.className = 'np-item';
     const now = new Date().toLocaleString('vi-VN');
-    item.innerHTML = `${esc(text)}<time>${now}</time>`;
+    const content = document.createElement('span');
+    content.textContent = String(text);
+    const time = document.createElement('time');
+    time.textContent = now;
+    item.append(content, time);
     if (list.firstChild) list.insertBefore(item, list.firstChild);
     else list.appendChild(item);
     const items = list.querySelectorAll('.np-item');
     if (items.length > 100) list.removeChild(items[items.length-1]);
-    bumpBell(1);
+    if (document.getElementById('notifyPanel')?.style.display !== 'block') bumpBell(1);
   }
   window.pushNotify = window.pushNotify || pushNotify;
 
@@ -1905,60 +1907,72 @@ async function init(){
   // Cho các handler bên ngoài init() gọi được hàm cập nhật dòng.
   window.updateRowFromRecord = updateRowFromRecord;
 
-  const refreshHistory = debounce(() => reload(), 500);
-
-  function setupRealtime(){
-    if (!supa) return false;
-    const ch = supa.channel('rt-don_hang')
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, async (payload) => {
-        try{
-          const type = payload.eventType;
-          const rNew = payload.new || {};
-          const rOld = payload.old || {};
-          const ma   = rNew.ma_hd || rOld.ma_hd || '(không rõ)';
-
-          if (type === 'UPDATE'){
-            const viewRow = await readOrderFromView(ma);
-            const ok = viewRow ? updateRowFromRecord(viewRow) : false;
-            const tt = statusLabel(viewRow || rNew).trim();
-            if (FILTER_STATUS || FILTER_NV) refreshHistory();
-            if (!ok) {
-              pushNotify(`🔄 Cập nhật đơn ${esc(ma)} (ngoài danh sách hiển thị)`);
-            } else {
-              pushNotify(`🔄 Cập nhật đơn ${esc(ma)}${tt?` → “${esc(tt)}”`:''}`);
-            }
-          } else if (type === 'INSERT'){
-            if (FILTER_NV) refreshHistory();
-            pushNotify(`➕ Thêm mới đơn ${esc(ma)} (đã đồng bộ)`);
-          } else if (type === 'DELETE'){
-            if (FILTER_NV) refreshHistory();
-            const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(ma)}"]`);
-            if (tr) {
-              tr.remove();
-              
-              
-            }
-            pushNotify(`🗑️ Xóa đơn ${esc(ma)}`);
-          }
-        }catch(e){ console.warn('Realtime error:', e); }
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'giao_hang' }, () => refreshHistory())
-      .subscribe(() => {});
-    window.__DON_HANG_RT_CH__ = ch;
-    return true;
+  // Gom các sự kiện liên tiếp, không hủy truy vấn đang tải vì Realtime.
+  let pendingRefresh = false, refreshTimer = null, stopped = false;
+  function scheduleRefresh(){
+    if (stopped) return;
+    pendingRefresh = true;
+    if (refreshTimer !== null) return;
+    refreshTimer = setTimeout(flushRefresh, 450);
+  }
+  async function flushRefresh(){
+    refreshTimer = null;
+    if (stopped || !pendingRefresh) return;
+    if (document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
+        document.querySelector('#tbody .status-row-select:disabled')) {
+      refreshTimer = setTimeout(flushRefresh, 350); return;
+    }
+    pendingRefresh = false;
+    await reload();
+  }
+  function setRealtimeState(status){
+    const el = document.getElementById('rtStatus');
+    if (!el) return;
+    el.textContent = status === 'SUBSCRIBED' ? '● Realtime online' : '● Đang mất kết nối';
+    el.style.color = status === 'SUBSCRIBED' ? '#15803d' : '#b45309';
   }
 
-  const __wait = setInterval(()=>{ if (supa){ setupRealtime() && clearInterval(__wait); } }, 300);
+  function setupRealtime(){
+    if (!supa || stopped || window.__DON_HANG_RT_CH__) return;
+    const eventNames = {INSERT:'Thêm mới', UPDATE:'Cập nhật', DELETE:'Xóa'};
+    function onChange(payload){
+      const type = payload.eventType;
+      if (!eventNames[type]) return;
+      // DELETE chỉ có thể chứa khóa chính; không công bố dữ liệu bản ghi cũ.
+      const ma = type === 'DELETE' ? '' : String(payload.new?.ma_hd || '').trim();
+      const subject = payload.table === 'giao_hang' ? 'lịch sử giao hàng' : 'đơn hàng';
+      const icon = type === 'INSERT' ? '➕' : type === 'DELETE' ? '🗑️' : '🔄';
+      pushNotify(`${icon} ${eventNames[type]} ${subject}${ma ? ' ' + ma : ''}`);
+      scheduleRefresh();
+    }
+    const ch = supa.channel('rt-don_hang')
+      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, onChange)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'giao_hang' }, onChange);
+    window.__DON_HANG_RT_CH__ = ch;
+    ch.subscribe((status, error) => {
+      if (stopped) return;
+      setRealtimeState(status);
+      if (status === 'SUBSCRIBED') scheduleRefresh();
+      if (error) console.warn('Realtime:', status, error);
+    });
+  }
+  window.startOrderRealtime = setupRealtime;
+  // Đồng bộ bù khi quay lại tab hoặc kết nối mạng được khôi phục.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && window.__DON_HANG_RT_CH__) scheduleRefresh();
+  });
+  window.addEventListener('online', () => {
+    if (window.__DON_HANG_RT_CH__) scheduleRefresh();
+  });
 
   window.addEventListener('capnhat-don-hang', ()=>{
     onCapNhatDon();
-    const iso = getCapDateISO();
-    if (iso) pushNotify(`⚡ Đã gửi webhook cập nhật hóa đơn cho ngày <b>${esc(isoToVN(iso))}</b>`);
-    else pushNotify(`⚠️ Ngày cập nhật không hợp lệ`);
   });
 
   window.addEventListener('beforeunload', ()=>{
-    try { window.__DON_HANG_RT_CH__?.unsubscribe(); } catch {}
+    stopped = true;
+    clearTimeout(refreshTimer);
+    try { if (window.__DON_HANG_RT_CH__) supa.removeChannel(window.__DON_HANG_RT_CH__); } catch {}
   });
 })();
 
@@ -1968,16 +1982,7 @@ window.addEventListener('message', (ev) => {
   if (msg.type === 'close-overlay' && ev.origin === location.origin && ev.source === document.getElementById('detailFrame')?.contentWindow) {
     closeOverlay();
     reload();
-    try {
-      const list = document.getElementById('notifyList');
-      if (list) {
-        const item = document.createElement('div');
-        item.className = 'np-item';
-        const now = new Date().toLocaleString('vi-VN');
-        item.innerHTML = `Đã đóng form chi tiết <time>${now}</time>`;
-        list.prepend(item);
-      }
-    } catch (_) {}
+
   }
 });
 </script>
@@ -2038,7 +2043,4 @@ window.addEventListener('message', (ev) => {
 
 </body>
 </html>
-
-
-
 
