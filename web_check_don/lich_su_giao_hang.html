@@ -2,15 +2,11 @@
 
 
 
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Lịch sử giao hàng</title>
 <script src="./js/internal_key.js"></script>
 <script src="./js/cod_config.js"></script>
@@ -18,14 +14,53 @@
 <script src="./js/check_login.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Segoe UI,Arial,sans-serif;padding:20px}.card{max-width:1000px;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}h1{font-size:23px;margin:0 0 10px}.bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}.muted{color:var(--muted)}#ma{color:var(--brand)}button{border:1px solid var(--line);background:#13244a;color:var(--txt);border-radius:9px;padding:9px 13px;cursor:pointer;font-weight:600}button:disabled{opacity:.6;cursor:wait}.grid{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;min-width:420px}th,td{text-align:left;padding:13px 12px;border-bottom:1px solid var(--line)}th{position:sticky;top:0;background:#0f2b5a;color:#cfe7ff}td:nth-child(2){white-space:nowrap}.status{font-weight:600;color:#79c7ff}.time{color:#fbbf24;font-weight:600}#msg{margin:12px 0 0;white-space:pre-wrap}.error{color:#ff9a9a}@media(max-width:600px){body{padding:8px}.card{padding:12px}}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;min-width:0;min-height:100%}
+body{background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,Segoe UI,Arial,sans-serif;padding:10px}
+.card{width:100%;max-width:1000px;min-width:0;margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+h1{font-size:18px;line-height:1.35;margin:0}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.bar>div{min-width:0;overflow-wrap:anywhere}
+.muted{color:var(--muted)}#ma{color:var(--brand)}
+button{font:inherit;border:1px solid var(--line);background:#13244a;color:var(--txt);border-radius:7px;padding:6px 10px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0}
+button:disabled{opacity:.6;cursor:wait}
+.grid{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:9px}
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
+th{position:sticky;top:0;z-index:1;background:#0f2b5a;color:#cfe7ff;font-size:12px}
+th:nth-child(1){width:36%}th:nth-child(2){width:40%}th:nth-child(3){width:24%}
+tbody tr:last-child td{border-bottom:0}
+.status{font-weight:600;color:#79c7ff}
+.datetime{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.time{color:#fbbf24;font-weight:600}
+#msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.error{color:#ff9a9a}
+@media(max-width:600px){
+  body{padding:6px}
+  .card{padding:8px;gap:7px;max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);border-radius:10px}
+  h1{font-size:16px}
+  .bar{gap:6px;font-size:12px}
+  button{padding:6px 8px;font-size:12px}
+  .grid{overflow-x:hidden;overflow-y:auto}
+  table,tbody{display:block;width:100%;min-width:0}
+  thead{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  tbody tr{display:grid;gap:4px;margin:5px;padding:7px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+  tbody td{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:baseline;gap:5px;width:auto;padding:2px 0;border:0;font-size:12px}
+  tbody td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:400}
+  .cell-value{min-width:0;overflow-wrap:anywhere}
+  .datetime{gap:4px;font-size:12px}
+  #msg{font-size:11px}
+}
+@media(max-width:360px){
+  tbody td{grid-template-columns:65px minmax(0,1fr);gap:4px}
+  .datetime{font-size:11px;gap:3px}
+}
 </style>
 </head>
 <body>
 <main class="card">
 <h1>Lịch sử giao hàng</h1>
 <div class="bar"><div>Mã hóa đơn: <strong id="ma"></strong></div><button id="reload" type="button" disabled>⟳ Tải lại</button></div>
-<div class="grid"><table><thead><tr><th>Trạng thái</th><th>Ngày</th><th>NV quét</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="grid"><table><thead><tr><th scope="col">Trạng thái</th><th scope="col">Ngày</th><th scope="col">NV quét</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p>
 </main>
 <script>
@@ -42,13 +77,38 @@ function formatDate(value){
   const get=k=>parts.find(p=>p.type===k)?.value||'';
   return `${get('day')}-${get('month')}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')}`;
 }
-function cell(tr,value,cls){const td=document.createElement('td');td.textContent=value==null||value===''?'—':String(value);if(cls)td.className=cls;tr.append(td);}
+// Mỗi ô có duy nhất một khối nội dung, tránh giờ rơi xuống cột nhãn trên điện thoại.
+function cell(tr,value,label,cls){
+  const td=document.createElement('td');td.dataset.label=label;
+  const span=document.createElement('span');span.className='cell-value'+(cls?' '+cls:'');
+  span.textContent=value==null||value===''?'—':String(value);
+  td.append(span);tr.append(td);
+}
+function dateCell(tr,value){
+  const td=document.createElement('td');td.dataset.label='Ngày';
+  const text=formatDate(value);
+  const match=text.match(/^(\d{2}-\d{2}-\d{4}) (\d{2}:\d{2}:\d{2})$/);
+  const group=document.createElement('span');group.className='cell-value';
+  if(match){
+    group.classList.add('datetime');
+    const date=document.createElement('span');date.textContent=match[1];
+    const time=document.createElement('span');time.className='time';time.textContent=match[2];
+    group.append(date,time);
+  }else{group.textContent=text;}
+  td.append(group);tr.append(td);
+}
 async function load(){
   $('reload').disabled=true;$('rows').replaceChildren();message('Đang tải lịch sử…');
   try{
     const {data,error}=await client.from('sql_giao_hang').select('*').eq('ma_hd',ma).order('ngay_trang_thai',{ascending:false,nullsFirst:false});
     if(error)throw error;
-    for(const r of data||[]){const tr=document.createElement('tr');cell(tr,r.trang_thai||r.thong_tin_trang_thai?.trang_thai||r.id_trang_thai,'status');cell(tr,formatDate(r.ngay_trang_thai),'time');cell(tr,r.nv_quet||r.ten_nv||r['nv_quét']);$('rows').append(tr);}
+    for(const r of data||[]){
+      const tr=document.createElement('tr');
+      cell(tr,r.trang_thai||r.thong_tin_trang_thai?.trang_thai||r.id_trang_thai,'Trạng thái','status');
+      dateCell(tr,r.ngay_trang_thai);
+      cell(tr,r.nv_quet||r.ten_nv||r['nv_quét'],'NV quét');
+      $('rows').append(tr);
+    }
     message(data?.length?`${data.length} bản ghi`:'Chưa có lịch sử giao hàng cho hóa đơn này.');
   }catch(e){message('Không tải được lịch sử: '+(e.message||e),true);}finally{$('reload').disabled=false;}
 }
@@ -74,7 +134,4 @@ async function load(){
 </script>
 </body>
 </html>
-
-
-
 
