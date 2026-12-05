@@ -887,36 +887,20 @@ function pinIcon(text, color) {
 /* ================= POPUP KHÁCH ================= */
 
 function popupHTML(p) {
-
-  return (
-    `<b>${esc(p.name || p.code || 'Khách hàng')}</b>` +
-
-    (
-      p.code
-        ? `<br>Mã: ${esc(p.code)}`
-        : ''
-    ) +
-
-    (
-      p.address
-        ? `<br>${esc(p.address)}`
-        : ''
-    ) +
-
-    (
-      p.phone
-        ? `<br><a href="tel:${encodeURIComponent(p.phone)}">${esc(p.phone)}</a>`
-        : ''
-    ) +
-
-    (
-      p.staff
-        ? `<br>Nhân viên: ${esc(p.staff)}`
-        : ''
-    ) +
-    `<br><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.lat + ',' + p.lng)}" target="_blank" rel="noopener noreferrer">Mở Google Maps</a>`
-  );
+  const formURL = './map_tuyen_checkin_salon.html?ma_kh=' + encodeURIComponent(p.code || '') + '&v=5';
+  const directionsURL = 'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(p.lat + ',' + p.lng);
+  const buttonStyle = 'display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;color:white;text-align:center;text-decoration:none;font-weight:700;';
+  return `<div style="min-width:180px;overflow-wrap:anywhere;line-height:1.45">
+    <b style="font-size:15px">${esc(p.name || 'Khách hàng')}</b>
+    <div>Địa chỉ: ${esc(p.address || '—')}</div>
+    <div>ĐT: ${p.phone ? `<a href="tel:${encodeURIComponent(p.phone)}">${esc(p.phone)}</a>` : '—'}</div>
+    <div style="margin-top:12px;display:grid;gap:8px">
+      ${p.code ? `<a href="${esc(formURL)}" target="_blank" rel="noopener noreferrer" style="${buttonStyle}background:#16a34a">Mở form khách hàng</a>` : ''}
+      <a href="${esc(directionsURL)}" target="_blank" rel="noopener noreferrer" style="${buttonStyle}background:#2563eb">📍 Chỉ đường Google Map</a>
+    </div>
+  </div>`;
 }
+
 
 /* ================= ĐÁNH SỐ KHÁCH ================= */
 
