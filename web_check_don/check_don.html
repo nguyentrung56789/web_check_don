@@ -5,6 +5,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -652,6 +656,16 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 @media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}
 </style>
 <style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}</style>
+<style id="customer-map-popup">
+#customerMapDialog{box-sizing:border-box;width:min(1100px,96vw);height:90dvh;max-height:94dvh;max-width:96vw;margin:auto;padding:8px;background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;overflow:hidden;color-scheme:light}
+#customerMapDialog::backdrop{background:rgba(0,0,0,.68)}
+#customerMapDialog .map-wrap{display:flex;flex-direction:column;height:100%;gap:8px}
+#customerMapDialog .map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+#customerMapTitle{margin:0;font-size:16px;overflow-wrap:anywhere;min-width:0}
+#closeCustomerMap{background:#fff;color:#222;border:1px solid #ccc;border-radius:8px;padding:8px 10px;flex-shrink:0;font-weight:400}
+#customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
+@media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -754,6 +768,13 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     </div>
   </div>
 </div>
+
+<dialog id="customerMapDialog" aria-labelledby="customerMapTitle">
+  <div class="map-wrap">
+    <div class="map-head"><h2 id="customerMapTitle">Xem vị trí</h2><button id="closeCustomerMap" type="button">Đóng ×</button></div>
+    <iframe id="customerMapFrame" title="Bản đồ khách hàng" src="about:blank" allow="geolocation"></iframe>
+  </div>
+</dialog>
 
 <div id="detailOverlay" aria-hidden="true">
   <div id="detailPanel" role="dialog" aria-modal="true" aria-label="Chi tiết đơn giao hàng">
@@ -1042,8 +1063,8 @@ function renderLocationCell(r){
   if(lat===null||lng===null||Math.abs(lat)>90||Math.abs(lng)>180)return '';
   const maKh=String(r?.ma_kh??'').trim();
   if(!maKh)return '';
-  const href='./giao_hang_theo_tuyen.html?'+new URLSearchParams({ma_kh:maKh}).toString();
-  return `<a class="location-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Vị trí</a>`;
+  const href='./map_tuyen.html?'+new URLSearchParams({ids:maKh,no_logo:'1'}).toString();
+  return `<a class="location-link" href="${esc(href)}" data-ma-kh="${esc(maKh)}" data-ten-kh="${esc(r.ten_kh||'')}">Vị trí</a>`;
 }
 function renderHistoryCell(ma_hd){
   const qs = new URLSearchParams({ma_hd: ma_hd || ''});
@@ -2087,6 +2108,29 @@ window.addEventListener('message', (ev) => {
 })();
 </script>
 
+
+<script>
+(function bindCustomerMap(){
+  const dialog=document.getElementById('customerMapDialog');
+  const frame=document.getElementById('customerMapFrame');
+  const title=document.getElementById('customerMapTitle');
+  document.getElementById('tbody').addEventListener('click',e=>{
+    const link=e.target.closest('.location-link');
+    if(!link)return;
+    e.preventDefault();e.stopImmediatePropagation();
+    const maKh=String(link.dataset.maKh||'').trim();
+    if(!maKh)return;
+    const url=new URL('./map_tuyen.html',location.href);
+    url.searchParams.set('ids',maKh);
+    url.searchParams.set('no_logo','1');
+    title.textContent='Vị trí: '+(link.dataset.tenKh||'Khách hàng')+' ('+maKh+')';
+    frame.src=url.href;
+    if(!dialog.open)dialog.showModal();
+  },true);
+  document.getElementById('closeCustomerMap').addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',()=>{frame.src='about:blank';});
+})();
+</script>
 </body>
 </html>
 
