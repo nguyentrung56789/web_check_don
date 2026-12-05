@@ -2,13 +2,6 @@
 
 
 
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -666,6 +659,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
 @media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}
 </style>
+<style>
+.grid th:nth-child(2){width:9%!important}.grid th:nth-child(3){width:5%!important}.grid th:nth-child(8){width:12%!important}
+.delivery-order{background:#2563eb;color:#fff;border:1px solid #60a5fa;border-radius:7px;padding:5px 7px;font-weight:600;font-size:11px;white-space:normal;cursor:default;max-width:100%}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -731,8 +728,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <thead>
           <tr>
             <th style="width:170px">mã hóa đơn</th>
+            <th>Giao hàng</th>
             <th>Vị trí</th>
-            <th class="col-don-hang">đơn hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
             <th>nv_bán</th>
@@ -838,7 +835,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_hang,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
+const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_gh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
@@ -924,8 +921,6 @@ function bindPager(){
 if (typeof window.checkAccess === 'function') { try { window.checkAccess(); } catch(_) {} }
 const __ACCESS_OK__ = true;
 
-/* filter “loại đơn hàng” dựa trên cột don_hang: boolean true (COD) / false / null */
-let FILTER_COD = '';
 
 /* filter trạng thái theo don_hang.id_trang_thai */
 const STATUS_FILTER_KEY = 'dh_filter_status';
@@ -1038,20 +1033,10 @@ function setScanMsg(cls,text){
   el && (el.innerHTML=`<b class="${cls}">${text}</b>`, el.className='state');
 }
 
-/* COD helper */
-function isCOD(v){
-  if (typeof v === 'boolean') return v;
-  if (v == null) return false;
-  const s = String(v).trim().toLowerCase();
-  if (!s) return false;
-  return s.includes('cod') || s === 'true';
-}
-
-/* DON_HANG cell */
-function renderDonHangCell(v, ma_hd){
-  if (!isCOD(v)) return '';
-  const href = `xem_don_cod.html?ma_hd=${encodeURIComponent(ma_hd||'')}`;
-  return `<a class="link-cod" href="${esc(href)}" target="_blank" rel="noopener">đơn hàng cod</a>`;
+/* Hiển thị đơn giao hàng; không tự ghi dữ liệu khi chưa có quy tắc thao tác. */
+function renderDeliveryCell(v){
+  if(v !== false && String(v).trim().toLowerCase() !== 'false') return '';
+  return '<button type="button" class="delivery-order" title="Đơn giao hàng">Đơn giao hàng</button>';
 }
 function renderLocationCell(r){
   let c=r?.thong_tin_checkin;
@@ -1186,11 +1171,6 @@ function bindScanAndButtons(){
   const $q=document.getElementById('q');
   if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload(); },300);
 
-  const selCOD = document.getElementById('filterLoaiDon');
-  selCOD?.addEventListener('change', ()=>{
-    FILTER_COD = selCOD.value; // '', 'true', 'false'
-    resetToPage1(); reload();
-  });
 
   const selTT = document.getElementById('filterTrangThai');
   selTT?.addEventListener('change', ()=>{
@@ -1618,8 +1598,6 @@ function renderStatusFilterOptions(statusList){
 async function fetchDistinctStatuses(qtxt, from, to){
   let q = supa.from(READ_VIEW).select('id_trang_thai');
   if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
-  if (FILTER_COD === 'true') q = q.eq('don_hang', true);
-  else if (FILTER_COD === 'false') q = q.or('don_hang.eq.false,don_hang.is.null');
   const { data } = await q;
   const set = new Set((data||[]).map(r => statusLabel(r).trim()).filter(Boolean));
   return [...set];
@@ -1682,11 +1660,6 @@ async function reload(){
   }
 
 
-  if (FILTER_COD === 'true') {
-    q = q.eq('don_hang', true);
-  } else if (FILTER_COD === 'false') {
-    q = q.or('don_hang.eq.false,don_hang.is.null');
-  }
 
   if (FILTER_STATUS) {
     q = q.eq('id_trang_thai', FILTER_STATUS);
@@ -1738,8 +1711,8 @@ async function reload(){
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
+        <td data-cell="don_gh" data-label="Giao hàng">${renderDeliveryCell(r.don_gh)}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
-        <td class="col-don-hang" data-cell="don_hang" data-label="Đơn hàng" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
         <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
         <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
@@ -1941,7 +1914,7 @@ async function init(){
 
     const cLocation = tr.querySelector('[data-cell="vi_tri"]');
     if(cLocation) cLocation.innerHTML=renderLocationCell(r);
-    const cDonHang = tr.querySelector('[data-cell="don_hang"]');
+    const cDelivery = tr.querySelector('[data-cell="don_gh"]');
     const cNgay    = tr.querySelector('[data-cell="ngay"]');
     const cTen     = tr.querySelector('[data-cell="ten_kh"]');
     const cTien    = tr.querySelector('[data-cell="tong_tien"]');
@@ -1949,7 +1922,7 @@ async function init(){
     const cNgayXN  = tr.querySelector('[data-cell="ngay_xn"]');
     const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
 
-    if (cDonHang) cDonHang.innerHTML = renderDonHangCell(r.don_hang, r.ma_hd);
+    if (cDelivery) cDelivery.innerHTML = renderDeliveryCell(r.don_gh);
     if (cNgay)    cNgay.innerHTML    = fmtDateHTML(r.ngay);
     if (cTen)     cTen.textContent   = (r.ten_kh||'');
     if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
