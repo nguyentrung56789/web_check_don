@@ -1,4 +1,9 @@
 
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -308,6 +313,10 @@
         );
     }
 
+    .btn-donghang {
+      background: linear-gradient(135deg, #fb923c, #fdba74);
+    }
+
     .btn-giaovan {
       background:
         linear-gradient(
@@ -520,6 +529,19 @@
           <span class="permission-name">
             Kinh doanh
           </span>
+        </button>
+
+        <!-- ĐÓNG HÀNG -->
+        <button
+          id="donghang"
+          class="permission-btn btn-donghang hidden"
+          type="button"
+          data-phan-quyen
+          data-id-chucnang="donghang"
+          data-url="./dong_hang.html"
+        >
+          <span class="permission-icon">📦</span>
+          <span class="permission-name">Đóng hàng</span>
         </button>
 
         <!-- GIAO VẬN -->
@@ -1014,3 +1036,4 @@
   </script>
 </body>
 </html>
+
