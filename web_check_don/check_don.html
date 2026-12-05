@@ -660,6 +660,20 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
 @media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}
 </style>
+<style id="mobile-date-time-fix">
+/* Ngày và giờ là một grid item, không tách sang cột nhãn. */
+@media(max-width:900px){
+  .grid tbody td[data-cell="ngay"] .date-time,
+  .grid tbody td[data-cell="ngay_xn"] .date-time{
+    display:inline-block; grid-column:2; white-space:nowrap;
+    min-width:0; font-variant-numeric:tabular-nums;
+  }
+}
+@media(min-width:521px) and (max-width:700px){
+  .grid tbody td[data-cell="ngay"],
+  .grid tbody td[data-cell="ngay_xn"]{grid-column:1/-1;}
+}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -962,7 +976,7 @@ function fmtDateHTML(v){
   const p = n => String(n).padStart(2,'0');
   const date = `${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
   const time = `${p(d.getHours())}:${p(d.getMinutes())}`;
-  return `${date} <span class="t">${time}</span>`;
+  return `<span class="date-time">${date} <span class="t">${time}</span></span>`;
 }
 function toISOStart(str){
   if(!str) return null; let y,m,d;
