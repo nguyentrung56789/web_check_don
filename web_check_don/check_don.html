@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -589,7 +593,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #tbody[aria-busy="true"]{opacity:.65;pointer-events:none}
 .grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
 .grid th,.grid td{min-width:0!important;max-width:none!important}
-.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:8%!important}.grid th:nth-child(3){width:10%!important}.grid th:nth-child(4){width:16%!important}.grid th:nth-child(5){width:8%!important}.grid th:nth-child(6){width:10%!important}.grid th:nth-child(7){width:14%!important}.grid th:nth-child(8){width:10%!important}.grid th:nth-child(9){width:7%!important}.grid th:nth-child(10){width:7%!important}
+.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:5%!important}.grid th:nth-child(3){width:7%!important}.grid th:nth-child(4){width:10%!important}.grid th:nth-child(5){width:15%!important}.grid th:nth-child(6){width:8%!important}.grid th:nth-child(7){width:10%!important}.grid th:nth-child(8){width:14%!important}.grid th:nth-child(9){width:8%!important}.grid th:nth-child(10){width:6%!important}.grid th:nth-child(11){width:7%!important}
 .grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
 .status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
 .history-link{white-space:normal;font-size:12px}
@@ -648,6 +652,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #notifyBell::after{content:none!important}
 @media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}
 </style>
+<style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -713,6 +718,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <thead>
           <tr>
             <th style="width:170px">mã hóa đơn</th>
+            <th>Vị trí</th>
             <th class="col-don-hang">đơn hàng</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
@@ -725,7 +731,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="10" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="11" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -812,7 +818,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_hang,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet';
+const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_hang,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
@@ -1026,6 +1032,17 @@ function renderDonHangCell(v, ma_hd){
   if (!isCOD(v)) return '';
   const href = `xem_don_cod.html?ma_hd=${encodeURIComponent(ma_hd||'')}`;
   return `<a class="link-cod" href="${esc(href)}" target="_blank" rel="noopener">đơn hàng cod</a>`;
+}
+function renderLocationCell(r){
+  let c=r?.thong_tin_checkin;
+  if(typeof c==='string'){try{c=JSON.parse(c);}catch{return '';}}
+  if(Array.isArray(c))c=c[0];
+  if(!c||typeof c!=='object')return '';
+  const num=(...vs)=>{for(const v of vs){if(v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v)))return Number(v);}return null;};
+  const lat=num(c.lat,c.latitude,c.vi_do), lng=num(c.lng,c.lon,c.long,c.longitude,c.kinh_do);
+  if(lat===null||lng===null||Math.abs(lat)>90||Math.abs(lng)>180)return '';
+  const href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
+  return `<a class="location-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Vị trí</a>`;
 }
 function renderHistoryCell(ma_hd){
   const qs = new URLSearchParams({ma_hd: ma_hd || ''});
@@ -1624,7 +1641,7 @@ async function reload(){
   const controller = new AbortController();
   reloadController = controller;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
@@ -1632,7 +1649,7 @@ async function reload(){
   if(tb){
     tb.setAttribute("aria-busy", "true");
     tb.inert = true;
-    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
+    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="11" class="empty">Đang tải…</td></tr>';
   }
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
@@ -1671,14 +1688,14 @@ async function reload(){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="10" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="11" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
   } finally {
     if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
   }
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Không có dữ liệu.</td></tr>';
     
     
     
@@ -1699,6 +1716,7 @@ async function reload(){
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
+        <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td class="col-don-hang" data-cell="don_hang" data-label="Đơn hàng" style="text-align:center">${renderDonHangCell(r.don_hang, maRaw)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
         <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
@@ -1899,6 +1917,8 @@ async function init(){
     tr.dataset.giaothanhcong    = r.ngay_giao_thanh_cong || '';
     tr.dataset.nv_giaohang      = r.nv_giao_hang || '';
 
+    const cLocation = tr.querySelector('[data-cell="vi_tri"]');
+    if(cLocation) cLocation.innerHTML=renderLocationCell(r);
     const cDonHang = tr.querySelector('[data-cell="don_hang"]');
     const cNgay    = tr.querySelector('[data-cell="ngay"]');
     const cTen     = tr.querySelector('[data-cell="ten_kh"]');
