@@ -3,7 +3,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -591,7 +590,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #tbody[aria-busy="true"]{opacity:.65;pointer-events:none}
 .grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
 .grid th,.grid td{min-width:0!important;max-width:none!important}
-.grid th:nth-child(1){width:10%!important}.grid th:nth-child(2){width:5%!important}.grid th:nth-child(3){width:7%!important}.grid th:nth-child(4){width:10%!important}.grid th:nth-child(5){width:15%!important}.grid th:nth-child(6){width:8%!important}.grid th:nth-child(7){width:10%!important}.grid th:nth-child(8){width:14%!important}.grid th:nth-child(9){width:8%!important}.grid th:nth-child(10){width:6%!important}.grid th:nth-child(11){width:7%!important}
+.grid th:nth-child(1){width:11%!important}.grid th:nth-child(2){width:6%!important}.grid th:nth-child(3){width:11%!important}.grid th:nth-child(4){width:17%!important}.grid th:nth-child(5){width:9%!important}.grid th:nth-child(6){width:11%!important}.grid th:nth-child(7){width:14%!important}.grid th:nth-child(8){width:9%!important}.grid th:nth-child(9){width:6%!important}.grid th:nth-child(10){width:6%!important}
 .grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
 .status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
 .history-link{white-space:normal;font-size:12px}
@@ -661,11 +660,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
 @media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}
 </style>
-<style>
-.grid th:nth-child(2){width:9%!important}.grid th:nth-child(3){width:5%!important}.grid th:nth-child(8){width:12%!important}
-.delivery-order{display:inline-flex;align-items:center;justify-content:center;width:max-content;max-width:100%;height:auto;min-height:0;background:#2563eb;color:#fff;border:1px solid #60a5fa;border-radius:5px;padding:3px 5px;font-weight:600;font-size:11px;line-height:1.2;white-space:normal;overflow-wrap:normal;cursor:pointer}
-.delivery-order:hover{filter:brightness(1.12)}
-</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -731,7 +725,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <thead>
           <tr>
             <th style="width:170px">mã hóa đơn</th>
-            <th>Giao hàng</th>
             <th>Vị trí</th>
             <th style="width:150px; text-align:center;">ngày</th>
             <th style="width:220px">tên kh</th>
@@ -744,7 +737,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="11" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="10" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -838,7 +831,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,don_gh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
+const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
@@ -1036,11 +1029,6 @@ function setScanMsg(cls,text){
   el && (el.innerHTML=`<b class="${cls}">${text}</b>`, el.className='state');
 }
 
-/* Hiển thị đơn giao hàng; không tự ghi dữ liệu khi chưa có quy tắc thao tác. */
-function renderDeliveryCell(v){
-  if(v === true || String(v).trim().toLowerCase() === 'true') return '';
-  return '<button type="button" class="delivery-order" title="Đơn giao hàng">Đơn giao hàng</button>';
-}
 function renderLocationCell(r){
   let c=r?.thong_tin_checkin;
   if(typeof c==='string'){try{c=JSON.parse(c);}catch{return '';}}
@@ -1644,7 +1632,7 @@ async function reload(){
   const controller = new AbortController();
   reloadController = controller;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
@@ -1652,7 +1640,7 @@ async function reload(){
   if(tb){
     tb.setAttribute("aria-busy", "true");
     tb.inert = true;
-    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="11" class="empty">Đang tải…</td></tr>';
+    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
   }
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
@@ -1686,14 +1674,14 @@ async function reload(){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="11" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="10" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     return;
   } finally {
     if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
   }
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="11" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Không có dữ liệu.</td></tr>';
     
     
     
@@ -1714,7 +1702,6 @@ async function reload(){
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
-        <td data-cell="don_gh" data-label="Giao hàng">${renderDeliveryCell(r.don_gh)}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
         <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
@@ -1917,7 +1904,6 @@ async function init(){
 
     const cLocation = tr.querySelector('[data-cell="vi_tri"]');
     if(cLocation) cLocation.innerHTML=renderLocationCell(r);
-    const cDelivery = tr.querySelector('[data-cell="don_gh"]');
     const cNgay    = tr.querySelector('[data-cell="ngay"]');
     const cTen     = tr.querySelector('[data-cell="ten_kh"]');
     const cTien    = tr.querySelector('[data-cell="tong_tien"]');
@@ -1925,7 +1911,6 @@ async function init(){
     const cNgayXN  = tr.querySelector('[data-cell="ngay_xn"]');
     const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
 
-    if (cDelivery) cDelivery.innerHTML = renderDeliveryCell(r.don_gh);
     if (cNgay)    cNgay.innerHTML    = fmtDateHTML(r.ngay);
     if (cTen)     cTen.textContent   = (r.ten_kh||'');
     if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
