@@ -2,6 +2,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -100,7 +104,7 @@ function dateCell(tr,value){
 async function load(){
   $('reload').disabled=true;$('rows').replaceChildren();message('Đang tải lịch sử…');
   try{
-    const {data,error}=await client.from('sql_giao_hang').select('*').eq('ma_hd',ma).order('ngay_trang_thai',{ascending:false,nullsFirst:false});
+    const {data,error}=await client.from('sql_lich_su_giao_hang').select('*').eq('ma_hd',ma).order('ngay_trang_thai',{ascending:false,nullsFirst:false});
     if(error)throw error;
     for(const r of data||[]){
       const tr=document.createElement('tr');
