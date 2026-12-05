@@ -5,7 +5,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1041,7 +1040,9 @@ function renderLocationCell(r){
   const num=(...vs)=>{for(const v of vs){if(v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v)))return Number(v);}return null;};
   const lat=num(c.lat,c.latitude,c.vi_do), lng=num(c.lng,c.lon,c.long,c.longitude,c.kinh_do);
   if(lat===null||lng===null||Math.abs(lat)>90||Math.abs(lng)>180)return '';
-  const href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
+  const maKh=String(r?.ma_kh??'').trim();
+  if(!maKh)return '';
+  const href='./giao_hang_theo_tuyen.html?'+new URLSearchParams({ma_kh:maKh}).toString();
   return `<a class="location-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">Vị trí</a>`;
 }
 function renderHistoryCell(ma_hd){
