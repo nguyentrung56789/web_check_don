@@ -2,7 +2,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1491,9 +1490,8 @@ function bindViewRouteButton(){
 
 /* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
 let invoiceUpdateBusy = false;
-let invoiceUpdateUnconfirmed = false;
 async function onCapNhatDon(){
-  if(invoiceUpdateBusy || invoiceUpdateUnconfirmed) return;
+  if(invoiceUpdateBusy) return;
   if(!supa){showSlideBanner('Supabase chưa khởi tạo','err');return;}
   const ymd = getCapDateISO();
   const btn = document.getElementById('btnCapNhatDon');
@@ -1502,55 +1500,58 @@ async function onCapNhatDon(){
   if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
   if(label) label.textContent='Đang cập nhật…';
   setState(true,'đang cập nhật…');
-  const controller = new AbortController();
-  const timeout = setTimeout(()=>controller.abort(), 300000);
-  let confirmed = false;
+  let webhookCompleted = false;
   try{
     const webhookUrl = getWebhookUrl();
     if(!webhookUrl) throw new Error('Thiếu webhook');
+    // Giống form tính doanh số: chờ phản hồi HTTP và đọc nội dung Text.
+    // n8n phải phản hồi tại cuối nhánh Done, không phản hồi ngay khi nhận request.
     const res = await fetch(webhookUrl, {
       method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'capnhathoadon',ngay_cap_nhat:ymd}),
-      signal:controller.signal
+      body:JSON.stringify({action:'capnhathoadon',ngay_cap_nhat:ymd})
     });
-    const responseText = await res.text();
+    const responseText = (await res.text()).trim();
     if(!res.ok) throw new Error(`HTTP ${res.status}: ${responseText || 'Webhook trả lỗi'}`);
-    // Chỉ công nhận hoàn tất khi n8n trả tín hiệu cuối workflow.
     let result;
     try { result = JSON.parse(responseText); } catch {}
-    if (result?.success !== true || result?.status !== 'completed') {
-      throw new Error('n8n chưa xác nhận hoàn tất. Kiểm tra Executions trước khi cập nhật lại; không tự gửi lại webhook.');
+    if(Array.isArray(result) && result.length===1) result=result[0];
+    const status = String(result?.status || '').toLowerCase();
+    const message = typeof result?.message==='string' ? result.message.trim() : responseText;
+    // Không nhầm phản hồi tiếp nhận yêu cầu với kết quả hoàn tất.
+    if(res.status===202 || result?.success===false ||
+       ['error','failed','running','pending','accepted','started','processing','queued'].includes(status) ||
+       /workflow (?:was |has been )?started|workflow is running|đang xử lý|đang cập nhật|đã tiếp nhận/i.test(message)){
+      throw new Error(message || 'Webhook chưa xác nhận hoàn tất');
     }
-    confirmed = true;
-    clearTimeout(timeout);
-    const completionMessage = typeof result.message === "string" && result.message.trim()
-      ? result.message.trim() : "Đã cập nhật đơn hàng hoàn tất";
-    // Ghi đúng phản hồi cuối workflow vào chuông thông báo.
-    window.pushNotify?.(`✅ ${completionMessage}`);
-    // Sau khi workflow xác nhận hoàn tất, đọc lại dữ liệu theo bộ lọc hiện tại.
+    webhookCompleted = true;
+    const completionMessage = message || 'Đã cập nhật xong ' + ymd;
+    const notification = /^✅/.test(completionMessage) ? completionMessage : '✅ ' + completionMessage;
+    window.pushNotify?.(notification);
+    // Chờ tải lại bảng, giữ nguyên bộ lọc và phân trang.
     await reload();
-    // Nếu truy vấn vừa bị thay thế bởi bộ lọc/Realtime, chờ truy vấn mới nhất.
-    while(document.getElementById('tbody')?.getAttribute('aria-busy')==='true'){
+    const deadline = Date.now()+30000;
+    while(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' && Date.now()<deadline){
       await new Promise(resolve=>setTimeout(resolve,100));
     }
-    if(document.getElementById('sbMsg')?.classList.contains('err')){
-      window.pushNotify?.('⚠️ n8n đã hoàn tất nhưng tải lại bảng thất bại.');
-      showSlideBanner('n8n đã xác nhận hoàn tất nhưng tải lại bảng thất bại','err');
-    }else{
-      showSlideBanner('✅ ' + completionMessage,'ok');
+    if(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' ||
+       document.getElementById('sbMsg')?.classList.contains('err')){
+      throw new Error('Chưa tải lại được bảng dữ liệu');
     }
+    setState(true,'sẵn sàng');
+    showSlideBanner(notification,'ok');
   }catch(e){
-    const msg = e.name==='AbortError' ? 'Hết thời gian chờ webhook; chưa xác nhận kết quả cập nhật.' : (e.message||String(e));
-    const warning = confirmed ? msg : msg + ' Kiểm tra Executions trong n8n trước khi tải lại trang.';
+    const msg = e.message || String(e);
+    const warning = webhookCompleted ? 'n8n đã phản hồi hoàn tất, nhưng tải bảng lỗi: '+msg :
+      'Lỗi hoặc chưa xác nhận cập nhật: '+msg+'. Kiểm tra Executions trước khi gửi lại.';
     setState(false,warning);
-    window.pushNotify?.('⚠️ ' + warning);
+    window.pushNotify?.('⚠️ '+warning);
     showSlideBanner(warning,'err');
   }finally{
-    clearTimeout(timeout);
+    // Luôn trả nút về trạng thái bình thường khi request kết thúc.
+    // Không tự gửi lại webhook nếu lỗi.
     invoiceUpdateBusy=false;
-    invoiceUpdateUnconfirmed = !confirmed;
-    if(btn){btn.disabled=!confirmed;btn.setAttribute('aria-busy','false');}
-    if(label) label.textContent=confirmed ? '⚡ Cập nhật đơn hàng' : 'Chưa xác nhận hoàn tất';
+    if(btn){btn.disabled=false;btn.setAttribute('aria-busy','false');}
+    if(label) label.textContent='⚡ Cập nhật đơn hàng';
   }
 }
 
