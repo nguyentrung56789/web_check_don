@@ -6,8 +6,6 @@
 
 
 
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -686,6 +684,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #btnPacking{background:#166534;color:#fff;border-color:#23865e}
 #btnPacking[data-mode="cancel"]{background:#991b1b;color:#fff;border-color:#dc2626}
 #btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
+#btnPackingOnly[aria-pressed="true"]{background:#166534;color:#fff;border-color:#22c55e}
 #selectionCount{font-size:11px;color:var(--muted)}
 #orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
 #orderHeader[hidden]{display:none!important}
@@ -783,6 +782,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
       <label class="mobile-select-page"><input id="selectPageMobile" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
+      <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
       <span id="selectionCount" role="status">Đã chọn 0</span>
@@ -1565,7 +1565,7 @@ function packingMode(ids, states){
   const packed=ids.filter(id=>states.get(id)===true).length;
   return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
 }
-let selectedOnly = false, selectionBusy = false;
+let selectedOnly = false, packingOnly = false, selectionBusy = false;
 const selectionEl = id => document.getElementById(id);
 const orderKey = value => String(value ?? '');
 function visibleChecks(){return [...document.querySelectorAll('#tbody .order-check')].filter(c=>c.value);}
@@ -1583,6 +1583,10 @@ function refreshSelectionUI(){
   selectionEl('btnSelectedOnly').textContent=selectedOnly?`Tất cả đơn (${selectedOrders.size} đã chọn)`:`Lọc đã chọn (${selectedOrders.size})`;
   selectionEl('btnSelectedOnly').setAttribute('aria-pressed',String(selectedOnly));
   selectionEl('btnSelectedOnly').disabled=selectionBusy;
+  const filterPacking=selectionEl('btnPackingOnly');
+  filterPacking.textContent=packingOnly?'Bỏ lọc đóng hàng':'Lọc đơn đóng hàng';
+  filterPacking.setAttribute('aria-pressed',String(packingOnly));
+  filterPacking.disabled=selectionBusy;
   selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
   const packingBtn=selectionEl('btnPacking');
   for(const c of checks){if(c.checked)selectedPacking.set(c.value,c.dataset.packed==='true');}
@@ -1685,6 +1689,7 @@ function bindViewRouteButton(){
     if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
   });
   selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
+  selectionEl('btnPackingOnly').addEventListener('click',()=>{packingOnly=!packingOnly;resetToPage1();refreshSelectionUI();reload();});
   selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
   selectionEl('btnPacking').addEventListener('click',transferPacking);
   selectionEl('btnToggleHeader').addEventListener('click',()=>{
@@ -1840,6 +1845,7 @@ async function reload(){
   }
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
+  if(packingOnly) q=q.eq('don_dong_hang',true);
 
   if(selectedOnly){
     if(!selectedOrders.size){
