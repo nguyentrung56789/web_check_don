@@ -3,6 +3,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -674,6 +675,43 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
   .grid tbody td[data-cell="ngay_xn"]{grid-column:1/-1;}
 }
 </style>
+<style id="packing-selection-css">
+#orderTools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex-shrink:0}
+#orderTools button{width:auto;white-space:nowrap;padding:5px 8px;font-size:12px;border-radius:6px}
+#orderTools button:disabled{opacity:.5;cursor:not-allowed}
+#btnPacking{background:#166534;color:#fff;border-color:#23865e}
+#btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
+#selectionCount{font-size:11px;color:var(--muted)}
+#orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
+#orderHeader[hidden]{display:none!important}
+.order-check,#selectPage,#selectPageMobile{width:16px;height:16px;margin:0;padding:0;accent-color:#2dd4bf;cursor:pointer;vertical-align:middle}
+.grid td[data-cell="chon"],.grid th.select-col{text-align:center}
+.packing-label{color:#22c55e;font-weight:700;font-size:11px}
+.grid tr.order-selected td{background:#102b38}
+.mobile-select-page{display:none}
+.grid th:nth-child(1){width:3%!important}
+.grid th:nth-child(2){width:10%!important}
+.grid th:nth-child(3){width:5%!important}
+.grid th:nth-child(4){width:10%!important}
+.grid th:nth-child(5){width:15%!important}
+.grid th:nth-child(6){width:8%!important}
+.grid th:nth-child(7){width:9%!important}
+.grid th:nth-child(8){width:13%!important}
+.grid th:nth-child(9){width:9%!important}
+.grid th:nth-child(10){width:6%!important}
+.grid th:nth-child(11){width:6%!important}
+.grid th:nth-child(12){width:6%!important}
+
+@media(max-width:900px){
+ #orderTools{gap:4px}#orderTools button{font-size:11px;padding:5px 6px}
+ #orderHeader{gap:5px}.mobile-select-page{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
+ .grid tbody td[data-cell="chon"]{grid-column:1/-1;grid-template-columns:77px minmax(0,1fr);text-align:left!important}
+ .grid tbody td[data-cell="don_hang"]{grid-column:1/-1}
+ .grid tr.order-selected{border-color:#2dd4bf;background:#102b38}
+ .grid tr.order-selected td{background:transparent}
+}
+@media(max-width:520px){.grid tbody td[data-cell="chon"]{grid-template-columns:85px minmax(0,1fr)} #orderTools button{font-size:10px;padding:5px 6px}}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -702,6 +740,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
   <div class="card">
     <h1>Kiểm tra đơn hàng</h1>
 
+    <div id="orderHeader">
     <div class="scan-row">
       <input id="scan" placeholder="Quét mã hóa đơn/mã vận đơn" />
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
@@ -717,7 +756,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
       Supabase: <b id="sbMsg" class="muted" style="margin:0 8px;">đang tải…</b>
 
-      <button id="btnViewRoute" class="btn" type="button">Xem bản đồ tuyến</button>
+
 
       <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
       <select id="filterTrangThai" title="Lọc theo mã trạng thái">
@@ -734,10 +773,20 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       </span>
     </div>
 
+    </div><!-- orderHeader -->
+    <div id="orderTools">
+      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
+      <label class="mobile-select-page"><input id="selectPageMobile" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
+      <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
+      <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
+      <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
+      <span id="selectionCount" role="status">Đã chọn 0</span>
+    </div>
     <div class="grid">
       <table>
         <thead>
           <tr>
+            <th class="select-col"><input id="selectPage" type="checkbox" aria-label="Chọn tất cả đơn trên trang" title="Chọn tất cả đơn trên trang"></th>
             <th style="width:170px">mã hóa đơn</th>
             <th>Vị trí</th>
             <th style="width:150px; text-align:center;">ngày</th>
@@ -748,10 +797,11 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
             <th class="col-ngay-xn">ngày quét</th>
             <th class="col-nv-xn">nv_quét</th>
             <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
+            <th>Đơn hàng</th>
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="10" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="12" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -845,7 +895,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin';
+const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin,don_dong_hang';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
@@ -1501,15 +1551,109 @@ function bindTableActions(){
   });
 }
 
+/* ================== CHỌN ĐƠN / ĐÓNG HÀNG / BẢN ĐỒ ================== */
+const selectedOrders = new Set();
+let selectedOnly = false, selectionBusy = false;
+const selectionEl = id => document.getElementById(id);
+const orderKey = value => String(value ?? '');
+function visibleChecks(){return [...document.querySelectorAll('#tbody .order-check')].filter(c=>c.value);}
+function refreshSelectionUI(){
+  const checks=visibleChecks();
+  for(const c of checks){
+    c.checked=selectedOrders.has(c.value); c.disabled=selectionBusy||!c.value;
+    c.closest('tr')?.classList.toggle('order-selected',c.checked);
+  }
+  const count=checks.filter(c=>c.checked).length;
+  for(const id of ['selectPage','selectPageMobile']){
+    const c=selectionEl(id);c.checked=checks.length>0&&count===checks.length;
+    c.indeterminate=count>0&&count<checks.length;c.disabled=selectionBusy||!checks.length;
+  }
+  selectionEl('btnSelectedOnly').textContent=selectedOnly?`Tất cả đơn (${selectedOrders.size} đã chọn)`:`Lọc đã chọn (${selectedOrders.size})`;
+  selectionEl('btnSelectedOnly').setAttribute('aria-pressed',String(selectedOnly));
+  selectionEl('btnSelectedOnly').disabled=selectionBusy;
+  selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
+  selectionEl('btnPacking').disabled=selectionBusy||!selectedOrders.size;
+  selectionEl('selectionCount').textContent=`Đã chọn ${selectedOrders.size} đơn`;
+}
+function changeSelection(){refreshSelectionUI();if(selectedOnly){resetToPage1();reload();}}
+function renderPacking(r){return r?.don_dong_hang===true?'<span class="packing-label">Đơn đóng hàng</span>':'';}
+function batchesOf(arr,size=100){const out=[];for(let i=0;i<arr.length;i+=size)out.push(arr.slice(i,i+size));return out;}
+async function openSelectedRoute(){
+  if(selectionBusy||!supa||!selectedOrders.size)return;
+  selectionBusy=true;refreshSelectionUI();
+  try{
+    const orders=[];
+    for(const batch of batchesOf([...selectedOrders])){
+      const {data,error}=await supa.from(READ_VIEW).select('ma_hd,ma_kh,ten_kh,thong_tin_checkin').in('ma_hd',batch);
+      if(error)throw error;orders.push(...(data||[]));
+    }
+    const byInvoice=new Map(orders.map(r=>[orderKey(r.ma_hd),r]));
+    const invalid=[];const codes=new Set();
+    for(const ma of selectedOrders){
+      const r=byInvoice.get(ma);
+      if(!r||!renderLocationCell(r)){invalid.push(ma+(r?.ten_kh?' — '+r.ten_kh:''));continue;}
+      codes.add(String(r.ma_kh).trim());
+    }
+    // Kiểm tra cả nguồn dữ liệu mà map_tuyen.html sử dụng (khách hoạt động).
+    if(!invalid.length){
+      const valid=new Set();
+      for(const batch of batchesOf([...codes])){
+        const {data,error}=await supa.from('sql_nv_checkin_khach_hang').select('ma_kh,lat,lng').eq('con_hoat_dong',true).not('lat','is',null).not('lng','is',null).in('ma_kh',batch);
+        if(error)throw error;
+        for(const r of data||[]){const lat=Number(r.lat),lng=Number(r.lng);if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=7&&lat<=25&&lng>=100&&lng<=112)valid.add(String(r.ma_kh).trim());}
+      }
+      for(const ma of selectedOrders){const r=byInvoice.get(ma);if(!valid.has(String(r.ma_kh).trim()))invalid.push(ma+' — '+(r.ten_kh||''));}
+    }
+    if(invalid.length){alert('Hóa đơn chưa có vị trí hợp lệ trên bản đồ:\n'+invalid.join('\n')+'\n\nVui lòng bổ sung vị trí hoặc bỏ chọn các hóa đơn này.');return;}
+    const url=new URL('./map_tuyen.html',location.href);
+    url.searchParams.set('ids',[...codes].join(','));url.searchParams.set('no_logo','1');
+    const dialog=selectionEl('customerMapDialog');
+    selectionEl('customerMapTitle').textContent=`Bản đồ tuyến: ${selectedOrders.size} đơn / ${codes.size} khách`;
+    selectionEl('customerMapFrame').src=url.href;
+    if(!dialog.open)dialog.showModal();
+  }catch(e){alert('Không mở được bản đồ tuyến: '+(e.message||e));}
+  finally{selectionBusy=false;refreshSelectionUI();}
+}
+async function transferPacking(){
+  if(selectionBusy||!supa||!selectedOrders.size)return;
+  const ids=[...selectedOrders];
+  if(!confirm(`Chuyển ${ids.length} hóa đơn đã chọn sang đóng hàng?`))return;
+  selectionBusy=true;refreshSelectionUI();
+  const btn=selectionEl('btnPacking');btn.textContent='Đang chuyển…';
+  const confirmed=new Set();let failure='';
+  try{
+    for(const batch of batchesOf(ids)){
+      const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).in('ma_hd',batch).select('ma_hd,don_dong_hang');
+      if(error)throw error;
+      for(const r of data||[])if(r.don_dong_hang===true)confirmed.add(orderKey(r.ma_hd));
+    }
+  }catch(e){failure=String(e.message||e);}
+  finally{
+    for(const ma of confirmed)selectedOrders.delete(ma);
+    if(!selectedOrders.size)selectedOnly=false;
+    btn.textContent='Chuyển đóng hàng';selectionBusy=false;refreshSelectionUI();resetToPage1();await reload();
+  }
+  const missing=ids.filter(ma=>!confirmed.has(ma));
+  if(missing.length){alert(`Đã xác nhận ${confirmed.size}/${ids.length} đơn. Chưa xác nhận: ${missing.join(', ')}.\n${failure||'Kiểm tra quyền cập nhật và đọc dữ liệu (RLS).'}\nCác đơn chưa xác nhận vẫn được tích chọn.`);}
+  else showSlideBanner(`✅ Đã chuyển ${confirmed.size} đơn đóng hàng`,'ok');
+}
 function bindViewRouteButton(){
-  const btn = document.getElementById('btnViewRoute');
-  if(!btn) return;
-  btn.addEventListener('click', (e)=>{
-    e.preventDefault();
-    window.open(new URL('./giao_hang_theo_tuyen.html', location.href).href, '_blank', 'noopener,noreferrer');
+  const tb=selectionEl('tbody');
+  tb.addEventListener('change',e=>{
+    const c=e.target.closest('.order-check');if(!c||selectionBusy)return;
+    if(c.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);changeSelection();
   });
-
-
+  for(const id of ['selectPage','selectPageMobile'])selectionEl(id).addEventListener('change',e=>{
+    if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
+  });
+  selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
+  selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
+  selectionEl('btnPacking').addEventListener('click',transferPacking);
+  selectionEl('btnToggleHeader').addEventListener('click',()=>{
+    const header=selectionEl('orderHeader'),button=selectionEl('btnToggleHeader');
+    header.hidden=!header.hidden;button.textContent=header.hidden?'Mở rộng ▾':'Thu nhỏ ▴';button.setAttribute('aria-expanded',String(!header.hidden));
+  });
+  refreshSelectionUI();
 }
 
 /* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
@@ -1646,7 +1790,7 @@ async function reload(){
   const controller = new AbortController();
   reloadController = controller;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="12" class="empty">Chưa khởi tạo.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
@@ -1654,23 +1798,31 @@ async function reload(){
   if(tb){
     tb.setAttribute("aria-busy", "true");
     tb.inert = true;
-    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="10" class="empty">Đang tải…</td></tr>';
+    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="12" class="empty">Đang tải…</td></tr>';
   }
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
 
-  if(qtxt){
+  if(selectedOnly){
+    if(!selectedOrders.size){
+      if(tb){tb.innerHTML='<tr><td colspan="12" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
+      setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
+    }
+    q=q.in('ma_hd',[...selectedOrders]);
+  }
+
+  if(!selectedOnly && qtxt){
     const safe = qtxt.replace(/["\\(),%_*]/g, " ").trim();
     if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
   }
 
 
 
-  if (FILTER_STATUS) {
+  if (!selectedOnly && FILTER_STATUS) {
     q = q.eq('id_trang_thai', FILTER_STATUS);
   }
 
-  if (FILTER_NV !== '') q = q.eq('id_nv', FILTER_NV);
+  if (!selectedOnly && FILTER_NV !== '') q = q.eq('id_nv', FILTER_NV);
 
   q = q.order('ngay',{ascending:false}).order('id',{ascending:false});
 
@@ -1688,14 +1840,16 @@ async function reload(){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="10" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="12" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    refreshSelectionUI();
     return;
   } finally {
     if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
   }
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="10" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML='<tr><td colspan="12" class="empty">Không có dữ liệu.</td></tr>';
+    refreshSelectionUI();
     
     
     
@@ -1715,6 +1869,7 @@ async function reload(){
           data-giaothanhcong="${esc(r.ngay_giao_thanh_cong||'')}"
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
+        <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -1732,12 +1887,10 @@ async function reload(){
         <td class="col-nv-gl" data-cell="lich_su_giao_hang" data-label="Lịch sử GH" style="text-align:center">
           ${renderHistoryCell(maRaw)}
         </td>
+        <td data-cell="don_hang" data-label="Đơn hàng">${renderPacking(r)}</td>
       </tr>`;
   }).join('');
-
-  
-  
-  
+  refreshSelectionUI();
 }
 
 /* ================== KHỞI TẠO ================== */
@@ -1918,6 +2071,8 @@ async function init(){
 
     const cLocation = tr.querySelector('[data-cell="vi_tri"]');
     if(cLocation) cLocation.innerHTML=renderLocationCell(r);
+    const cPacking=tr.querySelector('[data-cell="don_hang"]');
+    if(cPacking) cPacking.innerHTML=renderPacking(r);
     const cNgay    = tr.querySelector('[data-cell="ngay"]');
     const cTen     = tr.querySelector('[data-cell="ten_kh"]');
     const cTien    = tr.querySelector('[data-cell="tong_tien"]');
