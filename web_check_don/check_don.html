@@ -4,6 +4,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -680,6 +684,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #orderTools button{width:auto;white-space:nowrap;padding:5px 8px;font-size:12px;border-radius:6px}
 #orderTools button:disabled{opacity:.5;cursor:not-allowed}
 #btnPacking{background:#166534;color:#fff;border-color:#23865e}
+#btnPacking[data-mode="cancel"]{background:#991b1b;color:#fff;border-color:#dc2626}
 #btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
 #selectionCount{font-size:11px;color:var(--muted)}
 #orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
@@ -1553,6 +1558,13 @@ function bindTableActions(){
 
 /* ================== CHỌN ĐƠN / ĐÓNG HÀNG / BẢN ĐỒ ================== */
 const selectedOrders = new Set();
+const selectedPacking = new Map();
+function packingMode(ids, states){
+  if(!ids.length) return 'none';
+  if(ids.some(id=>!states.has(id))) return 'unknown';
+  const packed=ids.filter(id=>states.get(id)===true).length;
+  return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
+}
 let selectedOnly = false, selectionBusy = false;
 const selectionEl = id => document.getElementById(id);
 const orderKey = value => String(value ?? '');
@@ -1572,7 +1584,14 @@ function refreshSelectionUI(){
   selectionEl('btnSelectedOnly').setAttribute('aria-pressed',String(selectedOnly));
   selectionEl('btnSelectedOnly').disabled=selectionBusy;
   selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
-  selectionEl('btnPacking').disabled=selectionBusy||!selectedOrders.size;
+  const packingBtn=selectionEl('btnPacking');
+  for(const c of checks){if(c.checked)selectedPacking.set(c.value,c.dataset.packed==='true');}
+  for(const ma of selectedPacking.keys()){if(!selectedOrders.has(ma))selectedPacking.delete(ma);}
+  const mode=packingMode([...selectedOrders],selectedPacking);
+  packingBtn.dataset.mode=mode;
+  packingBtn.disabled=selectionBusy||mode==='none'||mode==='mixed'||mode==='unknown';
+  if(!selectionBusy)packingBtn.textContent=mode==='cancel'?'Hủy đóng hàng':mode==='mixed'?'Chọn cùng loại đơn':mode==='unknown'?'Chưa rõ trạng thái':'Chuyển đóng hàng';
+  packingBtn.title=mode==='mixed'?'Vui lòng chỉ chọn đơn đã đóng hàng hoặc đơn chưa đóng hàng.':'';
   selectionEl('selectionCount').textContent=`Đã chọn ${selectedOrders.size} đơn`;
 }
 function changeSelection(){refreshSelectionUI();if(selectedOnly){resetToPage1();reload();}}
@@ -1617,25 +1636,44 @@ async function openSelectedRoute(){
 async function transferPacking(){
   if(selectionBusy||!supa||!selectedOrders.size)return;
   const ids=[...selectedOrders];
-  if(!confirm(`Chuyển ${ids.length} hóa đơn đã chọn sang đóng hàng?`))return;
+  const mode=packingMode(ids,selectedPacking);
+  if(mode!=='cancel'&&mode!=='transfer')return;
+  const target=mode==='transfer';
+  const action=target?'Chuyển đóng hàng':'Hủy đóng hàng';
   selectionBusy=true;refreshSelectionUI();
-  const btn=selectionEl('btnPacking');btn.textContent='Đang chuyển…';
+  const btn=selectionEl('btnPacking');btn.textContent='Đang kiểm tra…';
   const confirmed=new Set();let failure='';
   try{
+    // Đọc lại trạng thái hiện tại trước khi cập nhật để tránh thao tác nhầm.
+    const fresh=new Map();
     for(const batch of batchesOf(ids)){
-      const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).in('ma_hd',batch).select('ma_hd,don_dong_hang');
+      const {data,error}=await supa.from(TABLE).select('ma_hd,don_dong_hang').in('ma_hd',batch);
       if(error)throw error;
-      for(const r of data||[])if(r.don_dong_hang===true)confirmed.add(orderKey(r.ma_hd));
+      for(const r of data||[])fresh.set(orderKey(r.ma_hd),r.don_dong_hang===true);
+    }
+    for(const [ma,packed] of fresh){
+      selectedPacking.set(ma,packed);
+      for(const c of visibleChecks())if(c.value===ma)c.dataset.packed=String(packed);
+    }
+    if(packingMode(ids,fresh)!==mode){alert('Trạng thái đơn đã thay đổi hoặc không đọc được. Vui lòng kiểm tra lại các đơn đã chọn.');return;}
+    if(!confirm(`${action} cho ${ids.length} hóa đơn đã chọn?`))return;
+    btn.textContent=target?'Đang chuyển…':'Đang hủy…';
+    for(const batch of batchesOf(ids)){
+      let query=supa.from(TABLE).update({don_dong_hang:target}).in('ma_hd',batch);
+      query=target?query.or('don_dong_hang.eq.false,don_dong_hang.is.null'):query.eq('don_dong_hang',true);
+      const {data,error}=await query.select('ma_hd,don_dong_hang');
+      if(error)throw error;
+      for(const r of data||[])if(r.don_dong_hang===target)confirmed.add(orderKey(r.ma_hd));
     }
   }catch(e){failure=String(e.message||e);}
   finally{
-    for(const ma of confirmed)selectedOrders.delete(ma);
+    for(const ma of confirmed){selectedOrders.delete(ma);selectedPacking.delete(ma);}
     if(!selectedOrders.size)selectedOnly=false;
-    btn.textContent='Chuyển đóng hàng';selectionBusy=false;refreshSelectionUI();resetToPage1();await reload();
+    selectionBusy=false;refreshSelectionUI();resetToPage1();await reload();
   }
   const missing=ids.filter(ma=>!confirmed.has(ma));
-  if(missing.length){alert(`Đã xác nhận ${confirmed.size}/${ids.length} đơn. Chưa xác nhận: ${missing.join(', ')}.\n${failure||'Kiểm tra quyền cập nhật và đọc dữ liệu (RLS).'}\nCác đơn chưa xác nhận vẫn được tích chọn.`);}
-  else showSlideBanner(`✅ Đã chuyển ${confirmed.size} đơn đóng hàng`,'ok');
+  if(missing.length){alert(`Đã xác nhận ${confirmed.size}/${ids.length} đơn. Chưa xác nhận: ${missing.join(', ')}.\n${failure||'Kiểm tra quyền cập nhật (RLS) hoặc trạng thái đơn đã thay đổi.'}\nCác đơn chưa xác nhận vẫn được tích chọn.`);}
+  else showSlideBanner(`✅ ${target?'Đã chuyển':'Đã hủy đóng hàng cho'} ${confirmed.size} đơn`,'ok');
 }
 function bindViewRouteButton(){
   const tb=selectionEl('tbody');
@@ -1869,7 +1907,7 @@ async function reload(){
           data-giaothanhcong="${esc(r.ngay_giao_thanh_cong||'')}"
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
-        <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
+        <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -2073,6 +2111,9 @@ async function init(){
     if(cLocation) cLocation.innerHTML=renderLocationCell(r);
     const cPacking=tr.querySelector('[data-cell="don_hang"]');
     if(cPacking) cPacking.innerHTML=renderPacking(r);
+    const packingCheck=tr.querySelector('.order-check');
+    if(packingCheck)packingCheck.dataset.packed=String(r.don_dong_hang===true);
+    refreshSelectionUI();
     const cNgay    = tr.querySelector('[data-cell="ngay"]');
     const cTen     = tr.querySelector('[data-cell="ten_kh"]');
     const cTien    = tr.querySelector('[data-cell="tong_tien"]');
