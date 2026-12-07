@@ -3,9 +3,6 @@
 
 
 
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -761,7 +758,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     <div class="scan-row">
       <input id="scan" placeholder="Quét mã hóa đơn/mã vận đơn" />
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
-      <button id="btnPrepTop" class="btn-action">Chuẩn bị đơn</button>
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
@@ -1226,7 +1222,6 @@ document.getElementById('tbody')?.addEventListener('click', e => {
 function bindScanAndButtons(){
   const scan=document.getElementById('scan');
   const btnCheck=document.getElementById('btnCheck');
-  const btnPrepTop=document.getElementById('btnPrepTop'); if(btnPrepTop) btnPrepTop.style.display='none';
 
   if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn';
 
