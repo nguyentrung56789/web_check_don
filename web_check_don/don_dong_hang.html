@@ -2,6 +2,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -227,12 +228,10 @@ th.col-don-hang, td.col-don-hang { text-align:center; } /* căn giữa cột */
 .cod-none{ color: inherit; opacity: 0.9; }                                    /* style cho không-COD */
 
 /* =========================
-   CỤM NGÀY CẬP NHẬT + NÚT
+   THANH TRẠNG THÁI
    (bên phải thanh trạng thái)
    ========================= */
 #sbState{ gap:10px; display:flex; align-items:center; flex-wrap:wrap; }
-#sbState .right-end{ margin-left: auto; display: inline-flex; gap: 10px; align-items: center; } /* đẩy về phải */
-#capDate{ min-width:180px; background:#111b3a; border:1px solid var(--line); border-radius:10px; padding:8px 10px; } /* input ngày */
 .inline-label{ font-size:14px; opacity:.85; } /* nhãn nhỏ */
 
 /* =========================================================
@@ -534,8 +533,6 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
     gap:10px;
   }
 
-  #capDate{ min-width:180px; }
-  #btnCapNhatDon{ white-space:nowrap; }
 
   #pager .btn-action{ padding:8px 12px; }
 
@@ -580,8 +577,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #scanMsg{margin:0!important;font-size:12px}#scanMsg:empty{display:none}
 #q{min-width:0;width:100%;padding:8px 10px}
 #sbState{gap:6px;font-size:12px;margin:0;min-width:0}
-#sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
-#capDate,#filterTrangThai,#filterNhanVien,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
+#filterTrangThai,#filterNhanVien,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
 .inline-label{font-size:12px}
 .grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
 .grid table{width:100%;min-width:0;table-layout:fixed}
@@ -603,8 +599,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
  .wrap,.wrap.full{padding:6px}.card{padding:8px;gap:6px}h1{font-size:17px;padding-right:155px;min-height:28px}
  #userBar{top:13px;right:15px;max-width:115px}#userToggle{max-width:115px;font-size:11px;padding:5px 7px}#notifyBell{top:12px!important;right:135px!important;width:26px;height:26px;font-size:16px}
  #scan,#q{font-size:16px}#scan::placeholder{font-size:12px}
- #sbState .right-end{margin-left:0;flex:1 1 100%}
- #sbState .right-end #btnCapNhatDon{flex:1}
  .grid{overflow-x:hidden;overflow-y:auto}
  .grid table,.grid tbody{display:block;width:100%;min-width:0}
  .grid thead{display:none}
@@ -625,19 +619,14 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
  h1{font-size:15px;padding-right:123px}#userBar{max-width:88px}#userToggle{max-width:88px}#notifyBell{right:104px!important}
  .grid tbody tr{grid-template-columns:minmax(0,1fr);gap:1px;padding:6px 8px}
  .grid tbody td{grid-column:1/-1;grid-template-columns:85px minmax(0,1fr)}
- #sbState{gap:5px}#sbMsg{margin:0 3px!important}#btnViewRoute{padding:6px 7px}#capDate{font-size:12px}
+ #sbState{gap:5px}#sbMsg{margin:0 3px!important}#btnViewRoute{padding:6px 7px}
  .scan-row #btnCheck{max-width:95px;white-space:normal;padding:6px;font-size:11px}
 }
 </style>
 
-<style id="center-bell-update-spinner">
+<style id="center-bell">
 #notifyBell{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:15px!important}
 #notifyPanel{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:49px!important;max-width:calc(100vw - 24px)}
-#btnCapNhatDon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-#btnCapNhatDon:disabled{opacity:.75;cursor:wait}
-.update-spinner{display:none;width:14px;height:14px;flex:0 0 14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:update-spin 1s linear infinite}
-#btnCapNhatDon[aria-busy="true"] .update-spinner{display:inline-block}
-@keyframes update-spin{to{transform:rotate(360deg)}}
 @media(max-width:900px){#notifyBell{top:12px!important}#notifyPanel{top:43px!important}}
 @media(max-width:520px){h1{padding-right:0;max-width:calc(50% - 19px);font-size:14px;overflow-wrap:anywhere}}
 /* Badge gắn trực tiếp lên góc phải biểu tượng chuông. */
@@ -735,17 +724,13 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <style>
 #sbState{flex-shrink:0;margin-bottom:0}
 </style>
-<style id="search-update-layout">
-.search-update-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.search-update-row #q{flex:1 1 220px;width:auto;min-width:0}
-.search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
-.search-update-row #btnCapNhatDon{white-space:nowrap}
+<style id="search-layout">
+.search-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.search-row #q{flex:1 1 220px;width:auto;min-width:0}
 #orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
 #orderTools #btnToggleHeader:hover{background:#fde047}
 @media(max-width:600px){
- .search-update-row #q{flex:1 1 100%;width:100%}
- .search-update-row .update-controls{flex:1 1 100%;margin-left:0;justify-content:flex-start}
- .search-update-row #btnCapNhatDon{flex:1 1 auto}
+ .search-row #q{flex:1 1 100%;width:100%}
 }
 </style>
 </head>
@@ -784,13 +769,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
-    <div class="top search-update-row">
+    <div class="top search-row">
       <input id="q" class="grow" placeholder="Nhập ma_hd / tên KH…" />
-      <span class="right-end update-controls">
-        <label for="capDate" class="inline-label">Ngày cập nhật:</label>
-        <input id="capDate" type="date" />
-        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
-      </span>
     </div>
 
 
@@ -967,9 +947,6 @@ let supa = null;
 // Cấu hình runtime lấy từ /api/getConfig
 let APP_CONFIG = {};
 
-// URL dự phòng đã xác nhận trên Vercel.
-// Nếu /api/getConfig có trả webhook/WEBHOOK_URL thì giá trị đó sẽ được ưu tiên.
-const FALLBACK_WEBHOOK_URL = 'https://n8n.clawbot.io.vn/webhook/hoadon';
 
 /* ================== PHÂN TRANG (OFFSET-BASED) ================== */
 let PAGE_SIZE = 100;     // mặc định, có thể đổi ở #pgSize
@@ -1097,33 +1074,6 @@ function isoToVN(ymd){
   const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if(!m) return ymd;
   return `${m[3]}-${m[2]}-${m[1]}`;
-}
-
-/* ====== helper ngày ====== */
-function todayYMD() {
-  const d = new Date();
-  const p = n => String(n).padStart(2,'0');
-  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
-}
-function getCapDateISO(){
-  const el = document.getElementById('capDate');
-  if (!el) return todayYMD();
-
-  let v = (el.value || '').trim();
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-
-  const m = v.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);
-  if (m) {
-    const [, d, mo, y] = m;
-    const ymd = `${y}-${mo}-${d}`;
-    el.value = ymd; // đồng bộ lại input
-    return ymd;
-  }
-
-  const ymd = todayYMD();
-  el.value = ymd;
-  return ymd;
 }
 
 function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
@@ -1277,7 +1227,6 @@ function bindScanAndButtons(){
     if (FILTER_NV === e.target.value) return;
     FILTER_NV=e.target.value; resetToPage1(); reload();
   });
-  document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
 }
 
 /* ================== CHECK ================== */
@@ -1357,30 +1306,6 @@ async function checkAndOpenByScan(code){
   }
 }
 
-/* ================== WEBHOOK HELPER ================== */
-function getWebhookUrl(){
-  try {
-    // 1) Ưu tiên cấu hình server trả từ /api/getConfig
-    const fromApi = String(
-      APP_CONFIG?.webhook ||
-      APP_CONFIG?.WEBHOOK_URL ||
-      APP_CONFIG?.webhook_url ||
-      window.APP_WEBHOOK_URL ||
-      ''
-    ).trim();
-    if (fromApi) return fromApi.replace(/\/+$/, '');
-
-    // 2) Dùng URL dự phòng đã xác nhận
-    if (FALLBACK_WEBHOOK_URL) return FALLBACK_WEBHOOK_URL.replace(/\/+$/, '');
-
-    // 3) Fallback cuối cho cấu hình cũ
-    const legacy = String((window.getConfig && window.getConfig('webhook')) || '').trim();
-    return legacy.replace(/\/+$/, '');
-  } catch (e) {
-    console.error('[WEBHOOK] getWebhookUrl error:', e);
-    return FALLBACK_WEBHOOK_URL;
-  }
-}
 /* ================== TRẠNG THÁI + NÚT "ĐÃ GIAO" ================== */
 function statusClass(val){
   const s = vnFold(STATUS_CATALOG.find(([id]) => id === String(val ?? '').trim())?.[1] || val || '');
@@ -1757,73 +1682,6 @@ function bindViewRouteButton(){
   refreshSelectionUI();
 }
 
-/* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
-let invoiceUpdateBusy = false;
-async function onCapNhatDon(){
-  if(invoiceUpdateBusy) return;
-  if(!supa){showSlideBanner('Supabase chưa khởi tạo','err');return;}
-  const ymd = getCapDateISO();
-  const btn = document.getElementById('btnCapNhatDon');
-  const label = document.getElementById('updateButtonLabel');
-  invoiceUpdateBusy = true;
-  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
-  if(label) label.textContent='Đang cập nhật…';
-  setState(true,'đang cập nhật…');
-  let webhookCompleted = false;
-  try{
-    const webhookUrl = getWebhookUrl();
-    if(!webhookUrl) throw new Error('Thiếu webhook');
-    // Giống form tính doanh số: chờ phản hồi HTTP và đọc nội dung Text.
-    // n8n phải phản hồi tại cuối nhánh Done, không phản hồi ngay khi nhận request.
-    const res = await fetch(webhookUrl, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'capnhathoadon',ngay_cap_nhat:ymd})
-    });
-    const responseText = (await res.text()).trim();
-    if(!res.ok) throw new Error(`HTTP ${res.status}: ${responseText || 'Webhook trả lỗi'}`);
-    let result;
-    try { result = JSON.parse(responseText); } catch {}
-    if(Array.isArray(result) && result.length===1) result=result[0];
-    const status = String(result?.status || '').toLowerCase();
-    const message = typeof result?.message==='string' ? result.message.trim() : responseText;
-    // Không nhầm phản hồi tiếp nhận yêu cầu với kết quả hoàn tất.
-    if(res.status===202 || result?.success===false ||
-       ['error','failed','running','pending','accepted','started','processing','queued'].includes(status) ||
-       /workflow (?:was |has been )?started|workflow is running|đang xử lý|đang cập nhật|đã tiếp nhận/i.test(message)){
-      throw new Error(message || 'Webhook chưa xác nhận hoàn tất');
-    }
-    webhookCompleted = true;
-    const completionMessage = message || 'Đã cập nhật xong ' + ymd;
-    const notification = /^✅/.test(completionMessage) ? completionMessage : '✅ ' + completionMessage;
-    window.pushNotify?.(notification);
-    // Chờ tải lại bảng, giữ nguyên bộ lọc và phân trang.
-    await reload();
-    const deadline = Date.now()+30000;
-    while(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' && Date.now()<deadline){
-      await new Promise(resolve=>setTimeout(resolve,100));
-    }
-    if(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' ||
-       document.getElementById('sbMsg')?.classList.contains('err')){
-      throw new Error('Chưa tải lại được bảng dữ liệu');
-    }
-    setState(true,'sẵn sàng');
-    showSlideBanner(notification,'ok');
-  }catch(e){
-    const msg = e.message || String(e);
-    const warning = webhookCompleted ? 'n8n đã phản hồi hoàn tất, nhưng tải bảng lỗi: '+msg :
-      'Lỗi hoặc chưa xác nhận cập nhật: '+msg+'. Kiểm tra Executions trước khi gửi lại.';
-    setState(false,warning);
-    window.pushNotify?.('⚠️ '+warning);
-    showSlideBanner(warning,'err');
-  }finally{
-    // Luôn trả nút về trạng thái bình thường khi request kết thúc.
-    // Không tự gửi lại webhook nếu lỗi.
-    invoiceUpdateBusy=false;
-    if(btn){btn.disabled=false;btn.setAttribute('aria-busy','false');}
-    if(label) label.textContent='⚡ Cập nhật đơn hàng';
-  }
-}
-
 /* ============ DROPDOWN TRẠNG THÁI: render và áp dụng ============ */
 function renderStatusFilterOptions(statusList){
   const sel = document.getElementById('filterTrangThai');
@@ -2019,17 +1877,8 @@ async function init(){
     }
     const cfg = await r.json().catch(()=> ({}));
 
-    // Lưu toàn bộ config runtime để các chức năng khác (đặc biệt webhook) dùng chung.
     APP_CONFIG = (cfg && typeof cfg === 'object') ? cfg : {};
     window.APP_CONFIG = APP_CONFIG;
-    window.APP_WEBHOOK_URL = String(
-      APP_CONFIG.webhook ||
-      APP_CONFIG.WEBHOOK_URL ||
-      APP_CONFIG.webhook_url ||
-      ''
-    ).trim();
-
-    console.log('[INIT] webhook runtime =', getWebhookUrl());
 
     const { url, anon } = APP_CONFIG;
     if(!url || !anon){
@@ -2061,8 +1910,6 @@ async function init(){
     document.head.appendChild(style);
   })();
 
-  const capEl = document.getElementById('capDate');
-  if (capEl && !capEl.value) capEl.value = todayYMD();
   
 
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
@@ -2223,7 +2070,7 @@ async function init(){
   async function flushRefresh(){
     refreshTimer = null;
     if (stopped || !pendingRefresh) return;
-    if (invoiceUpdateBusy || document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
+    if (document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
         document.querySelector('#tbody .status-row-select:disabled')) {
       refreshTimer = setTimeout(flushRefresh, 350); return;
     }
@@ -2274,9 +2121,7 @@ async function init(){
     if (window.__DON_HANG_RT_CH__) scheduleRefresh();
   });
 
-  window.addEventListener('capnhat-don-hang', ()=>{
-    onCapNhatDon();
-  });
+  window.addEventListener('capnhat-don-hang', scheduleRefresh);
 
   window.addEventListener('beforeunload', ()=>{
     stopped = true;
