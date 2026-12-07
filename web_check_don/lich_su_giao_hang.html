@@ -2,6 +2,8 @@
 
 
 
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -30,22 +32,12 @@ th,td{text-align:left;padding:9px 10px;border-bottom:1px dashed var(--line);vert
 th{position:sticky;top:0;z-index:1;background:var(--head-bg);color:var(--head-txt);border-bottom:1px solid var(--head-border);font-size:12px}
 th:nth-child(1){width:36%}th:nth-child(2){width:40%}th:nth-child(3){width:24%}
 tbody tr:last-child td{border-bottom:0}
-.status{display:inline-block;width:fit-content;max-width:100%;padding:4px 8px;border-radius:7px;border:1px solid #334a78;font-weight:700;background:#101b34;color:#c9d5ef}
-.status.st-empty{background:#101b34;
-  color:#c9d5ef;
-  border-color:#334a78;}
-.status.st-return{background:#3a1820;
-  color:#ff9a9a;
-  border-color:#8f3545;}
-.status.st-checked{background:#332b10;
-  color:#facc15;
-  border-color:#8f7a1f;}
-.status.st-shipping{background:#102c4b;
-  color:#79c7ff;
-  border-color:#2b75ad;}
-.status.st-success{background:#103126;
-  color:#9FE870;
-  border-color:#23865e;}
+.status{font-weight:700;color:#c9d5ef}
+.status.st-empty{color:#c9d5ef}
+.status.st-return{color:#ff9a9a}
+.status.st-checked{color:#facc15}
+.status.st-shipping{color:#79c7ff}
+.status.st-success{color:#9FE870}
 @media(hover:hover) and (min-width:601px){tbody tr:hover td{background:#0e1731}}
 button:not(:disabled):hover{filter:brightness(1.12)}
 .datetime{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap;font-variant-numeric:tabular-nums}
