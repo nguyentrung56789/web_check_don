@@ -2,6 +2,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -729,6 +730,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #btnPrepTop{flex-shrink:0;white-space:nowrap}
 @media(max-width:520px){.scan-row{flex-wrap:wrap} .scan-row #scan{flex:1 1 100%} .scan-row #btnCheck,.scan-row #btnPrepTop{flex:1;max-width:none;white-space:nowrap}}
 </style>
+<style>
+#sbState{flex-shrink:0;margin-bottom:0}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -770,6 +774,17 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     </div>
 
 
+    </div><!-- orderHeader -->
+    <div id="orderTools">
+      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
+      <label class="mobile-select-page"><input id="selectPageMobile" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
+      <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
+      <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
+      <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
+      <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
+      <button id="btnPackingScan" type="button">Quét đóng hàng</button>
+      <span id="selectionCount" role="status">Đã chọn 0</span>
+    </div>
     <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
       Supabase: <b id="sbMsg" class="muted" style="margin:0 8px;">đang tải…</b>
 
@@ -788,18 +803,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <input id="capDate" type="date" />
         <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
       </span>
-    </div>
-
-    </div><!-- orderHeader -->
-    <div id="orderTools">
-      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
-      <label class="mobile-select-page"><input id="selectPageMobile" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
-      <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
-      <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
-      <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
-      <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
-      <button id="btnPackingScan" type="button">Quét đóng hàng</button>
-      <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
     <div class="grid">
       <table>
@@ -2337,6 +2340,32 @@ window.addEventListener('message', (ev) => {
   let reader=null, running=false, cameraBusy=false, busy=false, count=0, lastCameraCode='', lastCameraAt=0;
   const say=(text,state='')=>{el('packingScanMsg').textContent=text;el('packingScanMsg').dataset.state=state;};
   const cameraSay=text=>{el('packingCameraMsg').textContent=text;};
+  // Mở khóa âm thanh từ thao tác người dùng (Safari/iPhone, Chrome).
+  let packingAudio=null;
+  function unlockPackingAudio(){
+    try{
+      const Audio=window.AudioContext||window.webkitAudioContext;
+      if(!Audio)return;
+      if(!packingAudio||packingAudio.state==='closed')packingAudio=new Audio();
+      if(packingAudio.state!=='running')void packingAudio.resume().catch(()=>{});
+    }catch(e){console.warn('Không mở được âm thanh:',e);}
+  }
+  async function packingSuccessBeep(){
+    try{
+      if(!packingAudio)return;
+      if(packingAudio.state!=='running')await packingAudio.resume();
+      const ctx=packingAudio,t=ctx.currentTime;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type='sine';osc.frequency.setValueAtTime(1100,t);
+      gain.gain.setValueAtTime(0.001,t);
+      gain.gain.exponentialRampToValueAtTime(0.35,t+0.015);
+      gain.gain.exponentialRampToValueAtTime(0.001,t+0.20);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.onended=()=>{osc.disconnect();gain.disconnect();};
+      osc.start(t);osc.stop(t+0.21);
+    }catch(e){console.warn('Không phát được tiếng bíp:',e);}
+  }
+
   function controls(){
     el('packingCameraStart').disabled=cameraBusy||running;
     el('packingCameraStop').disabled=cameraBusy||!running;
@@ -2374,6 +2403,7 @@ window.addEventListener('message', (ev) => {
       const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
       if(error)throw error;
       if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
+      void packingSuccessBeep(); // Chỉ kêu sau khi Supabase xác nhận cập nhật true.
       count++;el('packingScanCount').textContent='Đã đóng: '+count;
       say('✓ '+row.ma_hd+' — Đã đóng hàng','ok');
       selectedPacking.set(String(row.ma_hd),true);
@@ -2404,11 +2434,12 @@ window.addEventListener('message', (ev) => {
   el('btnPackingScan').addEventListener('click',()=>{
     if(!supa){alert('Supabase chưa sẵn sàng.');return;}
     if(selectionBusy)return;
+    unlockPackingAudio();
     count=0;lastCameraCode='';lastCameraAt=0;input.value='';el('packingScanCount').textContent='Đã đóng: 0';say('Sẵn sàng quét mã.');
     dialog.showModal();input.focus();void startCamera();
   });
-  el('packingScanForm').addEventListener('submit',e=>{e.preventDefault();void submit(input.value);});
-  el('packingCameraStart').addEventListener('click',startCamera);
+  el('packingScanForm').addEventListener('submit',e=>{e.preventDefault();unlockPackingAudio();void submit(input.value);});
+  el('packingCameraStart').addEventListener('click',()=>{unlockPackingAudio();void startCamera();});
   el('packingCameraStop').addEventListener('click',stopCamera);
   async function close(){if(busy||cameraBusy)return;await stopCamera();if(!running)dialog.close();}
   el('packingScanClose').addEventListener('click',close);
