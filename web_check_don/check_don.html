@@ -716,6 +716,19 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 }
 @media(max-width:520px){.grid tbody td[data-cell="chon"]{grid-template-columns:85px minmax(0,1fr)} #orderTools button{font-size:10px;padding:5px 6px}}
 </style>
+<style id="packing-scan-css">
+#btnPackingScan{background:#166534;color:#fff;border-color:#23865e}
+#packingScanDialog{width:min(460px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;overflow:auto;margin:auto;padding:12px;background:var(--panel);color:var(--txt);border:1px solid #22345c;border-radius:12px;color-scheme:dark}
+#packingScanDialog::backdrop{background:#000a}
+#packingScanDialog .ps-head,#packingScanDialog .ps-form,#packingScanDialog .ps-tools{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#packingScanDialog .ps-head{justify-content:space-between}#packingScanDialog h2{font-size:16px;margin:0}
+#packingScanInput{flex:1;min-width:120px;font-size:16px;border:1px solid #2dd4bf}
+#packingReader{width:100%;overflow:hidden;border-radius:8px;background:#0b1426}
+#packingReader video{max-width:100%;object-fit:contain}
+#packingScanMsg{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
+#packingScanMsg[data-state="ok"]{color:#9FE870}#packingScanMsg[data-state="err"]{color:#ff9a9a}
+#packingScanDialog button:disabled{opacity:.5;cursor:not-allowed}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -785,6 +798,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
+      <button id="btnPackingScan" type="button">Quét đóng hàng</button>
       <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
     <div class="grid">
@@ -2306,6 +2320,101 @@ window.addEventListener('message', (ev) => {
   },true);
   document.getElementById('closeCustomerMap').addEventListener('click',()=>dialog.close());
   dialog.addEventListener('close',()=>{frame.src='about:blank';});
+})();
+</script>
+<dialog id="packingScanDialog" aria-labelledby="packingScanTitle">
+  <div class="ps-head"><h2 id="packingScanTitle">Quét đóng hàng</h2><button id="packingScanClose" class="btn-action" type="button">Đóng ×</button></div>
+  <form id="packingScanForm" class="ps-form"><input id="packingScanInput" placeholder="Quét hoặc nhập mã hóa đơn" autocomplete="off" enterkeyhint="go" aria-label="Mã hóa đơn hoặc mã vận đơn"><button id="packingScanSubmit" type="submit">Xác nhận</button></form>
+  <div class="ps-tools"><button id="packingCameraStart" class="btn-action" type="button">Bật camera</button><button id="packingCameraStop" class="btn-action" type="button" disabled>Tắt camera</button><span id="packingScanCount" class="muted">Đã đóng: 0</span></div>
+  <div id="packingReader"></div>
+  <p id="packingCameraMsg" class="muted" role="status">Cho phép camera để quét QR.</p>
+  <p id="packingScanMsg" role="status" aria-live="polite">Sẵn sàng quét mã.</p>
+</dialog>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
+<script>
+(function bindPackingScanner(){
+  const el=id=>document.getElementById(id);
+  const dialog=el('packingScanDialog'), input=el('packingScanInput');
+  let reader=null, running=false, cameraBusy=false, busy=false, count=0, lastCameraCode='', lastCameraAt=0;
+  const say=(text,state='')=>{el('packingScanMsg').textContent=text;el('packingScanMsg').dataset.state=state;};
+  const cameraSay=text=>{el('packingCameraMsg').textContent=text;};
+  function controls(){
+    el('packingCameraStart').disabled=cameraBusy||running;
+    el('packingCameraStop').disabled=cameraBusy||!running;
+    el('packingScanSubmit').disabled=busy;
+    el('packingScanClose').disabled=busy||cameraBusy;
+  }
+  function normalizeCode(raw){
+    let code=String(raw||'').trim();
+    const match=code.match(/[?&]ma_hd=([^&#]+)/i);
+    if(match)code=decodeURIComponent(match[1]).trim();
+    return code;
+  }
+  async function submit(raw,fromCamera=false){
+    if(busy||!dialog.open||!supa)return;
+    let code;
+    try{code=normalizeCode(raw);}catch{say('Mã QR không hợp lệ.','err');return;}
+    if(!code){say('Vui lòng nhập mã hóa đơn.','err');return;}
+    if(fromCamera){
+      const now=Date.now();
+      if(code===lastCameraCode&&now-lastCameraAt<5000)return;
+      lastCameraCode=code;lastCameraAt=now;
+    }
+    busy=true;controls();say('Đang kiểm tra '+code+'…');
+    try{
+      let result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code).limit(2);
+      if(result.error)throw result.error;
+      if(!result.data?.length){
+        result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code).limit(2);
+        if(result.error)throw result.error;
+      }
+      if(!result.data?.length)throw new Error('Không tìm thấy hóa đơn: '+code);
+      if(result.data.length!==1)throw new Error('Mã trùng nhiều hóa đơn. Vui lòng nhập đúng mã hóa đơn.');
+      const row=result.data[0];
+      if(row.don_dong_hang===true){say('Đơn '+row.ma_hd+' đã đóng hàng trước đó.','ok');return;}
+      const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
+      if(error)throw error;
+      if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
+      count++;el('packingScanCount').textContent='Đã đóng: '+count;
+      say('✓ '+row.ma_hd+' — Đã đóng hàng','ok');
+      selectedPacking.set(String(row.ma_hd),true);
+      await reload();
+    }catch(e){say(e.message||String(e),'err');}
+    finally{busy=false;controls();if(dialog.open&&!fromCamera){input.value='';input.focus();}}
+  }
+  async function startCamera(){
+    if(cameraBusy||running||!dialog.open)return;
+    cameraBusy=true;controls();
+    try{
+      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera cần HTTPS và trình duyệt hỗ trợ.');
+      if(!window.Html5Qrcode)throw new Error('Chưa tải được thư viện QR. Bấm Bật camera để thử lại.');
+      reader=new Html5Qrcode('packingReader',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.EAN_13],verbose:false});
+      await reader.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>{const size=Math.floor(Math.min(w,h)*0.75);return {width:size,height:size};}},decoded=>{void submit(decoded,true);},()=>{});
+      running=true;cameraSay('Camera đang quét — đưa mã QR vào khung.');
+    }catch(e){cameraSay('Không bật được camera: '+(e.message||e)+'. Bạn vẫn có thể nhập mã bằng tay.');try{reader?.clear();}catch{}reader=null;}
+    finally{cameraBusy=false;controls();}
+  }
+  async function stopCamera(){
+    if(cameraBusy||!running)return;
+    cameraBusy=true;controls();
+    try{await reader.stop();running=false;reader.clear();reader=null;cameraSay('Camera đã tắt.');}
+    catch(e){cameraSay('Không tắt được camera: '+(e.message||e));}
+    finally{cameraBusy=false;controls();}
+  }
+  el('btnPackingScan').addEventListener('click',()=>{
+    if(!supa){alert('Supabase chưa sẵn sàng.');return;}
+    if(selectionBusy)return;
+    count=0;lastCameraCode='';lastCameraAt=0;input.value='';el('packingScanCount').textContent='Đã đóng: 0';say('Sẵn sàng quét mã.');
+    dialog.showModal();input.focus();void startCamera();
+  });
+  el('packingScanForm').addEventListener('submit',e=>{e.preventDefault();void submit(input.value);});
+  el('packingCameraStart').addEventListener('click',startCamera);
+  el('packingCameraStop').addEventListener('click',stopCamera);
+  async function close(){if(busy||cameraBusy)return;await stopCamera();if(!running)dialog.close();}
+  el('packingScanClose').addEventListener('click',close);
+  dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
+  window.addEventListener('pagehide',()=>{if(running&&!cameraBusy)void stopCamera();});
+  controls();
 })();
 </script>
 </body>
