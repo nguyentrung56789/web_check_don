@@ -2,10 +2,6 @@
 
 
 
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -17,7 +13,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="./js/check_login.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#22345c;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff}
+:root{color-scheme:dark;--bg:#0b1220;--panel:#0f1830;--line:#192542;--txt:#e6edff;--muted:#93a2c7;--brand:#69b4ff;--head-bg:#0f2b5a;--head-txt:#cfe7ff;--head-border:#264a85;--err:#ff6b6b}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;min-width:0;min-height:100%}
 body{background:var(--bg);color:var(--txt);font:13px/1.4 system-ui,Segoe UI,Arial,sans-serif;padding:10px}
@@ -26,17 +22,34 @@ h1{font-size:18px;line-height:1.35;margin:0}
 .bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .bar>div{min-width:0;overflow-wrap:anywhere}
 .muted{color:var(--muted)}#ma{color:var(--brand)}
-button{font:inherit;border:1px solid var(--line);background:#13244a;color:var(--txt);border-radius:7px;padding:6px 10px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0}
+button{font:inherit;border:1px solid #223a5c;background:#13244a;color:var(--txt);border-radius:7px;padding:6px 10px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0}
 button:disabled{opacity:.6;cursor:wait}
-.grid{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;border:1px solid var(--line);border-radius:9px}
+.grid{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;border:1px solid #22345c;border-radius:9px;background:#0b1426}
 table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
-th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle;overflow-wrap:anywhere}
-th{position:sticky;top:0;z-index:1;background:#0f2b5a;color:#cfe7ff;font-size:12px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px dashed var(--line);vertical-align:middle;overflow-wrap:anywhere}
+th{position:sticky;top:0;z-index:1;background:var(--head-bg);color:var(--head-txt);border-bottom:1px solid var(--head-border);font-size:12px}
 th:nth-child(1){width:36%}th:nth-child(2){width:40%}th:nth-child(3){width:24%}
 tbody tr:last-child td{border-bottom:0}
-.status{font-weight:600;color:#79c7ff}
+.status{display:inline-block;width:fit-content;max-width:100%;padding:4px 8px;border-radius:7px;border:1px solid #334a78;font-weight:700;background:#101b34;color:#c9d5ef}
+.status.st-empty{background:#101b34;
+  color:#c9d5ef;
+  border-color:#334a78;}
+.status.st-return{background:#3a1820;
+  color:#ff9a9a;
+  border-color:#8f3545;}
+.status.st-checked{background:#332b10;
+  color:#facc15;
+  border-color:#8f7a1f;}
+.status.st-shipping{background:#102c4b;
+  color:#79c7ff;
+  border-color:#2b75ad;}
+.status.st-success{background:#103126;
+  color:#9FE870;
+  border-color:#23865e;}
+@media(hover:hover) and (min-width:601px){tbody tr:hover td{background:#0e1731}}
+button:not(:disabled):hover{filter:brightness(1.12)}
 .datetime{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap;font-variant-numeric:tabular-nums}
-.time{color:#fbbf24;font-weight:600}
+.time{color:#fbbf24;font-weight:700}
 #msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.error{color:#ff9a9a}
 @media(max-width:600px){
   body{padding:6px}
@@ -101,6 +114,14 @@ function dateCell(tr,value){
   }else{group.textContent=text;}
   td.append(group);tr.append(td);
 }
+function statusClass(value){
+  const label=String(value??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
+  if(label==='đa huy'||label==='đa chuyen hoan') return 'st-return';
+  if(label==='đa đong hang'||label==='đa kiem đon') return 'st-checked';
+  if(label==='đang giao hang') return 'st-shipping';
+  if(label==='giao thanh cong') return 'st-success';
+  return 'st-empty';
+}
 async function load(){
   $('reload').disabled=true;$('rows').replaceChildren();message('Đang tải lịch sử…');
   try{
@@ -108,7 +129,8 @@ async function load(){
     if(error)throw error;
     for(const r of data||[]){
       const tr=document.createElement('tr');
-      cell(tr,r.trang_thai||r.thong_tin_trang_thai?.trang_thai||r.id_trang_thai,'Trạng thái','status');
+      const status=r.trang_thai||r.thong_tin_trang_thai?.trang_thai||r.id_trang_thai;
+      cell(tr,status,'Trạng thái','status '+statusClass(status));
       dateCell(tr,r.ngay_trang_thai);
       cell(tr,r.nv_quet||r.ten_nv||r['nv_quét'],'NV quét');
       $('rows').append(tr);
