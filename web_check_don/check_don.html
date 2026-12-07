@@ -1,8 +1,6 @@
 
 
 
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -2369,14 +2367,19 @@ window.addEventListener('message', (ev) => {
       if(!packingAudio)return;
       if(packingAudio.state!=='running')await packingAudio.resume();
       const ctx=packingAudio,t=ctx.currentTime;
-      const osc=ctx.createOscillator(),gain=ctx.createGain();
-      osc.type='sine';osc.frequency.setValueAtTime(1100,t);
-      gain.gain.setValueAtTime(0.001,t);
-      gain.gain.exponentialRampToValueAtTime(0.35,t+0.015);
-      gain.gain.exponentialRampToValueAtTime(0.001,t+0.20);
-      osc.connect(gain);gain.connect(ctx.destination);
-      osc.onended=()=>{osc.disconnect();gain.disconnect();};
-      osc.start(t);osc.stop(t+0.21);
+      // Hai tiếng bíp rõ, âm lượng tối đa của tín hiệu, không chồng âm.
+      for(const offset of [0,0.45]){
+        const start=t+offset;
+        const osc=ctx.createOscillator(),gain=ctx.createGain();
+        osc.type='square';osc.frequency.setValueAtTime(2500,start);
+        gain.gain.setValueAtTime(0,start);
+        gain.gain.linearRampToValueAtTime(1,start+0.008);
+        gain.gain.setValueAtTime(1,start+0.33);
+        gain.gain.linearRampToValueAtTime(0,start+0.35);
+        osc.connect(gain);gain.connect(ctx.destination);
+        osc.onended=()=>{osc.disconnect();gain.disconnect();};
+        osc.start(start);osc.stop(start+0.35);
+      }
     }catch(e){console.warn('Không phát được tiếng bíp:',e);}
   }
 
