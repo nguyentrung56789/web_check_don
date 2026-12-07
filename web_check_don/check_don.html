@@ -2,7 +2,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -733,6 +732,19 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <style>
 #sbState{flex-shrink:0;margin-bottom:0}
 </style>
+<style id="search-update-layout">
+.search-update-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.search-update-row #q{flex:1 1 220px;width:auto;min-width:0}
+.search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
+.search-update-row #btnCapNhatDon{white-space:nowrap}
+#orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
+#orderTools #btnToggleHeader:hover{background:#fde047}
+@media(max-width:600px){
+ .search-update-row #q{flex:1 1 100%;width:100%}
+ .search-update-row .update-controls{flex:1 1 100%;margin-left:0;justify-content:flex-start}
+ .search-update-row #btnCapNhatDon{flex:1 1 auto}
+}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -769,8 +781,13 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
-    <div class="top">
+    <div class="top search-update-row">
       <input id="q" class="grow" placeholder="Nhập ma_hd / tên KH…" />
+      <span class="right-end update-controls">
+        <label for="capDate" class="inline-label">Ngày cập nhật:</label>
+        <input id="capDate" type="date" />
+        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
+      </span>
     </div>
 
 
@@ -798,11 +815,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <label class="inline-label" for="filterNhanVien">NV bán:</label>
       <select id="filterNhanVien" title="Lọc chính xác theo id_nv" disabled><option value="">Tất cả nhân viên</option></select>
 
-      <span class="right-end">
-        <label for="capDate" class="inline-label">Ngày cập nhật:</label>
-        <input id="capDate" type="date" />
-        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
-      </span>
+
     </div>
     <div class="grid">
       <table>
