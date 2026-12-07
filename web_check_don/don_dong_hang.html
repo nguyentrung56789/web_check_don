@@ -2,12 +2,6 @@
 
 
 
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -688,6 +682,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
 #btnPackingOnly[aria-pressed="true"]{background:#166534;color:#fff;border-color:#22c55e}
 #selectionCount{font-size:11px;color:var(--muted)}
+#unpackedCount{color:#facc15;font-weight:700;font-size:12px}
+#btnUnpackedOnly{background:#332b10;color:#facc15;border-color:#8f7a1f}
+#btnUnpackedOnly[aria-pressed="true"]{background:#facc15;color:#172033;border-color:#eab308}
 #orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
 #orderHeader[hidden]{display:none!important}
 .order-check,#selectPage,#selectPageMobile{width:16px;height:16px;margin:0;padding:0;accent-color:#2dd4bf;cursor:pointer;vertical-align:middle}
@@ -806,6 +803,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Hủy đóng hàng</button>
       <button id="btnPackingScan" type="button">Quét đóng hàng</button>
+      <button id="btnUnpackedOnly" type="button" aria-pressed="false">Lọc hóa đơn chưa đóng</button>
+      <span id="unpackedCount" role="status" aria-live="polite">Còn … hóa đơn chưa đóng</span>
       <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
     <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
@@ -1400,7 +1399,7 @@ function renderStatusCell(ma, val){
 
   // Trong từng đơn KHÔNG có "Tất cả" vì "Tất cả" chỉ dùng cho bộ lọc phía trên.
   // Dòng chưa có trạng thái sẽ hiện "—", bấm vào để chọn trạng thái.
-  const statuses = [['', '—'], ...STATUS_CATALOG.map(([id,name])=>[id,name])];
+  const statuses = [['', 'Chưa đóng'], ...STATUS_CATALOG.map(([id,name])=>[id,name])];
 
   const options = statuses.map(([value, label]) => {
     const selected = value === raw ? ' selected' : '';
@@ -1499,7 +1498,7 @@ async function updateOrderStatusFromDropdown(selectEl){
     } else {
       showSlideBanner(result.duplicate ? `ℹ️ ${ma_hd}: trạng thái đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.` : (newStatus ? `✅ Đã đổi trạng thái và lưu lịch sử: ${statusLabel(confirmed)}` : '✅ Đã bỏ trạng thái'), 'ok');
     }
-    if (FILTER_STATUS) await reload();
+    await reload();
   }catch(e){
     // Nếu lỗi, đọc lại dữ liệu thật (có thể giao dịch đã hoàn tất nhưng mất kết nối).
     try { await reload(); } catch (_) {}
@@ -1601,6 +1600,29 @@ function packingMode(ids, states){
   return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
 }
 let selectedOnly = false, selectionBusy = false;
+let unpackedOnly = false;
+const EMPTY_STATUS_FILTER = 'id_trang_thai.is.null,id_trang_thai.eq.""';
+function refreshUnpackedButton(){
+  const b = document.getElementById('btnUnpackedOnly');
+  b.setAttribute('aria-pressed', String(unpackedOnly));
+  b.textContent = unpackedOnly ? 'Bỏ lọc chưa đóng' : 'Lọc hóa đơn chưa đóng';
+  const status = document.getElementById('filterTrangThai');
+  if(status) status.disabled = unpackedOnly;
+}
+async function refreshUnpackedCount(version, signal){
+  const el = document.getElementById('unpackedCount');
+  if(!el || !supa) return;
+  try{
+    const {count,error} = await supa.from(READ_VIEW)
+      .select('id', {count:'exact',head:true})
+      .eq('don_dong_hang',true).or(EMPTY_STATUS_FILTER).abortSignal(signal);
+    if(version !== reloadVersion || signal.aborted) return;
+    if(error || count == null) throw error || new Error('Không có số đếm');
+    el.textContent = `Còn ${count.toLocaleString('vi-VN')} hóa đơn chưa đóng`;
+  }catch(e){
+    if(version === reloadVersion && !signal.aborted) el.textContent='Không đếm được hóa đơn chưa đóng';
+  }
+}
 const selectionEl = id => document.getElementById(id);
 const orderKey = value => String(value ?? '');
 function visibleChecks(){return [...document.querySelectorAll('#tbody .order-check')].filter(c=>c.value);}
@@ -1720,6 +1742,12 @@ function bindViewRouteButton(){
     if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
   });
   selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
+  selectionEl('btnUnpackedOnly').addEventListener('click',()=>{
+    unpackedOnly=!unpackedOnly;
+    selectedOnly=false;
+    resetToPage1();refreshUnpackedButton();refreshSelectionUI();reload();
+  });
+  refreshUnpackedButton();
   selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
   selectionEl('btnPacking').addEventListener('click',transferPacking);
   selectionEl('btnToggleHeader').addEventListener('click',()=>{
@@ -1876,6 +1904,8 @@ async function reload(){
 
   let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
   q=q.eq('don_dong_hang',true);
+  void refreshUnpackedCount(version, controller.signal);
+  if(unpackedOnly) q=q.or(EMPTY_STATUS_FILTER);
 
   if(selectedOnly){
     if(!selectedOrders.size){
@@ -1892,7 +1922,7 @@ async function reload(){
 
 
 
-  if (!selectedOnly && FILTER_STATUS) {
+  if (!selectedOnly && !unpackedOnly && FILTER_STATUS) {
     q = q.eq('id_trang_thai', FILTER_STATUS);
   }
 
@@ -2132,7 +2162,7 @@ async function init(){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(r?.don_dong_hang !== true){ void reload(); return false; }
+    if(r?.don_dong_hang !== true || (unpackedOnly && String(r?.id_trang_thai ?? '').trim() !== '')){ void reload(); return false; }
     if(!r || !r.ma_hd) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;
