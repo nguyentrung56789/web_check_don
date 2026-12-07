@@ -2,6 +2,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -726,8 +727,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #packingScanDialog button:disabled{opacity:.5;cursor:not-allowed}
 </style>
 <style id="prep-button-visible">
-#btnPrepTop{flex-shrink:0;white-space:nowrap}
-@media(max-width:520px){.scan-row{flex-wrap:wrap} .scan-row #scan{flex:1 1 100%} .scan-row #btnCheck,.scan-row #btnPrepTop{flex:1;max-width:none;white-space:nowrap}}
+
+@media(max-width:520px){.scan-row{flex-wrap:wrap} .scan-row #scan{flex:1 1 100%} .scan-row #btnCheck{flex:1;max-width:none;white-space:nowrap}}
 </style>
 <style>
 #sbState{flex-shrink:0;margin-bottom:0}
@@ -777,7 +778,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     <div class="scan-row">
       <input id="scan" placeholder="Quét mã hóa đơn/mã vận đơn" />
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
-      <button id="btnPrepTop" class="btn-action" type="button">Chuẩn bị đơn</button>
+
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
@@ -2443,7 +2444,7 @@ window.addEventListener('message', (ev) => {
     catch(e){cameraSay('Không tắt được camera: '+(e.message||e));}
     finally{cameraBusy=false;controls();}
   }
-  el('btnPrepTop').addEventListener('click',()=>el('btnPackingScan').click());
+
   el('btnPackingScan').addEventListener('click',()=>{
     if(!supa){alert('Supabase chưa sẵn sàng.');return;}
     if(selectionBusy)return;
