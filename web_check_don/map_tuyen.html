@@ -1,15 +1,13 @@
 
 
 
-
-
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bản đồ khách hàng — OpenStreetMap</title>
-  <meta name="map-build" content="OSM_V13_AUTO_HEADING">
+  <meta name="map-build" content="OSM_V14_SNAP_ROUTE">
 
   <!-- Xác thực và cấu hình -->
   
@@ -305,7 +303,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V13 ✓
+    OPENSTREETMAP V14 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -476,7 +474,7 @@
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V13_AUTO_HEADING'
+  '✅ ĐANG CHẠY OPENSTREETMAP V14_AUTO_HEADING'
 );
 
 /* ================= CONFIG ================= */
@@ -913,7 +911,7 @@ function popupHTML(p) {
 
 function getReferencePoint() {
   return (
-    state.myMarker?.getLatLng() ||
+    rawGPS || state.myMarker?.getLatLng() ||
     state.map.getCenter()
   );
 }
@@ -1311,7 +1309,7 @@ function speak(text) {
 function nearest() {
   if (!state.shown.length) return null;
 
-  const ref = state.myMarker?.getLatLng();
+  const ref = rawGPS || state.myMarker?.getLatLng();
 
   if (!ref) return null;
 
@@ -1475,12 +1473,54 @@ function applyHeadingGPS(pos){
   if(lastHeading===null || typeof state.map.setBearing!=='function')return;
   state.map.stop();
   state.map.setBearing((360-lastHeading)%360);
-  state.map.panTo([current.lat,current.lng],{animate:false});
+  state.map.panTo(state.myMarker?.getLatLng() || [current.lat,current.lng],{animate:false});
 }
+/* ================= SNAP TO ROUTE (chỉ hiển thị, không sửa GPS gốc) ================= */
+let routeSnapSegments = [];
+let rawGPS = null;
+let snapInfo = null;
+function setSnapRoute(coords) {
+  routeSnapSegments = [];
+  for (let i=1; i<coords.length; i++) {
+    const a=coords[i-1], b=coords[i];
+    if (![...a.slice(0,2),...b.slice(0,2)].every(Number.isFinite)) continue;
+    if(a[0]===b[0] && a[1]===b[1]) continue;
+    routeSnapSegments.push({a,b});
+  }
+}
+function snapGPS(lat,lng,accuracy) {
+  const raw={lat,lng,snapped:false,offset:null};
+  if(!routeSnapSegments.length || !Number.isFinite(accuracy) || accuracy>35) return raw;
+  // Hệ tọa độ mét cục bộ quanh GPS: chiếu vuông góc lên từng đoạn tuyến.
+  const sy=111195, sx=sy*Math.cos(lat*Math.PI/180);
+  if(Math.abs(sx)<1) return raw;
+  const limit=Math.max(12,Math.min(30,accuracy+5));
+  let best=null;
+  for(const {a,b} of routeSnapSegments) {
+    const ax=(a[0]-lng)*sx, ay=(a[1]-lat)*sy;
+    const bx=(b[0]-lng)*sx, by=(b[1]-lat)*sy;
+    if(Math.min(ax,bx)>limit || Math.max(ax,bx)<-limit || Math.min(ay,by)>limit || Math.max(ay,by)<-limit) continue;
+    const dx=bx-ax, dy=by-ay, len2=dx*dx+dy*dy;
+    if(!len2) continue;
+    const t=Math.max(0,Math.min(1,-(ax*dx+ay*dy)/len2));
+    const x=ax+t*dx, y=ay+t*dy, d=Math.hypot(x,y);
+    if(d<=limit && (!best || d<best.offset)) best={lat:lat+y/sy,lng:lng+x/sx,snapped:true,offset:d};
+  }
+  return best || raw;
+}
+function refreshSnappedMarker(){
+  if(!rawGPS || !state.myMarker) return;
+  snapInfo=snapGPS(rawGPS.lat,rawGPS.lng,rawGPS.accuracy);
+  state.myMarker.setLatLng([snapInfo.lat,snapInfo.lng]);
+}
+
 /* ================= VỊ TRÍ GPS ================= */
 
 function drawMyLocation(lat, lng, accuracy) {
-  const pos = [lat, lng];
+  rawGPS = {lat,lng,accuracy};
+  snapInfo = snapGPS(lat,lng,accuracy);
+  const pos = [snapInfo.lat, snapInfo.lng];
+  const rawPos = [lat,lng];
 
   if (!state.myMarker) {
     state.myMarker = L.marker(pos, {
@@ -1498,7 +1538,7 @@ function drawMyLocation(lat, lng, accuracy) {
 
   if (!state.myCircle) {
     state.myCircle = L.circle(
-      pos,
+      rawPos,
       {
         radius: Math.max(
           accuracy || 30,
@@ -1512,7 +1552,7 @@ function drawMyLocation(lat, lng, accuracy) {
 
   } else {
     state.myCircle
-      .setLatLng(pos)
+      .setLatLng(rawPos)
       .setRadius(
         Math.max(
           accuracy || 30,
@@ -1675,6 +1715,7 @@ function startMyLocation(fitCombined = false) {
     setStatus(
       `📍 GPS chính xác khoảng ` +
       `${Math.round(accuracy)} m` +
+      (routeSnapSegments.length ? (snapInfo?.snapped ? ` · Bám tuyến (${Math.round(snapInfo.offset)} m)` : ` · GPS thực (chưa bám tuyến)`) : "") +
       ` · Hiển thị ${state.shown.length} khách`
     );
   };
@@ -1802,6 +1843,8 @@ function cancelLoadedRoute(){
   routeVersion++;
   routeController?.abort(); routeController=null;
   loadedRouteOrder=null;
+  routeSnapSegments=[];
+  refreshSnappedMarker();
   state.routes?.clearLayers();
   $('routeSummary').hidden=true;
 }
@@ -1849,6 +1892,8 @@ async function reloadLocations() {
     const route=result.routes?.[0];
     if(result.code!=='Ok'||!route?.geometry?.coordinates?.length)throw new Error('Không tìm được tuyến đường');
     const line=L.geoJSON(route.geometry,{style:{color:'#2563eb',weight:5,opacity:.9},interactive:false}).addTo(state.routes);
+    setSnapRoute(route.geometry.coordinates);
+    refreshSnappedMarker();
     loadedRouteOrder=ordered;rankMarkers();
     const bounds=line.getBounds().extend([origin.lat,origin.lng]);
     ordered.forEach(p=>bounds.extend([p.lat,p.lng]));
@@ -2063,7 +2108,3 @@ document.addEventListener(
 
 </body>
 </html>
-
-
-
-
