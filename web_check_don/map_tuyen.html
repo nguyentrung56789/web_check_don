@@ -3,14 +3,13 @@
 
 
 
-
 <!doctype html>
 <html lang="vi">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Bản đồ khách hàng — OpenStreetMap</title>
-  <meta name="map-build" content="OSM_V11_20261204">
+  <meta name="map-build" content="OSM_V13_AUTO_HEADING">
 
   <!-- Xác thực và cấu hình -->
   
@@ -25,6 +24,7 @@
 
 
   <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="https://unpkg.com/leaflet-rotate@0.2.8/dist/leaflet-rotate-src.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js" defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="./js/check_login.js" defer></script>
@@ -294,6 +294,7 @@
     }
   
 #routeOpen{font:700 13px Arial;color:white;background:#2563eb;width:auto;border-radius:20px;padding:0 12px;min-height:44px;box-shadow:0 3px 12px #0003;cursor:pointer;border:0}
+.gps-arrow {background:transparent;border:0;filter:drop-shadow(0 2px 3px #0006)}
 </style>
 </head>
 
@@ -304,7 +305,7 @@
 
   <!-- Nhận biết phiên bản -->
   <div id="mapBuildBadge">
-    OPENSTREETMAP V11 ✓
+    OPENSTREETMAP V13 ✓
   </div>
 
   <div id="mapError" role="alert"></div>
@@ -475,7 +476,7 @@
 =================================================== */
 
 console.log(
-  '✅ ĐANG CHẠY OPENSTREETMAP V11_20261204'
+  '✅ ĐANG CHẠY OPENSTREETMAP V13_AUTO_HEADING'
 );
 
 /* ================= CONFIG ================= */
@@ -749,7 +750,13 @@ function getColumns(row) {
 function makeMap() {
   if (!window.L) throw Error('Không tải được Leaflet.');
   state.map = L.map('map', {
-    preferCanvas: true,
+    preferCanvas: false,
+    rotate: true,
+    bearing: 0,
+    rotateControl: false,
+    touchRotate: false,
+    shiftKeyRotate: false,
+    compassBearing: false,
     zoomControl: false,
     attributionControl: true,
     minZoom: 1,
@@ -1424,24 +1431,66 @@ function announceNearCustomer() {
   }
 }
 
+/* ================= HEADING-UP GPS ================= */
+let lastHeading = null;
+let headingReference = null;
+let lastHeadingTimestamp = 0;
+function gpsBearing(a,b){
+  const rad = Math.PI/180;
+  const dlon = (b.lng-a.lng)*rad;
+  const lat1 = a.lat*rad, lat2 = b.lat*rad;
+  return (Math.atan2(Math.sin(dlon)*Math.cos(lat2),
+    Math.cos(lat1)*Math.sin(lat2)-Math.sin(lat1)*Math.cos(lat2)*Math.cos(dlon))/rad+360)%360;
+}
+function headingDelta(a,b){return ((b-a+540)%360)-180;}
+function applyHeadingGPS(pos){
+  const c=pos.coords;
+  const ts=pos.timestamp || Date.now();
+  if(ts<=lastHeadingTimestamp) return;
+  lastHeadingTimestamp=ts;
+  const current={lat:c.latitude,lng:c.longitude,accuracy:c.accuracy,t:ts};
+  let h=null;
+  if(Number.isFinite(c.accuracy) && c.accuracy<=35){
+    if(Number.isFinite(c.heading) && c.heading>=0 && c.heading<360 &&
+       (!Number.isFinite(c.speed) || c.speed>=1.2)){
+      h=c.heading;
+      headingReference=current;
+    }else if(!headingReference || ts-headingReference.t>45000){
+      headingReference=current;
+    }else{
+      const d=distance(headingReference,current);
+      const threshold=Math.max(12, Math.min(45,(headingReference.accuracy+c.accuracy)*0.8));
+      const elapsed=(ts-headingReference.t)/1000;
+      if(d>=threshold && elapsed>0 && d/elapsed>=1.2 && (!Number.isFinite(c.speed)||c.speed>=0.8)){
+        h=gpsBearing(headingReference,current);
+        headingReference=current;
+      }
+    }
+  }
+  if(h!==null){
+    const delta=lastHeading===null?0:headingDelta(lastHeading,h);
+    if(lastHeading===null || Math.abs(delta)>=100)lastHeading=h;
+    else if(Math.abs(delta)>=4)lastHeading=(lastHeading+delta*0.7+360)%360;
+  }
+  if(lastHeading===null || typeof state.map.setBearing!=='function')return;
+  state.map.stop();
+  state.map.setBearing((360-lastHeading)%360);
+  state.map.panTo([current.lat,current.lng],{animate:false});
+}
 /* ================= VỊ TRÍ GPS ================= */
 
 function drawMyLocation(lat, lng, accuracy) {
   const pos = [lat, lng];
 
   if (!state.myMarker) {
-    state.myMarker = L.circleMarker(
-      pos,
-      {
-        radius: 9,
-        color: '#fff',
-        weight: 3,
-        fillColor: '#ef4444',
-        fillOpacity: 1
-      }
-    )
-      .addTo(state.map)
-      .bindTooltip('Vị trí của tôi');
+    state.myMarker = L.marker(pos, {
+      icon: L.divIcon({className:'gps-arrow',iconSize:[38,38],iconAnchor:[19,19],
+        html:'<svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 38 38"><circle cx="19" cy="19" r="18" fill="#2563eb" fill-opacity=".15"/><path d="M19 3 L33 33 L19 25 L5 33 Z" fill="#2563eb" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg>'}),
+      rotation: 0,
+      rotateWithView: false,
+      zIndexOffset: 2000,
+      interactive: false
+    }).addTo(state.map);
 
   } else {
     state.myMarker.setLatLng(pos);
@@ -1617,6 +1666,7 @@ function startMyLocation(fitCombined = false) {
       else state.map.flyTo([lat,lng],16);
     }
 
+    applyHeadingGPS(pos);
     rankMarkers();
     updateLabels();
     saveLocation(lat, lng, accuracy);
@@ -2013,4 +2063,7 @@ document.addEventListener(
 
 </body>
 </html>
+
+
+
 
