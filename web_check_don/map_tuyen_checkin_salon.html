@@ -1,7 +1,6 @@
 
 
 
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -922,6 +921,7 @@ $('form').onsubmit=async e=>{
   // GPS + la bàn + heading-up. Các marker khách hàng giữ nguyên.
   let userMarker = null, userCircle = null;
   let lastLat = null, lastLng = null;
+  let latestShareFix = null;
   let following = true, centered = false;
   let heading = null, compassAt = 0, gpsHeading = null;
   let compassStarted = false, watchId = null;
@@ -980,53 +980,12 @@ $('form').onsubmit=async e=>{
       compassStarted = true;
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
-  // GPS quản lý: chỉ chia sẻ khi người dùng chủ động bật trên trang này.
-  let gpsShareOffer = () => {};
-  (async () => {
-    const panel = document.createElement('section');
-    panel.id = 'gpsSharePanel';
-    panel.style.cssText = 'position:fixed;bottom:32px;left:8px;right:8px;max-width:360px;z-index:2100;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:7px 10px;font:12px system-ui;box-shadow:0 2px 8px #0002';
-    panel.innerHTML = `<strong id="gpsShareTitle" role="status">Chia sẻ vị trí với quản lý: Tắt</strong><div style="display:flex;gap:6px;align-items:center;margin-top:5px"><button type="button" id="gpsShareStart" disabled>Bật chia sẻ</button><button type="button" id="gpsShareStop" disabled>Dừng chia sẻ</button><button type="button" id="gpsShareCheck">Kiểm tra quyền</button></div><details><summary>Thông tin chia sẻ vị trí</summary><p>GPS chỉ gửi khi bạn tự bật chia sẻ và bản đồ đang hiển thị. Quản lý được cấp quyền có thể xem vị trí mới nhất trong ca (tối đa 8 giờ). Không lưu lịch sử; bạn có thể dừng và yêu cầu xóa vị trí.</p><p id="gpsShareIdentity"></p></details><p id="gpsShareStatus" role="status" style="margin:4px 0 0">Đang kiểm tra phiên đăng nhập...</p>`;
-    document.body.append(panel);
-    const $ = id => document.getElementById(id), status = s => $('gpsShareStatus').textContent=s;
-    $('gpsShareIdentity').textContent = currentTenNV + ' — Mã NV: ' + currentMaNV;
-    // Dùng chính client và phiên Supabase chung của website, không đăng nhập thêm.
-    const client = supabase;
-    let ready=false, until=0, enabled=false, busy=false, lastAttempt=0, lastPosition=null, generation=0;
-    const paint=()=>{ $('gpsShareTitle').textContent=enabled?'ĐANG CHIA SẺ VỊ TRÍ VỚI QUẢN LÝ':'Chia sẻ vị trí với quản lý: Tắt'; $('gpsShareTitle').style.color=enabled?'#166534':'#475569'; panel.style.borderColor=enabled?'#16a34a':'#cbd5e1'; $('gpsShareStart').disabled=!ready||enabled||busy; $('gpsShareStop').disabled=!ready||busy; $('gpsShareCheck').disabled=busy||enabled; };
-    async function check(){
-      ready=false; paint();
-      try {
-        const {data:{user},error:authError}=await client.auth.getUser();
-        if(authError||!user){status('Đã nhận mã NV; chưa có phiên xác thực GPS của website.');return;}
-        const {data:a,error}=await client.from('gps_v2_tai_khoan').select('ma_nv,ten_nv,vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();
-        if(error||!a||!a.hoat_dong||a.vai_tro!=='nhan_vien'||String(a.ma_nv)!==currentMaNV){status('Phiên chưa được cấp quyền GPS đúng mã nhân viên.');return;}
-        ready=true;status('Sẵn sàng — chưa bật chia sẻ.');
-      } catch(e){status('Không kiểm tra được quyền GPS.');} finally {paint();}
-    }
-    $('gpsShareCheck').onclick=check;
-    $('gpsShareStart').onclick=async()=>{if(!ready||busy||enabled)return;if(!confirm('Bạn đồng ý chia sẻ vị trí GPS hiện tại với quản lý trong ca làm việc (tối đa 8 giờ)? Bạn có thể dừng bất cứ lúc nào.'))return;busy=true;paint();try{const {data,error}=await client.rpc('gps_v3_start');if(error)throw error;until=Date.parse(data);if(!Number.isFinite(until))throw Error('Thời hạn chia sẻ không hợp lệ');enabled=true;generation++;lastAttempt=0;status('Đã bật chia sẻ đến '+new Date(until).toLocaleTimeString('vi-VN'));}catch(e){status(e.message);}finally{busy=false;paint();}if(lastPosition)gpsShareOffer(lastPosition);};
-    $('gpsShareStop').onclick=async()=>{enabled=false;generation++;busy=true;paint();try{const {error}=await client.rpc('gps_v3_stop');if(error)throw error;status('Đã dừng và xóa vị trí trên hệ thống.');}catch(e){status('Đã ngừng gửi trên thiết bị; chưa xác nhận xóa trên máy chủ: '+e.message);}finally{busy=false;paint();}};
-    gpsShareOffer=async p=>{
-      lastPosition=p;
-      if(!enabled||busy||document.visibilityState!=='visible')return;
-      if(Date.now()>=until){enabled=false;status('Ca chia sẻ đã hết hạn.');paint();return;}
-      if(Date.now()-p.timestamp>25000||Date.now()-lastAttempt<20000)return;
-      const g=generation,c=p.coords;lastAttempt=Date.now();busy=true;paint();
-      try{const {data,error}=await client.rpc('gps_v3_send',{p_lat:c.latitude,p_lng:c.longitude,p_accuracy:c.accuracy,p_heading:Number.isFinite(c.heading)?((c.heading%360)+360)%360:null,p_measured:new Date(p.timestamp).toISOString()});if(error)throw error;if(g===generation&&enabled)status(data?'Đã gửi GPS lúc '+new Date(p.timestamp).toLocaleTimeString('vi-VN'):'Chưa cập nhật; kiểm tra thời hạn chia sẻ.');}
-      catch(e){if(g===generation)status('Lỗi gửi GPS: '+e.message);}finally{busy=false;paint();}
-    };
-    // Không đánh thức Safari, không lấy thêm GPS, không gửi khi trang bị ẩn.
-    document.addEventListener('visibilitychange',()=>{if(enabled){if(document.hidden)status('Tạm ngừng gửi khi trang bị ẩn.');else if(Date.now()>=until){enabled=false;status('Ca chia sẻ đã hết hạn.');paint();}else if(lastPosition)gpsShareOffer(lastPosition);}});
-    setInterval(()=>{if(enabled&&Date.now()>=until){enabled=false;generation++;status('Ca chia sẻ đã hết hạn.');paint();}},1000);
-    client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){enabled=false;ready=false;generation++;status('Đã đăng xuất; ngừng gửi GPS.');paint();}});
-    await check();
-  })().catch(e=>console.warn('[GPS SHARE]',e));
-
   function showGPS(pos){
-    gpsShareOffer(pos);
     const c = pos.coords;
     lastLat = c.latitude; lastLng = c.longitude;
+    if (Number.isFinite(c.latitude) && Number.isFinite(c.longitude) && Number.isFinite(pos.timestamp)) {
+      latestShareFix = { lat: c.latitude, lng: c.longitude, accuracy: c.accuracy, time: pos.timestamp };
+    }
     const latlng = [lastLat,lastLng];
     if (!userMarker) {
       userMarker = L.marker(latlng, {
@@ -1075,6 +1034,50 @@ $('form').onsubmit=async e=>{
   startCompass();
   startGPS();
   if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
+
+  // Chia sẻ chủ động một vị trí từ GPS có sẵn. Không tự gửi lên máy chủ.
+  const shareBox = document.createElement("div");
+  Object.assign(shareBox.style, {
+    position:"fixed",left:"10px",bottom:"max(30px, calc(env(safe-area-inset-bottom) + 15px))",
+    zIndex:"2000",maxWidth:"calc(100% - 20px)",background:"white",padding:"8px",
+    borderRadius:"10px",boxShadow:"0 2px 12px #0003"
+  });
+  const shareButton = document.createElement("button");
+  shareButton.type = "button";
+  shareButton.textContent = "Chia sẻ vị trí của tôi";
+  Object.assign(shareButton.style,{border:"0",background:"#2563eb",color:"white",font:"600 14px system-ui",padding:"9px 12px",borderRadius:"7px",cursor:"pointer"});
+  const shareStatus = document.createElement("div");
+  shareStatus.setAttribute("role","status");
+  Object.assign(shareStatus.style,{font:"12px system-ui",maxWidth:"260px",color:"#334155"});
+  shareBox.append(shareButton,shareStatus);
+  document.body.appendChild(shareBox);
+  shareButton.addEventListener("click", async () => {
+    const fix = latestShareFix;
+    if (!fix || Date.now()-fix.time > 60000 || fix.time > Date.now()+5000) {
+      shareStatus.textContent = "Chưa có GPS mới trong 60 giây. Hãy chờ bản đồ cập nhật.";
+      return;
+    }
+    const url = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(fix.lat + "," + fix.lng);
+    const accuracy = Number.isFinite(fix.accuracy) ? Math.round(fix.accuracy) + " m" : "Không rõ";
+    const message = "Tên NV: " + currentTenNV + "\nMã NV: " + currentMaNV + "\nThời điểm GPS: " + new Date(fix.time).toLocaleString("vi-VN") + "\nSai số: " + accuracy;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({title:"Vị trí của tôi",text:message,url});
+        shareStatus.textContent = "Đã chuyển dữ liệu sang chức năng chia sẻ của thiết bị.";
+      } else if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(message + "\n" + url);
+        shareStatus.textContent = "Đã sao chép. Bạn có thể tự gửi cho quản lý.";
+      } else {
+        const field = document.createElement("textarea");
+        field.readOnly = true; field.value = message + "\n" + url;
+        field.style.width = "100%";
+        shareStatus.replaceChildren(document.createTextNode("Sao chép nội dung để chia sẻ:"),field);
+        field.focus(); field.select();
+      }
+    } catch(e) {
+      shareStatus.textContent = e?.name === "AbortError" ? "Đã hủy chia sẻ." : "Không chia sẻ được. Hãy thử lại.";
+    }
+  });
 
   const nvMulti = document.getElementById("nvMulti");
   const nvToggle = document.getElementById("nvToggle");
