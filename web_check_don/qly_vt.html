@@ -2,94 +2,27 @@
 
 
 
-
-
 <!doctype html>
-<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quản lý vị trí nhân viên</title>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Quản lý vị trí nhân viên - Test</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="./js/internal_key.js"></script><script src="./js/cod_config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#172033;background:#f4f5f7}header{padding:12px 16px;background:white;border-bottom:1px solid #dbe0e6;display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:19px;margin:0}main{max-width:1300px;margin:auto;padding:12px}button,input{font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:8px}button{font-weight:700;cursor:pointer;background:white}button:disabled{opacity:.55;cursor:default}.primary{background:#1d4ed8;color:white;border-color:#1d4ed8}#request{width:100%;font-size:16px}#login{max-width:420px;display:grid;gap:8px;margin:30px auto;padding:20px;background:white;border:1px solid #dbe0e6;border-radius:12px}#login[hidden],#dashboard[hidden],#logout[hidden]{display:none}#layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:12px;margin-top:12px}#map{height:65vh;min-height:280px;border:1px solid #dbe0e6;border-radius:10px}#staff{background:white;border:1px solid #dbe0e6;border-radius:10px;overflow:auto;max-height:65vh}#staff h2{font-size:15px;margin:0;padding:12px;border-bottom:1px solid #e2e8f0}.person{display:block;padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:default}.person button{font-size:12px;padding:4px 8px;float:right}.muted{color:#64748b;font-size:12px}.state{font-size:13px;display:block;margin-top:3px}.ok{color:#15803d}.pending{color:#a16207}.err{color:#b91c1c}.pill{background:#1d4ed8;color:white;padding:4px 8px;border-radius:6px;border:1px solid white;white-space:nowrap;font-weight:700;box-shadow:0 2px 5px #0004}.notice{margin:8px 0;color:#475569;overflow-wrap:anywhere}#message{min-height:20px} @media(max-width:720px){#layout{grid-template-columns:1fr}#map{height:52vh}#staff{max-height:unset}header{padding:10px}main{padding:8px}}</style>
-</head><body><header><h1>Quản lý vị trí nhân viên</h1><button id="logout" hidden>Đăng xuất</button></header><main><div id="message" role="status" class="notice">Đang kết nối…</div>
-<form id="login" hidden><b>Đăng nhập quản lý GPS</b><span class="muted">Cần phiên được Supabase xác thực và có quyền admin GPS. Nếu chưa có, đăng nhập tài khoản quản lý GPS.</span><input type="email" name="email" placeholder="Email" autocomplete="username" required><input type="password" name="password" placeholder="Mật khẩu" autocomplete="current-password" required><button class="primary">Đăng nhập</button></form>
-<section id="dashboard" hidden><button id="request" class="primary" disabled>📍 Lấy vị trí tất cả nhân viên</button><p class="notice" id="summary">Chỉ gửi yêu cầu tới nhân viên đã bật chia sẻ. Chỉ nhận tọa độ mới khi bản đồ nhân viên đang hiển thị. Yêu cầu hết hạn sau 30 giây.</p><div id="layout"><div id="map"></div><div id="staff"><h2>Danh sách nhân viên GPS</h2><div id="rows"></div></div></div></section></main>
+<style>*{box-sizing:border-box}body{margin:0;font:14px system-ui;color:#172033;background:#f4f5f7}header{padding:12px 16px;background:white;border-bottom:1px solid #dbe0e6;display:flex;justify-content:space-between;align-items:center;gap:8px}h1{font-size:19px;margin:0}main{max-width:1300px;margin:auto;padding:12px}button,input{font:inherit;padding:10px;border:1px solid #cbd5e1;border-radius:8px}button{font-weight:700;cursor:pointer;background:white}button:disabled{opacity:.55;cursor:default}.primary{background:#1d4ed8;color:white;border-color:#1d4ed8}#request{width:100%;font-size:16px}#login{max-width:420px;display:grid;gap:8px;margin:30px auto;padding:20px;background:white;border:1px solid #dbe0e6;border-radius:12px}#login[hidden],#dashboard[hidden],#logout[hidden]{display:none}#layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:12px;margin-top:12px}#map{height:65vh;min-height:280px;border:1px solid #dbe0e6;border-radius:10px}#staff{background:white;border:1px solid #dbe0e6;border-radius:10px;overflow:auto;max-height:65vh}#staff h2{font-size:15px;margin:0;padding:12px;border-bottom:1px solid #e2e8f0}.person{display:block;padding:10px 12px;border-bottom:1px solid #e2e8f0;cursor:default}.person button{font-size:12px;padding:4px 8px;float:right}.muted{color:#64748b;font-size:12px}.state{font-size:13px;display:block;margin-top:3px}.ok{color:#15803d}.pending{color:#a16207}.err{color:#b91c1c}.pill{background:#1d4ed8;color:white;padding:4px 8px;border-radius:6px;border:1px solid white;white-space:nowrap;font-weight:700;box-shadow:0 2px 5px #0004}.notice{margin:8px 0;color:#475569;overflow-wrap:anywhere}#message{min-height:20px} @media(max-width:720px){#layout{grid-template-columns:1fr}#map{height:52vh}#staff{max-height:unset}header{padding:10px}main{padding:8px}} .test{font-size:12px;color:#92400e;background:#fef3c7;padding:6px 10px;border-radius:6px} #map{background:#e2e8f0} </style></head>
+<body><header><h1>Quản lý vị trí nhân viên</h1><strong class="test">TEST — Dữ liệu giả lập</strong></header><main>
+<div class="notice" id="message" role="status">Chế độ thử giao diện, không truy cập GPS thật hoặc Supabase.</div>
+<section id="dashboard"><button id="request" class="primary">📍 Lấy vị trí tất cả nhân viên (test)</button><p class="notice" id="summary" aria-live="polite">4 nhân viên mẫu. Bấm nút để thử.</p><div id="layout"><div id="map"></div><div id="staff"><h2>Danh sách nhân viên mẫu</h2><div id="rows"></div></div></div></section></main>
 <script>
-(async()=>{
-const $=id=>document.getElementById(id), msg=t=>$('message').textContent=t;
-let client, map, layer, channel, timer, active=false, refreshing=false, requesting=false, currentBatch=null, waitUntil=0, staff=[], rows=[], pins=new Map(), fitNeeded=false;
-async function config(){
- let c={};const k=typeof window.getInternalKey==='function'?String(window.getInternalKey()||''):'';
- try{const r=await fetch('/api/getConfig',{headers:k?{'x-internal-key':k}:{},cache:'no-store'});if(r.ok)c=await r.json();}catch(e){}
- const url=String(c.url??c.SUPABASE_URL??c.supabaseUrl??c.supabase_url??(typeof window.getConfig==='function'?window.getConfig('url'):'')??'').trim();
- const anon=String(c.anon??c.key??c.SUPABASE_ANON??c.SUPABASE_ANON_KEY??c.supabaseAnon??c.supabase_anon??c.supabase_anon_key??(typeof window.getConfig==='function'?window.getConfig('anon'):'')??'').trim();
- if(!/^https:\/\//i.test(url)||!anon)throw Error('Không lấy được cấu hình Supabase');return {url,anon};
+'use strict';
+const $=id=>document.getElementById(id);
+const staff=[{id:'DEMO01',name:'Nhân viên mẫu 01',xy:[20.852,106.681],accuracy:12},{id:'DEMO02',name:'Nhân viên mẫu 02',xy:[20.868,106.692],accuracy:18},{id:'DEMO03',name:'Nhân viên mẫu 03',xy:[20.835,106.662],accuracy:25},{id:'DEMO04',name:'Nhân viên mẫu 04',xy:null}];
+let map,layer,busy=false,states=[];
+function node(tag,value,cls){const x=document.createElement(tag);x.textContent=value;if(cls)x.className=cls;return x;}
+function render(){const frag=document.createDocumentFragment();staff.forEach((s,i)=>{const r=node('div','','person');r.append(node('b',s.name+' · '+s.id),node('span',states[i].text,'state '+states[i].cls));if(states[i].pin){const b=node('button','Xem');b.onclick=()=>{map.setView(s.xy,16);states[i].pin.openPopup()};r.prepend(b)}frag.append(r)});$('rows').replaceChildren(frag);}
+function reset(){states=staff.map(()=>({text:'Chưa yêu cầu',cls:'muted'}));render()}
+reset();
+if(typeof L==='undefined'){$('map').textContent='Không tải được Leaflet. Kiểm tra kết nối Internet.';$('request').disabled=true;}else{
+ map=L.map('map').setView([20.85,106.68],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);layer=L.layerGroup().addTo(map);
+ $('request').onclick=()=>{if(busy)return;busy=true;$('request').disabled=true;layer.clearLayers();states=staff.map(()=>({text:'Đang chờ phản hồi (mô phỏng)',cls:'pending'}));render();$('summary').textContent='Đang chờ 4 phản hồi mẫu…';
+ staff.forEach((s,i)=>{setTimeout(()=>{if(s.xy){const pin=L.circleMarker(s.xy,{radius:9,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1}).addTo(layer);pin.bindTooltip(node('span',s.name,'pill'),{permanent:true,direction:'top',offset:[0,-9]});const t=new Date().toLocaleTimeString('vi-VN');const pop=node('div','');pop.append(node('b',s.name),node('div','Vị trí giả lập · '+t),node('div','Sai số mẫu: ±'+s.accuracy+' m'));pin.bindPopup(pop);states[i]={text:'Đã nhận GPS mẫu · ±'+s.accuracy+' m · '+t,cls:'ok',pin};}else{states[i]={text:'Không phản hồi (mô phỏng)',cls:'err'};}render();const got=states.filter(x=>x.cls==='ok').length, pending=states.filter(x=>x.cls==='pending').length; $('summary').textContent='Đã nhận '+got+' · Đang chờ '+pending+' · Không phản hồi '+(4-got-pending)+' (dữ liệu mẫu)';if(!pending){busy=false;$('request').disabled=false;map.fitBounds(L.latLngBounds(staff.filter(s=>s.xy).map(s=>s.xy)),{padding:[40,40],maxZoom:15})}},[400,900,1600,3000][i]);});};
 }
-const conf=await config();
-const existingClient=window.supabase.createClient(conf.url,conf.anon);
-const dedicatedClient=window.supabase.createClient(conf.url,conf.anon,{auth:{storageKey:'mpnc-gps-v2-admin',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
-client=dedicatedClient;
-try{
- const {data:{session}}=await existingClient.auth.getSession();
- if(session){
-  const {data:{user},error}=await existingClient.auth.getUser();
-  if(!error&&user){
-   const {data:a,error:e}=await existingClient.from('gps_v2_tai_khoan').select('vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();
-   if(!e&&a?.vai_tro==='admin'&&a.hoat_dong)client=existingClient;
-  }
- }
-}catch(e){console.warn('Không dùng được phiên quản lý hiện tại',e);}
-function el(tag,text,cls){const x=document.createElement(tag);x.textContent=text;if(cls)x.className=cls;return x;}
-function showPin(a,r){
- const xy=[r.lat,r.lng];const marker=L.circleMarker(xy,{radius:9,color:'#fff',weight:2,fillColor:'#2563eb',fillOpacity:1}).addTo(layer);
- const label=el('span',a.ten_nv||a.ma_nv,'pill');marker.bindTooltip(label,{permanent:true,direction:'top',offset:[0,-9]});
- const pop=document.createElement('div');pop.append(el('b',a.ten_nv+' ('+a.ma_nv+')'),el('div','Thời điểm đo: '+new Date(r.do_luc).toLocaleString('vi-VN')),el('div','Sai số: ±'+Math.round(r.sai_so)+' m'));
- const link=el('a','Mở Google Maps');link.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(xy.join(','));link.target='_blank';link.rel='noopener noreferrer';pop.append(link);marker.bindPopup(pop);pins.set(a.user_id,marker);
-}
-function render(){
- if(!active)return;const now=Date.now(), by=new Map(rows.map(r=>[r.user_id,r]));let got=0,pending=0,off=0,failed=0;
- layer.clearLayers();pins.clear();const frag=document.createDocumentFragment();const coords=[];
- for(const a of staff){
-  const r=by.get(a.user_id);const sharing=a.hoat_dong&&Date.parse(a.chia_se_den)>now;let status='Chưa yêu cầu',cl='muted';
-  if(!sharing){status='Chưa bật chia sẻ / đã hết ca';off++;}
-  else if(r&&currentBatch&&r.yeu_cau_id===currentBatch){
-   if(r.trang_thai==='ok'&&Number.isFinite(r.lat)&&Number.isFinite(r.lng)){status='Đã nhận GPS · ±'+Math.round(r.sai_so)+' m · '+new Date(r.do_luc).toLocaleTimeString('vi-VN');cl='ok';got++;showPin(a,r);coords.push([r.lat,r.lng]);}
-   else if(r.trang_thai==='loi'){status=r.loi||'Lỗi GPS';cl='err';failed++;}
-   else if(now>=Date.parse(r.het_han)){status='Không phản hồi';cl='err';failed++;}
-   else{status=r.trang_thai==='dang_lay'?'Đang lấy GPS':'Đang chờ phản hồi';cl='pending';pending++;}
-  }else if(currentBatch&&r&&['cho','dang_lay'].includes(r.trang_thai)&&Date.parse(r.het_han)>now){status='Đang có yêu cầu trước đó';cl='pending';pending++;}
-  else if(currentBatch){status='Không có phản hồi cho lần này';cl='err';failed++;}
-  const box=el('div','','person');box.append(el('b',a.ten_nv+' · '+a.ma_nv),el('span',status,'state '+cl));
-  if(pins.has(a.user_id)){const b=el('button','Xem');b.type='button';b.onclick=()=>{const p=pins.get(a.user_id);if(p){map.setView(p.getLatLng(),17);p.openPopup();}};box.prepend(b);}frag.append(box);
- }
- $('rows').replaceChildren(frag);$('summary').textContent=currentBatch?`Đã nhận ${got} · Đang chờ ${pending} · Không phản hồi/lỗi ${failed} · Chưa bật chia sẻ ${off}`:`${staff.length} nhân viên đã đăng ký GPS. Chỉ lấy khi bấm nút.`;
- $('request').disabled=requesting||now<waitUntil;
- if(fitNeeded&&coords.length){map.fitBounds(L.latLngBounds(coords),{padding:[35,35],maxZoom:16});if(!pending)fitNeeded=false;}
-}
-async function refresh(){
- if(!active||refreshing)return;refreshing=true;
- try{
-  const {data:a,error:e}=await client.from('gps_v2_tai_khoan').select('user_id,ma_nv,ten_nv,hoat_dong,chia_se_den').eq('vai_tro','nhan_vien').order('ten_nv');if(e)throw e;
-  const {data:r,error:f}=await client.from('gps_v2_yeu_cau').select('*');if(f)throw f;
-  if(!active)return;staff=a||[];rows=r||[];render();msg('Đã kết nối. Chỉ hiển thị GPS từ yêu cầu hiện tại.');
- }catch(e){msg('Lỗi tải GPS: '+e.message);if(layer)layer.clearLayers();pins.clear();$('rows').replaceChildren();}finally{refreshing=false;}
-}
-async function checkAdmin(){
- const {data:{user},error}=await client.auth.getUser();if(error||!user)return false;
- const {data,error:e}=await client.from('gps_v2_tai_khoan').select('vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();if(e)throw e;
- if(!data||data.vai_tro!=='admin'||!data.hoat_dong){throw Error('Tài khoản chưa được cấp quyền admin GPS');}return true;
-}
-async function start(){
- if(!await checkAdmin()){$('login').hidden=false;msg('Vui lòng đăng nhập tài khoản quản lý GPS.');return;}
- active=true;$('login').hidden=true;$('dashboard').hidden=false;$('logout').hidden=false;
- if(!map){map=L.map('map').setView([20.85,106.68],12);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);layer=L.layerGroup().addTo(map);}map.invalidateSize();
- channel=client.channel('gps-v2-admin').on('postgres_changes',{event:'*',schema:'public',table:'gps_v2_yeu_cau'},()=>void refresh()).on('postgres_changes',{event:'*',schema:'public',table:'gps_v2_tai_khoan'},()=>void refresh()).subscribe(s=>{if(s==='SUBSCRIBED')void refresh();});
- timer=setInterval(()=>void refresh(),3000);await refresh();
-}
-$('login').onsubmit=async e=>{e.preventDefault();const f=new FormData(e.currentTarget);client=dedicatedClient;try{const {error}=await client.auth.signInWithPassword({email:String(f.get('email')).trim(),password:String(f.get('password'))});if(error)throw error;await start();}catch(e){msg(e.message);}finally{$('login').elements.password.value='';}};
-$('request').onclick=async()=>{if(!active||requesting||Date.now()<waitUntil)return;requesting=true;render();try{const {data,error}=await client.rpc('gps_v2_request_all');if(error)throw error;currentBatch=data;waitUntil=Date.now()+30000;fitNeeded=true;rows=[];render();await refresh();}catch(e){msg('Không gửi được yêu cầu: '+e.message);}finally{requesting=false;render();}};
-$('logout').onclick=async()=>{active=false;clearInterval(timer);if(channel)await client.removeChannel(channel);if(layer)layer.clearLayers();pins.clear();staff=[];rows=[];currentBatch=null;waitUntil=0;fitNeeded=false;$('rows').replaceChildren();if(client===dedicatedClient)await client.auth.signOut({scope:'local'});client=dedicatedClient;$('dashboard').hidden=true;$('logout').hidden=true;$('login').hidden=false;msg('Đã đăng xuất.');};
-window.addEventListener('online',()=>void refresh());document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refresh();});
-try{await start();}catch(e){$('login').hidden=false;msg(e.message);}
-})().catch(e=>{document.getElementById('message').textContent='Lỗi khởi tạo: '+e.message;});
 </script></body></html>
 
 
