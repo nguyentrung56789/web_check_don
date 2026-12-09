@@ -2,7 +2,6 @@
 
 
 
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -986,23 +985,27 @@ $('form').onsubmit=async e=>{
   (async () => {
     const panel = document.createElement('section');
     panel.id = 'gpsSharePanel';
-    panel.style.cssText = 'position:fixed;bottom:24px;left:10px;right:10px;max-width:360px;z-index:2100;background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;font:13px system-ui;box-shadow:0 2px 10px #0003';
-    panel.innerHTML = `<details open><summary><strong id="gpsShareTitle">Chia sẻ vị trí với quản lý: Tắt</strong></summary><p>Chỉ gửi GPS khi bản đồ đang hiển thị và bạn bật chia sẻ. Quản lý được phép xem vị trí gần nhất trong ca (tối đa 8 giờ). Bạn có thể dừng và xóa vị trí bất cứ lúc nào.</p><form id="gpsShareLogin" hidden><input name="email" type="email" placeholder="Email GPS" autocomplete="username" required style="width:95%;margin:3px"><input name="password" type="password" placeholder="Mật khẩu GPS" autocomplete="current-password" required style="width:95%;margin:3px"><button>Liên kết tài khoản GPS</button></form><button id="gpsShareStart" disabled>Bật chia sẻ trong ca</button> <button id="gpsShareStop" disabled>Dừng chia sẻ</button><p id="gpsShareStatus" role="status" style="margin:5px 0">Đang kiểm tra quyền...</p></details>`;
+    panel.style.cssText = 'position:fixed;bottom:32px;left:8px;right:8px;max-width:360px;z-index:2100;background:#fff;border:1px solid #cbd5e1;border-radius:9px;padding:7px 10px;font:12px system-ui;box-shadow:0 2px 8px #0002';
+    panel.innerHTML = `<strong id="gpsShareTitle" role="status">Chia sẻ vị trí với quản lý: Tắt</strong><div style="display:flex;gap:6px;align-items:center;margin-top:5px"><button type="button" id="gpsShareStart" disabled>Bật chia sẻ</button><button type="button" id="gpsShareStop" disabled>Dừng chia sẻ</button><button type="button" id="gpsShareCheck">Kiểm tra quyền</button></div><details><summary>Thông tin chia sẻ vị trí</summary><p>GPS chỉ gửi khi bạn tự bật chia sẻ và bản đồ đang hiển thị. Quản lý được cấp quyền có thể xem vị trí mới nhất trong ca (tối đa 8 giờ). Không lưu lịch sử; bạn có thể dừng và yêu cầu xóa vị trí.</p><p id="gpsShareIdentity"></p></details><p id="gpsShareStatus" role="status" style="margin:4px 0 0">Đang kiểm tra phiên đăng nhập...</p>`;
     document.body.append(panel);
     const $ = id => document.getElementById(id), status = s => $('gpsShareStatus').textContent=s;
-    const client = window.supabase.createClient(supabaseConfig.url,supabaseConfig.anon,{auth:{storageKey:'mpnc-gps-v3-worker',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+    $('gpsShareIdentity').textContent = currentTenNV + ' — Mã NV: ' + currentMaNV;
+    // Dùng chính client và phiên Supabase chung của website, không đăng nhập thêm.
+    const client = supabase;
     let ready=false, until=0, enabled=false, busy=false, lastAttempt=0, lastPosition=null, generation=0;
-    const paint=()=>{ $('gpsShareTitle').textContent='Chia sẻ vị trí với quản lý: '+(enabled?'BẬT':'Tắt'); $('gpsShareStart').disabled=!ready||enabled||busy; $('gpsShareStop').disabled=!ready||busy; };
+    const paint=()=>{ $('gpsShareTitle').textContent=enabled?'ĐANG CHIA SẺ VỊ TRÍ VỚI QUẢN LÝ':'Chia sẻ vị trí với quản lý: Tắt'; $('gpsShareTitle').style.color=enabled?'#166534':'#475569'; panel.style.borderColor=enabled?'#16a34a':'#cbd5e1'; $('gpsShareStart').disabled=!ready||enabled||busy; $('gpsShareStop').disabled=!ready||busy; $('gpsShareCheck').disabled=busy||enabled; };
     async function check(){
       ready=false; paint();
-      const {data:{user}}=await client.auth.getUser();
-      if(!user){$('gpsShareLogin').hidden=false;status('Cần liên kết tài khoản GPS một lần.');return;}
-      const {data:a,error}=await client.from('gps_v2_tai_khoan').select('ma_nv,ten_nv,vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();
-      if(error||!a||!a.hoat_dong||a.vai_tro!=='nhan_vien'||String(a.ma_nv)!==currentMaNV){$('gpsShareLogin').hidden=false;status('Tài khoản GPS chưa liên kết đúng mã NV '+currentMaNV+'.');return;}
-      ready=true;$('gpsShareLogin').hidden=true;status('Đã xác thực '+a.ten_nv+' ('+a.ma_nv+'). Chưa bật chia sẻ trên trang này.');paint();
+      try {
+        const {data:{user},error:authError}=await client.auth.getUser();
+        if(authError||!user){status('Đã nhận mã NV; chưa có phiên xác thực GPS của website.');return;}
+        const {data:a,error}=await client.from('gps_v2_tai_khoan').select('ma_nv,ten_nv,vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();
+        if(error||!a||!a.hoat_dong||a.vai_tro!=='nhan_vien'||String(a.ma_nv)!==currentMaNV){status('Phiên chưa được cấp quyền GPS đúng mã nhân viên.');return;}
+        ready=true;status('Sẵn sàng — chưa bật chia sẻ.');
+      } catch(e){status('Không kiểm tra được quyền GPS.');} finally {paint();}
     }
-    $('gpsShareLogin').onsubmit=async e=>{e.preventDefault();const f=e.currentTarget;try{const {error}=await client.auth.signInWithPassword({email:f.email.value.trim(),password:f.password.value});f.password.value='';if(error)throw error;await check();}catch(e){status(e.message);}};
-    $('gpsShareStart').onclick=async()=>{if(!ready||busy||enabled)return;busy=true;paint();try{const {data,error}=await client.rpc('gps_v3_start');if(error)throw error;until=Date.parse(data);if(!Number.isFinite(until))throw Error('Thời hạn chia sẻ không hợp lệ');enabled=true;generation++;lastAttempt=0;status('Đã bật chia sẻ đến '+new Date(until).toLocaleTimeString('vi-VN'));}catch(e){status(e.message);}finally{busy=false;paint();}if(lastPosition)gpsShareOffer(lastPosition);};
+    $('gpsShareCheck').onclick=check;
+    $('gpsShareStart').onclick=async()=>{if(!ready||busy||enabled)return;if(!confirm('Bạn đồng ý chia sẻ vị trí GPS hiện tại với quản lý trong ca làm việc (tối đa 8 giờ)? Bạn có thể dừng bất cứ lúc nào.'))return;busy=true;paint();try{const {data,error}=await client.rpc('gps_v3_start');if(error)throw error;until=Date.parse(data);if(!Number.isFinite(until))throw Error('Thời hạn chia sẻ không hợp lệ');enabled=true;generation++;lastAttempt=0;status('Đã bật chia sẻ đến '+new Date(until).toLocaleTimeString('vi-VN'));}catch(e){status(e.message);}finally{busy=false;paint();}if(lastPosition)gpsShareOffer(lastPosition);};
     $('gpsShareStop').onclick=async()=>{enabled=false;generation++;busy=true;paint();try{const {error}=await client.rpc('gps_v3_stop');if(error)throw error;status('Đã dừng và xóa vị trí trên hệ thống.');}catch(e){status('Đã ngừng gửi trên thiết bị; chưa xác nhận xóa trên máy chủ: '+e.message);}finally{busy=false;paint();}};
     gpsShareOffer=async p=>{
       lastPosition=p;
@@ -1015,6 +1018,8 @@ $('form').onsubmit=async e=>{
     };
     // Không đánh thức Safari, không lấy thêm GPS, không gửi khi trang bị ẩn.
     document.addEventListener('visibilitychange',()=>{if(enabled){if(document.hidden)status('Tạm ngừng gửi khi trang bị ẩn.');else if(Date.now()>=until){enabled=false;status('Ca chia sẻ đã hết hạn.');paint();}else if(lastPosition)gpsShareOffer(lastPosition);}});
+    setInterval(()=>{if(enabled&&Date.now()>=until){enabled=false;generation++;status('Ca chia sẻ đã hết hạn.');paint();}},1000);
+    client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){enabled=false;ready=false;generation++;status('Đã đăng xuất; ngừng gửi GPS.');paint();}});
     await check();
   })().catch(e=>console.warn('[GPS SHARE]',e));
 
