@@ -1,3 +1,9 @@
+
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -208,6 +214,7 @@
     .gps-arrow .arrow-shape { display:none; }
     .gps-arrow.has-heading .arrow-shape { display:block; }
     .gps-arrow.has-heading .dot-shape { display:none; }
+    #gpsSharePanel{box-sizing:border-box} #gpsSharePanel button{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;background:white;margin:3px 0} #gpsSharePanel button:disabled{opacity:.5} #gpsSharePanel [hidden]{display:none!important}
   </style>
 </head>
 
@@ -623,6 +630,112 @@ $('form').onsubmit=async e=>{
     attribution: '&copy; OpenStreetMap contributors'
   }).addTo(map);
 
+  let lastMapFix = null;
+  // GPS theo yêu cầu: dùng phiên xác thực hiện tại và GPS của bản đồ.
+  function initGpsRequestModule(){
+    const client = supabase;
+    const panel=document.createElement('details');
+    panel.id='gpsSharePanel';
+    panel.addEventListener('toggle',()=>{if(panel.dataset.sharing==='yes'&&!panel.open)panel.open=true;});
+    panel.open=true;
+    panel.style.cssText='position:fixed;right:10px;top:154px;z-index:2100;background:white;color:#172033;border:1px solid #cbd5e1;border-radius:10px;padding:8px;max-width:min(330px,calc(100vw - 30px));box-shadow:0 2px 10px #0003;font:13px system-ui';
+    panel.innerHTML=`<summary style="cursor:pointer;font-weight:700" id="gpsShareSummary">GPS quản lý: Tắt</summary><p style="margin:8px 0">Khi bật, quản lý được yêu cầu vị trí của bạn trong tối đa 8 giờ, chỉ khi bản đồ đang hiển thị. Không gửi liên tục. Bạn có thể tắt bất cứ lúc nào.</p><button type="button" id="gpsShareCheck">Kiểm tra phiên đăng nhập hiện tại</button><div id="gpsShareActions" hidden><button type="button" id="gpsShareOn">Bật chia sẻ GPS (8 giờ)</button> <button type="button" id="gpsShareOff">Tắt chia sẻ</button></div><div id="gpsShareMessage" role="status" style="margin-top:6px;overflow-wrap:anywhere">Đang kiểm tra phiên đăng nhập…</div><div id="gpsLocalState" style="margin-top:6px;color:#475569">GPS bản đồ: đang chờ dữ liệu</div>`;
+    document.body.appendChild(panel);
+    const $g=id=>document.getElementById(id);
+    const msg=t=>$g('gpsShareMessage').textContent=t;
+    let account=null, until=0, channel=null, poll=null, busy=false, stopped=false, changing=false, lastRequest=null;
+    const visible=()=>document.visibilityState==='visible';
+    const active=()=>!!account && !stopped && Date.now()<until;
+    const canReply=()=>active()&&visible();
+    function paint(){
+      $g('gpsShareSummary').textContent=active()?'Đang chia sẻ GPS đến '+new Date(until).toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}):'Chia sẻ GPS với quản lý: Tắt';
+      $g('gpsShareSummary').style.color=active()?'#166534':'#475569';
+      panel.dataset.sharing=active()?'yes':'no';
+      if(active()&&!panel.open)panel.open=true;
+      const age=lastMapFix?Math.max(0,Math.round((Date.now()-lastMapFix.timestamp)/1000)):null;
+      $g('gpsLocalState').textContent=age===null?'GPS bản đồ: đang chờ dữ liệu':'GPS bản đồ: cập nhật '+age+' giây trước (±'+Math.round(lastMapFix.coords.accuracy)+' m)';
+      $g('gpsShareCheck').disabled=changing||active();
+      $g('gpsShareActions').hidden=!account;
+      $g('gpsShareOn').disabled=!account||active()||changing;
+      $g('gpsShareOff').disabled=!account||changing;
+    }
+    async function rpc(name,args){ const {data,error}=await client.rpc(name,args);if(error)throw error;return data; }
+    async function stopListening(){
+      clearInterval(poll);poll=null;
+      if(channel){const c=channel;channel=null;await client.removeChannel(c);}
+    }
+    async function loadAccount(){
+      const {data:sessionData,error:sessionError}=await client.auth.getSession();
+      if(sessionError)throw sessionError;
+      if(!sessionData?.session){account=null;paint();msg('Đã nhận mã NV '+currentMaNV+'. GPS bản đồ hoạt động riêng. Chưa có phiên Supabase Auth được xác thực nên chức năng chia sẻ chưa bật được.');return;}
+      const {data:{user},error}=await client.auth.getUser();
+      if(error||!user){account=null;paint();msg('Đã nhận mã NV '+currentMaNV+' từ bản đồ, nhưng phiên hiện tại chưa có Supabase Auth được xác thực. Không gửi vị trí.');return;}
+      const {data,error:e}=await client.from('gps_v2_tai_khoan').select('user_id,ma_nv,vai_tro,hoat_dong').eq('user_id',user.id).maybeSingle();
+      if(e)throw e;
+      if(!data||!data.hoat_dong||data.vai_tro!=='nhan_vien'||String(data.ma_nv).trim()!==currentMaNV){account=null;paint();throw Error('Phiên đã xác thực, nhưng chưa có phân quyền GPS đúng mã nhân viên '+currentMaNV+'.');}
+      account=data;paint();msg('Dùng phiên đăng nhập hiện tại của '+currentMaNV+'. Bấm bật chia sẻ khi bắt đầu ca.');
+    }
+    async function freshFix(row){
+      const deadline=Math.min(Date.now()+12000,Date.parse(row.het_han)-1500);
+      while(canReply() && Date.now()<deadline){
+        const p=lastMapFix,t=p?.timestamp,c=p?.coords;
+        if(Number.isFinite(t)&&Number.isFinite(c?.latitude)&&Number.isFinite(c?.longitude)&&Number.isFinite(c?.accuracy)&&Date.now()-t<=5000&&t>=Date.parse(row.gui_luc)-5000&&t<=Date.now()+1000)return p;
+        await new Promise(resolve=>setTimeout(resolve,250));
+      }
+      throw Error('Bản đồ chưa nhận được GPS mới');
+    }
+    async function handle(row){
+      if(!canReply()||busy||!row||row.user_id!==account.user_id||row.trang_thai!=='cho'||row.yeu_cau_id===lastRequest||Date.parse(row.het_han)<=Date.now())return;
+      busy=true;
+      try{
+        if(!await rpc('gps_v2_claim',{p_id:row.yeu_cau_id}))return;
+        lastRequest=row.yeu_cau_id;
+        if(!canReply())return;
+        msg('Quản lý vừa yêu cầu vị trí. Đang lấy GPS…');
+        let result={p_id:row.yeu_cau_id,p_lat:null,p_lng:null,p_accuracy:null,p_measured:null,p_error:null};
+        try{const p=await freshFix(row);result.p_lat=p.coords.latitude;result.p_lng=p.coords.longitude;result.p_accuracy=p.coords.accuracy;result.p_measured=new Date(p.timestamp).toISOString();}
+        catch(e){result.p_error=e.code===1?'Chưa cấp quyền GPS':e.code===2?'Không xác định được GPS':e.code===3?'GPS hết thời gian chờ':'Bản đồ chưa nhận GPS mới';}
+        if(!canReply())return;
+        const ok=await rpc('gps_v2_reply',result);
+        msg(ok?(result.p_error||'Đã chia sẻ vị trí lúc '+new Date().toLocaleTimeString('vi-VN')):'Yêu cầu đã hết hạn hoặc đã tắt chia sẻ.');
+      }catch(e){msg('Lỗi GPS: '+e.message);}finally{busy=false;}
+    }
+    async function check(){
+      paint();if(!active()){if(poll||channel)await stopListening();return;}
+      if(busy||!visible())return;
+      try{const {data,error}=await client.from('gps_v2_yeu_cau').select('user_id,yeu_cau_id,trang_thai,het_han,gui_luc').eq('user_id',account.user_id).maybeSingle();if(error)throw error;await handle(data);}catch(e){msg('Chưa kết nối được GPS: '+e.message);}
+    }
+    async function listen(){
+      await stopListening();if(!active())return;
+      channel=client.channel('gps-v2-worker-'+account.user_id).on('postgres_changes',{event:'*',schema:'public',table:'gps_v2_yeu_cau',filter:'user_id=eq.'+account.user_id},()=>void check()).subscribe(s=>{if(s==='SUBSCRIBED')void check();});
+      poll=setInterval(()=>void check(),5000); // kiểm tra yêu cầu, không gửi tọa độ định kỳ
+      await check();
+    }
+    $g('gpsShareCheck').onclick=async()=>{if(active()||changing)return;changing=true;paint();try{await loadAccount();}catch(e){msg(e.message);}finally{changing=false;paint();}};
+    $g('gpsShareOn').onclick=async()=>{
+      if(!account||changing||!visible())return;
+      if(!confirm('Bạn đồng ý cho quản lý yêu cầu GPS trong tối đa 8 giờ khi đang mở bản đồ? Bạn có thể tắt bất cứ lúc nào.'))return;
+      changing=true;paint();
+      try{until=Date.parse(await rpc('gps_v2_share',{p_on:true}));stopped=false;lastRequest=null;paint();msg('Đã bật chia sẻ theo yêu cầu trong ca.');await listen();}catch(e){msg(e.message);}finally{changing=false;paint();}
+    };
+    async function turnOff(){
+      stopped=true;until=0;paint();await stopListening();
+      await rpc('gps_v2_share',{p_on:false});msg('Đã tắt chia sẻ GPS.');
+    }
+    $g('gpsShareOff').onclick=async()=>{changing=true;paint();try{await turnOff();}catch(e){msg('Đã ngừng gửi trên trang này, chưa xác nhận tắt trên máy chủ: '+e.message);}finally{changing=false;paint();}};
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&active())void check();});
+    window.addEventListener('pageshow',()=>{if(active())void check();});
+    window.addEventListener('online',()=>{if(active())void check();});
+    client.auth.onAuthStateChange((event,session)=>{
+      if(account && (!session||session.user?.id!==account.user_id)){stopped=true;until=0;account=null;paint();msg('Phiên đăng nhập đã thay đổi. Đã dừng chia sẻ trên trang này.');setTimeout(()=>void stopListening(),0);}
+    });
+    // Không tự bật chia sẻ khi tải lại; quyền GPS bản đồ hiện có không đồng nghĩa quyền chia sẻ.
+    paint();
+    setInterval(paint,1000); // chỉ cập nhật trạng thái trên màn hình, không gửi tọa độ
+    loadAccount().catch(e=>msg(e.message));
+  }
+  try{initGpsRequestModule();}catch(e){console.warn('[GPS V2]',e);const notice=document.createElement('div');notice.style.cssText='position:fixed;top:154px;right:10px;z-index:2100;background:white;padding:10px;color:#991b1b';notice.textContent='Lỗi khởi tạo GPS quản lý: '+(e.message||e);document.body.appendChild(notice);}
+
   function esc(v){
     return String(v ?? "").replace(/[&<>"']/g, c => ({
       "&":"&amp;",
@@ -977,6 +1090,7 @@ $('form').onsubmit=async e=>{
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
   function showGPS(pos){
+    lastMapFix = pos; // Chỉ giữ GPS mới nhất trong RAM, không tự gửi.
     const c = pos.coords;
     lastLat = c.latitude; lastLng = c.longitude;
     const latlng = [lastLat,lastLng];
@@ -1296,3 +1410,6 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
+
+
+
