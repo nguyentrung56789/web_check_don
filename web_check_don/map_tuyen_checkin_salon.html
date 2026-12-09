@@ -4,6 +4,8 @@
 
 
 
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -987,7 +989,7 @@ $('form').onsubmit=async e=>{
   (async () => {
     const panel=document.createElement('section'); panel.id='gpsSharePanel';
     panel.style.cssText='position:fixed;bottom:max(25px,env(safe-area-inset-bottom));left:8px;right:8px;max-width:360px;z-index:2100;background:white;border:1px solid #cbd5e1;border-radius:10px;padding:9px 11px;font:12px system-ui;box-shadow:0 2px 12px #0003;color:#172033';
-    panel.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><strong id="gpsShareTitle">GPS quản lý: Tắt</strong><span style="flex:1"></span><button type="button" id="gpsShareFold" aria-expanded="true">Thu gọn</button></div><div id="gpsShareDetails"><div id="gpsShareIdentity" style="font-weight:700;margin-top:4px"></div><div id="gpsLocal" style="margin-top:4px">Đang nhận GPS từ bản đồ...</div><div id="gpsShareStatus" role="status" style="margin:5px 0;overflow-wrap:anywhere">Đang kiểm tra quyền gửi...</div><div id="gpsShareCount" style="color:#475569"></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" id="gpsShareStart" disabled>Đồng ý chia sẻ trong ca</button><button type="button" id="gpsShareStop" disabled>Dừng</button><button type="button" id="gpsShareCheck">Kiểm tra quyền</button></div><small>Vị trí được gửi cho quản lý có quyền mỗi 10 giây khi bản đồ đang mở và có GPS mới. Tối đa 8 giờ; không lưu lịch sử.</small></div><div id="gpsShareMini" style="display:none;margin-top:4px;overflow-wrap:anywhere" role="status"></div>`;
+    panel.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><strong id="gpsShareTitle">GPS quản lý: Tắt</strong><span style="flex:1"></span><button type="button" id="gpsShareFold" aria-expanded="true">Thu gọn</button></div><div id="gpsShareDetails"><div id="gpsShareIdentity" style="font-weight:700;margin-top:4px"></div><div id="gpsLocal" style="margin-top:4px">Đang nhận GPS từ bản đồ...</div><div id="gpsShareStatus" role="status" style="margin:5px 0;overflow-wrap:anywhere">Đang kiểm tra quyền gửi...</div><div id="gpsShareCount" style="color:#475569"></div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"><button type="button" id="gpsShareStart" disabled>Đồng ý chia sẻ trong ca</button><button type="button" id="gpsShareStop" disabled>Dừng</button><button type="button" id="gpsShareCheck">Kiểm tra quyền</button></div><small>Khi bạn đồng ý, vị trí được gửi cho quản lý có quyền mỗi 10 giây (khi bản đồ đang mở và GPS/mạng hoạt động). Tối đa 8 giờ; không lưu lịch sử. Có thể dừng bất kỳ lúc nào.</small></div><div id="gpsShareMini" style="display:none;margin-top:4px;overflow-wrap:anywhere" role="status"></div>`;
     document.body.append(panel);
     const $=id=>document.getElementById(id), fmt=t=>new Date(t).toLocaleTimeString('vi-VN');
     const identity=currentTenNV+' — '+currentMaNV;
@@ -1037,23 +1039,54 @@ $('form').onsubmit=async e=>{
       }else status('Sẵn sàng gửi. Bật chia sẻ một lần cho ca làm việc.');
       }catch(e){status('Lỗi kiểm tra quyền: '+(e.message||e));}finally{busy=false;paint();}
     }
+    // Tận dụng watchPosition; nếu đứng yên chưa có mẫu mới, đo lại một lần
+    // bằng quyền GPS đã cấp, chỉ trong ca chia sẻ và khi trang đang hiện.
+    function freshFix(){
+      return new Promise((resolve,reject)=>{
+        if(!navigator.geolocation){reject(Error('Thiết bị không có GPS'));return;}
+        navigator.geolocation.getCurrentPosition(resolve,reject,{enableHighAccuracy:true,maximumAge:0,timeout:8000});
+      });
+    }
+    let lastSavedAt=0;
     async function send(){
       if(!enabled||busy||document.hidden||Date.now()<nextAt)return;
       if(!loginStillMatches()||Date.now()>=until){enabled=false;generation++;status('Đã hết ca hoặc phiên đăng nhập thay đổi. Ngừng gửi.');paint();return;}
       nextAt=Date.now()+10000;
-      let p=lastPosition;
-      if(!p||Date.now()-p.timestamp>25000||p.timestamp<=lastSent){
-        // Do not open another continuous watcher or ask for new permission. Wait for watchPosition.
-        status('Chờ GPS mới; lần gửi gần nhất: '+(lastSent?fmt(lastSent):'chưa gửi'));return;
-      }
-      const g=generation,c=p.coords;busy=true;paint();status('Đang gửi GPS tới máy chủ...');
-      try{const {data,error}=await client.rpc('gps_vitri_send',{p_lat:c.latitude,p_lng:c.longitude,p_accuracy:c.accuracy,p_heading:Number.isFinite(c.heading)?((c.heading%360)+360)%360:null,p_measured:new Date(p.timestamp).toISOString()});
-        if(error)throw error;if(g!==generation||!enabled)return;
-        if(data===true){lastSent=p.timestamp;status('✓ Đã UPDATE vi_tri_nhan_vien lúc '+fmt(Date.now())+' · GPS đo '+fmt(p.timestamp));}else{status('Máy chủ chưa lưu GPS — kiểm tra thời hạn hoặc giới hạn gửi.');}
-      }catch(e){if(g===generation&&enabled)status('Gửi thất bại: '+(e.message||e));}finally{busy=false;paint();}
+      const g=generation;
+      const canSend=()=>enabled&&g===generation&&!document.hidden&&loginStillMatches()&&Date.now()<until;
+      const isFresh=p=>p&&Number.isFinite(p.timestamp)&&p.timestamp>lastSent&&Date.now()-p.timestamp<=25000&&p.timestamp<=Date.now()+4000;
+      busy=true;paint();
+      try{
+        let p=lastPosition;
+        if(!isFresh(p)){
+          status('Đang làm mới GPS để cập nhật bảng…');
+          const fresh=await freshFix();
+          if(!canSend())return;
+          if(!lastPosition||fresh.timestamp>=lastPosition.timestamp)gpsShareOffer(fresh);
+          p=lastPosition;
+        }
+        if(!canSend())return;
+        if(!isFresh(p)){status('Chưa có mẫu GPS mới; không ghi lại dữ liệu cũ.');return;}
+        const c=p.coords;
+        status('Đang UPDATE vi_tri_nhan_vien…');
+        const {data,error}=await client.rpc('gps_vitri_send',{
+          p_lat:c.latitude,p_lng:c.longitude,p_accuracy:c.accuracy,
+          p_heading:Number.isFinite(c.heading)?((c.heading%360)+360)%360:null,
+          p_measured:new Date(p.timestamp).toISOString()
+        });
+        if(error)throw error;
+        if(g!==generation||!enabled)return;
+        if(data===true){
+          lastSent=p.timestamp;lastSavedAt=Date.now();
+          // Tính chu kỳ từ lúc nhận xác nhận để không vi phạm giới hạn ghi máy chủ.
+          nextAt=lastSavedAt+10000;
+          status('✓ Đã UPDATE vi_tri_nhan_vien lúc '+fmt(lastSavedAt)+' · GPS đo '+fmt(p.timestamp));
+        }else{status('Máy chủ chưa lưu: kiểm tra quyền, thời hạn chia sẻ hoặc giới hạn ghi.');}
+      }catch(e){if(g===generation&&enabled)status('Chưa cập nhật được: '+(e.message||e));}
+      finally{busy=false;paint();}
     }
     $('gpsShareCheck').onclick=check;
-    $('gpsShareStart').onclick=async()=>{if(!ready||busy||enabled)return;if(!loginStillMatches()) {status('Phiên website đã thay đổi. Hãy mở lại bản đồ.');return;}
+    $('gpsShareStart').onclick=async()=>{if(!ready||busy||enabled)return;if(!loginStillMatches()) {status('Phiên website đã thay đổi. Hãy mở lại bản đồ.');return;} if(!confirm('Bạn đồng ý gửi vị trí của mình cho quản lý có quyền mỗi 10 giây khi bản đồ đang mở, tối đa 8 giờ? Bạn có thể dừng bất kỳ lúc nào.'))return;
       busy=true;paint();try{const {data,error}=await client.rpc('gps_vitri_start');if(error)throw error;until=Date.parse(data);if(!Number.isFinite(until)||until<=Date.now())throw Error('Thời hạn chia sẻ không hợp lệ');enabled=true;generation++;nextAt=0;lastSent=0;status('Đã bật chia sẻ đến '+fmt(until));}catch(e){status('Không bật được chia sẻ: '+(e.message||e));}finally{busy=false;paint();}await send();};
     $('gpsShareStop').onclick=async()=>{if(busy)return;enabled=false;generation++;busy=true;paint();try{const {error}=await client.rpc('gps_vitri_stop');if(error)throw error;status('Đã dừng và xóa vị trí trên máy chủ.');}catch(e){status('Đã dừng trên máy; chưa xác nhận xóa máy chủ: '+(e.message||e));}finally{busy=false;paint();}};
     document.addEventListener('visibilitychange',()=>{if(enabled){if(document.hidden)status('Tạm dừng gửi khi bản đồ bị ẩn.');else send();}});
