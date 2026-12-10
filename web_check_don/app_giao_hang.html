@@ -1,5 +1,7 @@
 
 
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -615,7 +617,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-10-don-hang-ma-vd-only';
+window.APP_GIAO_HANG_BUILD = '2026-12-10-pack-check-date';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -765,7 +767,8 @@ const supabaseReady = (async () => {
 });
 
 /* ===== Cấu hình động từ cod_config.js ===== */
-const KEY_VD        = 'ma_vd'; // Luôn tìm mã vận đơn trong don_hang.ma_vd
+const KEY_VD        = 'ma_vd'; // Tra cứu vận đơn từ view lịch sử
+const PACK_HISTORY_VIEW = 'sql_don_hang_lich_sugiao_hang';
 const KEY_DON_HD    = 'ma_hd';
 const KEY_KH        = CFG.keyColKH   || 'ma_kh';
 const DATE_COL      = CFG.dateCol    || 'ngay_chuan_bi_don';
@@ -1249,21 +1252,57 @@ async function doSaveByMode(codeScanned){
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
       if(next==='18')window.__openCheckinByMaHd?.(code);
     }else{
-      // Tìm trực tiếp vận đơn trong don_hang; dùng chính bản ghi tìm được để cập nhật.
-      const vdRows=await sbSelect(TABLE_DON,{[KEY_VD]:`eq.${code}`,limit:2},`id,${KEY_DON_HD},${KEY_VD},id_trang_thai`);
-      if(vdRows.length!==1)throw new Error(vdRows.length?'Mã vận đơn bị trùng trong don_hang':'Không tìm thấy mã vận đơn '+code+' trong don_hang');
-      const row=vdRows[0],ma=safeTrim(row[KEY_DON_HD]);
+      // Tra cứu mã vận đơn trước tiên trong view lịch sử đã tạo.
+      // Một hóa đơn có thể có nhiều dòng lịch sử, không coi đó là mã vận đơn trùng.
+      const vdRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,limit:1},'ma_hd');
+      if(!vdRows.length)throw new Error('Không tìm thấy mã vận đơn '+code+' trong lịch sử giao hàng. Kiểm tra ma_vd và lịch sử kiểm đơn.');
+      const ma=safeTrim(vdRows[0].ma_hd);
       if(!ma)throw new Error('Vận đơn chưa có mã hóa đơn');
-      await saveHistoryPending(ma,row,idNv);
+      const otherRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,ma_hd:`neq.${ma}`,limit:1},'ma_hd');
+      if(otherRows.length)throw new Error('Mã vận đơn trùng ở nhiều hóa đơn. Vui lòng kiểm tra dữ liệu.');
+      // Kiểm tra ID 16 trong chính view, theo cả mã vận đơn và mã hóa đơn.
+      const checkedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,ma_hd:`eq.${ma}`,id_trang_thai:'eq.16',limit:1},'ma_hd');
+      if(!checkedRows.length)throw new Error('Hóa đơn '+ma+' chưa kiểm đơn – Không được cập nhật (không có lịch sử ID 16)');
+      // Sau khi tìm được hóa đơn, đọc trạng thái HIỆN TẠI từ don_hang.
+      // id_trang_thai của view là trạng thái lịch sử, không phải trạng thái hiện tại.
+      const orderRows=await sbSelect(TABLE_DON,{ma_hd:`eq.${ma}`,limit:2},'id,ma_hd,ma_vd,id_trang_thai');
+      if(orderRows.length!==1)throw new Error(orderRows.length?'Mã hóa đơn bị trùng':'Không tìm thấy hóa đơn trong don_hang');
+      const row=orderRows[0];
+      if(safeTrim(row.ma_vd)!==code)throw new Error('Mã vận đơn của hóa đơn đã thay đổi. Vui lòng quét lại.');
       const cur=safeTrim(row.id_trang_thai);
-      if(cur==='18'){renderStatus(statusName(cur));setInfo('ok','Đã giao hàng rồi');showSlide('ĐÃ GIAO HÀNG RỒI','ok');markScanned(code);return;}
-      if(cur==='21'){
-        renderStatus(statusName(cur));setInfo('ok','Đơn này đã đóng hàng');showSlide('ĐƠN NÀY ĐÃ ĐÓNG HÀNG','ok');markScanned(code);return;
+      const packedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_hd:`eq.${ma}`,id_trang_thai:'eq.21',limit:1},'ma_hd');
+      if(cur==='21' && packedRows.length){
+        // Nếu phản hồi lần trước bị mất nhưng lịch sử đã tồn tại, xác nhận lại.
+        const pending=getPending(ma);
+        if(pending?.next==='21')clearPending(ma);
+        // Vẫn cập nhật ngày check đơn theo lần quét mới; không chèn trùng lịch sử 21.
       }
-      if(cur!=='16')throw new Error('Cần đã kiểm đơn (16) trước khi đóng hàng');
-      // Chỉ đổi trạng thái và lưu nhân viên đóng hàng; không ghi đè thông tin kiểm đơn.
-      // Thời gian đóng hàng được lưu trong giao_hang.ngay_trang_thai.
-      await updateAndLog(ma,row,'21',idNv,{nv_dong_hang:nv});
+      // Không tự bỏ qua lịch sử chưa xác nhận của một thao tác khác.
+      const pending=getPending(ma);
+      if(pending && (pending.next!=='21'||pending.nv!==idNv||cur!=='21'))
+        await saveHistoryPending(ma,row,idNv);
+      // Chỉ cần có lịch sử ID 16. Không giới hạn giá trị trạng thái hiện tại.
+      if(!statusCatalog.has('21'))throw new Error('Thiếu mã trạng thái 21 trong danh mục');
+      // Đối chiếu trạng thái vừa đọc chỉ để chống cập nhật đồng thời, kể cả NULL.
+      // Nếu đã có ID 21 nhưng thiếu lịch sử, lần quét này vẫn được phép bổ sung lịch sử.
+      // Dùng cùng thời điểm quét theo giờ Việt Nam cho cả hai bảng.
+      const timestamp=nowVN_ISO();
+      const [datePart,timePart]=timestamp.split('T');
+      const [year,month,day]=datePart.split('-');
+      const ngayCheckDon=`${day}-${month}-${year} ${timePart.slice(0,5)}`;
+      const changed=await sbPatch(TABLE_DON,{id:`eq.${row.id}`,ma_hd:`eq.${ma}`,ma_vd:`eq.${code}`,id_trang_thai:row.id_trang_thai===null?'is.null':`eq.${row.id_trang_thai}`},{id_trang_thai:'21',ngay_check_don:ngayCheckDon});
+      if(changed.length!==1)throw new Error('Đơn đã thay đổi hoặc không có quyền cập nhật');
+      if(!packedRows.length){
+        rememberPending(ma,{next:'21',nv:idNv,timestamp});
+        try{await insertHistory(ma,'21',idNv,timestamp);}
+        catch(e){
+          // Khóa chính ma_hd + id_trang_thai tránh ghi trùng khi quét lại.
+          if(e?.code!=='23505')throw new Error('Đã cập nhật ID 21 nhưng chưa lưu lịch sử giao_hang: '+(e.message||e));
+        }
+        const verified=await sbSelect(PACK_HISTORY_VIEW,{ma_hd:`eq.${ma}`,id_trang_thai:'eq.21',limit:1},'ma_hd');
+        if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
+        clearPending(ma);
+      }
       renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markScanned(code);
     }
   }catch(e){setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
