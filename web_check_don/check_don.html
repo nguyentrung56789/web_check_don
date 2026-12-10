@@ -1,6 +1,11 @@
 
 
 
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -934,17 +939,26 @@ const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
 }
+// ID nội bộ (text); không trùng các ID vận đơn KiotViet.
+const INTERNAL_STATUS = Object.freeze({CHECKED:'16', SHIPPING:'17', DELIVERED:'18', RETURNED:'19', CANCELLED:'20', PACKED:'21'});
+// Chỉ chuyển các mã cũ có số 0 đứng trước; không đổi ID KiotViet 1–12, 15.
+const LEGACY_STATUS = Object.freeze({'01':'16','02':'17','03':'18','04':'19','05':'20','06':'21'});
 let STATUS_CATALOG = [];
 async function loadStatusCatalog(){
   const {data,error}=await supa.from('giao_hang_trang_thai').select('id_trang_thai,trang_thai').order('id_trang_thai');
   if(error) throw error;
-  STATUS_CATALOG = (data||[]).map(x=>[String(x.id_trang_thai),String(x.trang_thai)]);
+  STATUS_CATALOG = (data||[]).map(x=>[String(x.id_trang_thai),String(x.trang_thai)]).sort((a,b)=>Number(a[0])-Number(b[0]));
 }
-function statusId(label){
-  if(!label) return null;
-  const entry=STATUS_CATALOG.find(([id,name])=>id===label||vnFold(name)===vnFold(label));
-  if(!entry) throw new Error('Không tìm thấy mã trạng thái: '+label);
-  return entry[0];
+function statusId(value){
+  const code = String(value ?? '').trim();
+  if(!code) return null;
+  if(!STATUS_CATALOG.some(([id])=>id===code)) throw new Error('Không tìm thấy mã trạng thái: '+code);
+  return code;
+}
+function statusOptionLabel(id,name){
+  // Phân biệt hai nhóm khi tên giống nhau; giá trị option vẫn là ID chính xác.
+  const duplicate = STATUS_CATALOG.filter(([,label])=>vnFold(label)===vnFold(name)).length > 1;
+  return duplicate ? `${name} (${Number(id)>=16?'Nội bộ':'KiotViet'} - ${id})` : name;
 }
 function statusLabel(row){
   const id = String(row?.id_trang_thai ?? '').trim();
@@ -1018,7 +1032,7 @@ const __ACCESS_OK__ = true;
 
 /* filter trạng thái theo don_hang.id_trang_thai */
 const STATUS_FILTER_KEY = 'dh_filter_status';
-let FILTER_STATUS = ''; // mã text, ví dụ '01'
+let FILTER_STATUS = ''; // mã text, ví dụ '16'
 function loadStatusFilter(){ try{ FILTER_STATUS = localStorage.getItem(STATUS_FILTER_KEY) || ''; }catch{} }
 function saveStatusFilter(){ try{ localStorage.setItem(STATUS_FILTER_KEY, FILTER_STATUS); }catch{} }
 function normStatus(s){ return (s==null ? '' : String(s).trim().toLowerCase()); }
@@ -1336,7 +1350,7 @@ async function checkAndOpenByScan(code){
       .maybeSingle();
 
     if(detailError) throw detailError;
-    if (detail?.id_trang_thai === '05') {
+    if (['6', INTERNAL_STATUS.CANCELLED].includes(String(detail?.id_trang_thai ?? ''))) {
       showSlideBanner('⚠️ Đơn hàng này đã bị hủy — không thể mở chi tiết.', 'err');
       setScanMsg('err', 'Đơn hàng đã hủy');
       return;
@@ -1377,12 +1391,12 @@ function getWebhookUrl(){
 }
 /* ================== TRẠNG THÁI + NÚT "ĐÃ GIAO" ================== */
 function statusClass(val){
-  const s = vnFold(STATUS_CATALOG.find(([id]) => id === String(val ?? '').trim())?.[1] || val || '');
+  const s = String(val ?? '').trim();
 
-  if (s === vnFold('Đã hủy') || s === vnFold('Đã chuyển hoàn')) return 'st-return';
-  if (s === vnFold('Đã đóng hàng') || s === vnFold('Đã kiểm đơn')) return 'st-checked';
-  if (s === vnFold('Đang giao hàng')) return 'st-shipping';
-  if (s === vnFold('Giao thành công')) return 'st-success';
+  if (['5','6',INTERNAL_STATUS.CANCELLED,INTERNAL_STATUS.RETURNED].includes(s)) return 'st-return';
+  if ([INTERNAL_STATUS.PACKED,INTERNAL_STATUS.CHECKED].includes(s)) return 'st-checked';
+  if (['2',INTERNAL_STATUS.SHIPPING].includes(s)) return 'st-shipping';
+  if (['3',INTERNAL_STATUS.DELIVERED].includes(s)) return 'st-success';
 
   return 'st-empty';
 }
@@ -1393,7 +1407,7 @@ function renderStatusCell(ma, val){
 
   // Trong từng đơn KHÔNG có "Tất cả" vì "Tất cả" chỉ dùng cho bộ lọc phía trên.
   // Dòng chưa có trạng thái sẽ hiện "—", bấm vào để chọn trạng thái.
-  const statuses = [['', '—'], ...STATUS_CATALOG.map(([id,name])=>[id,name])];
+  const statuses = [['', '—'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
 
   const options = statuses.map(([value, label]) => {
     const selected = value === raw ? ' selected' : '';
@@ -1433,7 +1447,7 @@ async function saveStatusWithHistory(ma_hd, newStatus){
   const duplicate=code!==null && await existsHistory();
   const nowVN=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
   const patch={id_trang_thai:code};
-  if(code==='03'){
+  if(code===INTERNAL_STATUS.DELIVERED){
     patch.ngay_giao_thanh_cong=nowVN.slice(0,10);
     patch.nv_giao_hang=ma_nv;
   }
@@ -1522,7 +1536,7 @@ async function markDaGiao(ma_hd, btnEl){
   if (btnEl){ btnEl.disabled = true; btnEl.textContent = 'Đang cập nhật…'; }
 
   try{
-    const result = await saveStatusWithHistory(ma_hd, '03');
+    const result = await saveStatusWithHistory(ma_hd, INTERNAL_STATUS.DELIVERED);
 
     if (typeof window.updateRowFromRecord === 'function') {
       const viewRow = await readOrderFromView(ma_hd);
@@ -1533,11 +1547,11 @@ async function markDaGiao(ma_hd, btnEl){
     if (btnEl){ btnEl.style.display = 'none'; }
 
     const confirmed = await readOrderFromView(ma_hd);
-    if (confirmed?.id_trang_thai !== statusId('Giao thành công')) {
+    if (String(confirmed?.id_trang_thai ?? '') !== INTERNAL_STATUS.DELIVERED) {
       showSlideBanner('⚠️ Chưa xác nhận được trạng thái giao thành công từ don_hang.', 'err');
       return;
     }
-    showSlideBanner(result.duplicate ? 'ℹ️ Trạng thái 03 đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.' : '✅ Đã cập nhật: Giao thành công và lưu lịch sử', 'ok');
+    showSlideBanner(result.duplicate ? 'ℹ️ Trạng thái 18 đã tồn tại trong giao_hang, không thêm trùng. Đã cập nhật đơn hàng.' : '✅ Đã cập nhật: Giao thành công và lưu lịch sử', 'ok');
     try{
       if (typeof pushNotify === 'function'){
         pushNotify(`✅ Đơn ${ma_hd} → Giao thành công • NV: ${nv_id}`);
@@ -1800,12 +1814,16 @@ function renderStatusFilterOptions(statusList){
   if (!sel) return;
 
   // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
-  const fixedStatuses = [['', 'Tất cả'], ...STATUS_CATALOG.map(([id,name])=>[id,name])];
+  const fixedStatuses = [['', 'Tất cả'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
 
-  // Chuyển bộ lọc đã lưu ở phiên bản cũ (tên) sang mã trạng thái.
+  // Khôi phục bộ lọc theo ID; chỉ chuyển mã cũ dạng 01–06.
   const fold = value => vnFold(value).replace(/đ/g,'d');
   const stored = String(FILTER_STATUS || '').trim();
-  FILTER_STATUS = fixedStatuses.find(([id,name]) => id === stored || fold(name) === fold(stored))?.[0] || '';
+  const migrated = LEGACY_STATUS[stored] || stored;
+  const exact = fixedStatuses.find(([id]) => id === migrated);
+  // Bộ lọc đời cũ lưu tên trước khi có nhóm KiotViet: ưu tiên mã nội bộ.
+  const byName = STATUS_CATALOG.filter(([,name]) => fold(name) === fold(stored));
+  FILTER_STATUS = exact?.[0] ?? byName.find(([id])=>Object.values(INTERNAL_STATUS).includes(id))?.[0] ?? (byName.length===1?byName[0][0]:'');
   saveStatusFilter();
 
   sel.innerHTML = fixedStatuses
@@ -2467,4 +2485,6 @@ window.addEventListener('message', (ev) => {
 </script>
 </body>
 </html>
+
+
 
