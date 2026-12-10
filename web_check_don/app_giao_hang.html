@@ -1,7 +1,5 @@
 
 
-
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -617,7 +615,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-10-status-16-21-packing';
+window.APP_GIAO_HANG_BUILD = '2026-12-10-don-hang-ma-vd-only';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -767,12 +765,11 @@ const supabaseReady = (async () => {
 });
 
 /* ===== Cấu hình động từ cod_config.js ===== */
-const KEY_VD        = CFG.keyColVD   || CFG.keyCol   || 'ma_vd';
-const KEY_DON_HD    = CFG.keyColHD   || 'ma_hd';
+const KEY_VD        = 'ma_vd'; // Luôn tìm mã vận đơn trong don_hang.ma_vd
+const KEY_DON_HD    = 'ma_hd';
 const KEY_KH        = CFG.keyColKH   || 'ma_kh';
 const DATE_COL      = CFG.dateCol    || 'ngay_chuan_bi_don';
-const TABLE_VD_KIOT = CFG.tableVD    || (CFG.table && CFG.table.vd) || 'don_hang_kiot_cod';
-const TABLE_DON     = CFG.tableHD    || (CFG.table && CFG.table.hd) || 'don_hang';
+const TABLE_DON     = 'don_hang'; // Không dùng bảng COD hoặc bảng thay thế từ cấu hình
 const TABLE_CT      = CFG.tableCT    || (CFG.table && CFG.table.ct) || 'don_hang_chitiet';
 
 /* ===== Helpers ===== */
@@ -1252,11 +1249,12 @@ async function doSaveByMode(codeScanned){
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
       if(next==='18')window.__openCheckinByMaHd?.(code);
     }else{
-      const vdRows=await sbSelect(TABLE_VD_KIOT,{[KEY_VD]:`eq.${code}`,limit:2},`${KEY_VD},${KEY_DON_HD}`);
-      if(vdRows.length!==1)throw new Error(vdRows.length?'Mã vận đơn bị trùng':'Không tìm thấy vận đơn');
-      const vd=vdRows[0],ma=safeTrim(vd[KEY_DON_HD]);
+      // Tìm trực tiếp vận đơn trong don_hang; dùng chính bản ghi tìm được để cập nhật.
+      const vdRows=await sbSelect(TABLE_DON,{[KEY_VD]:`eq.${code}`,limit:2},`id,${KEY_DON_HD},${KEY_VD},id_trang_thai`);
+      if(vdRows.length!==1)throw new Error(vdRows.length?'Mã vận đơn bị trùng trong don_hang':'Không tìm thấy mã vận đơn '+code+' trong don_hang');
+      const row=vdRows[0],ma=safeTrim(row[KEY_DON_HD]);
       if(!ma)throw new Error('Vận đơn chưa có mã hóa đơn');
-      const row=await loadOrder(ma);await saveHistoryPending(ma,row,idNv);
+      await saveHistoryPending(ma,row,idNv);
       const cur=safeTrim(row.id_trang_thai);
       if(cur==='18'){renderStatus(statusName(cur));setInfo('ok','Đã giao hàng rồi');showSlide('ĐÃ GIAO HÀNG RỒI','ok');markScanned(code);return;}
       if(cur==='21'){
