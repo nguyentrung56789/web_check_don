@@ -1,3 +1,7 @@
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -279,9 +283,9 @@
 
             <select id="statusFilter">
               <option value="">Tất cả</option>
-              <option>Đã kiểm đơn</option>
-              <option>Đang giao hàng</option>
-              <option>Giao thành công</option>
+              <option value="16">Đã kiểm đơn</option>
+              <option value="17">Đang giao hàng</option>
+              <option value="18">Giao thành công</option>
             </select>
           </div>
         </div>
@@ -613,7 +617,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-03-status-history-v3-id-nv';
+window.APP_GIAO_HANG_BUILD = '2026-12-10-status-16-21-packing';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1166,9 +1170,9 @@ async function loadStatusCatalog(){
 }
 function statusName(id){const k=safeTrim(id);return statusCatalog.get(k)||(k?'Mã '+k:'Chưa có trạng thái');}
 function nextStatusNew(cur){
-  if(cur==='02') return '03';
-  if(cur==='03'||cur==='04'||cur==='05') return null;
-  if(cur==='01') return '02';
+  if(cur==='17') return '18';
+  if(cur==='18'||cur==='19'||cur==='20') return null;
+  if(cur==='16') return '17';
   return null;
 }
 function currentEmployee(){
@@ -1234,34 +1238,35 @@ async function doSaveByMode(codeScanned){
       if(!next){
         renderStatus(statusName(cur));
         let message;
-        if(cur==='03') message=`Hóa đơn số ${code} đã giao hàng rồi`;
-        else if(cur==='04'||cur==='05') message=`Hóa đơn số ${code} ${statusName(cur).toLowerCase()} — không thể giao hàng`;
-        else if(cur==='06') message=`Hóa đơn số ${code} đã đóng hàng nhưng không ở trạng thái 01 (Đã kiểm đơn) — không thể đi giao`;
+        if(cur==='18') message=`Hóa đơn số ${code} đã giao hàng rồi`;
+        else if(cur==='19'||cur==='20') message=`Hóa đơn số ${code} ${statusName(cur).toLowerCase()} — không thể giao hàng`;
+        else if(cur==='21') message=`Hóa đơn số ${code} đã đóng hàng nhưng không ở trạng thái 16 (Đã kiểm đơn) — không thể đi giao`;
         else message=`Hóa đơn số ${code} chưa kiểm đơn`;
-        setInfo(cur==='03'?'ok':'err',message);
-        showSlide(message,cur==='03'?'ok':'warn',5000);
-        if(cur!=='03')vibrate([60,40,60]);
+        setInfo(cur==='18'?'ok':'err',message);
+        showSlide(message,cur==='18'?'ok':'warn',5000);
+        if(cur!=='18')vibrate([60,40,60]);
         markScanned(code);
         return;
       }
       await updateAndLog(code,row,next,idNv);
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
-      if(next==='03')window.__openCheckinByMaHd?.(code);
+      if(next==='18')window.__openCheckinByMaHd?.(code);
     }else{
-      const vdRows=await sbSelect(TABLE_VD_KIOT,{[KEY_VD]:`eq.${code}`,limit:2},`${KEY_VD},${KEY_DON_HD},ngay_dong_hang`);
+      const vdRows=await sbSelect(TABLE_VD_KIOT,{[KEY_VD]:`eq.${code}`,limit:2},`${KEY_VD},${KEY_DON_HD}`);
       if(vdRows.length!==1)throw new Error(vdRows.length?'Mã vận đơn bị trùng':'Không tìm thấy vận đơn');
       const vd=vdRows[0],ma=safeTrim(vd[KEY_DON_HD]);
       if(!ma)throw new Error('Vận đơn chưa có mã hóa đơn');
-      if(vd.ngay_dong_hang){renderStatus(statusName('06'));setInfo('ok',`Đơn này đã đóng hàng lúc ${vd.ngay_dong_hang}`);showSlide('ĐƠN NÀY ĐÃ ĐÓNG HÀNG','ok');markScanned(code);return;}
       const row=await loadOrder(ma);await saveHistoryPending(ma,row,idNv);
       const cur=safeTrim(row.id_trang_thai);
-      if(cur==='03'){renderStatus(statusName(cur));setInfo('ok','Đã giao hàng rồi');showSlide('ĐÃ GIAO HÀNG RỒI','ok');markScanned(code);return;}
-      if(cur!=='01'&&cur!=='06')throw new Error('Cần đã kiểm đơn trước khi đóng hàng');
-      const nowText=nowVN_ddmmyyyy_hhmm();
-      if(cur!=='06')await updateAndLog(ma,row,'06',idNv,{ngay_dong_hang:nowText,nv_dong_hang:nv,ngay_check_don:nowText,nv_check_don:nv});
-      const changed=await sbPatch(TABLE_VD_KIOT,{[KEY_VD]:`eq.${code}`},{ngay_dong_hang:nowText});
-      if(changed.length!==1)throw new Error('Chưa xác nhận cập nhật ngày đóng hàng vận đơn. Quét lại để kiểm tra.');
-      renderStatus(statusName('06'));setInfo('ok','✔ '+statusName('06'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markScanned(code);
+      if(cur==='18'){renderStatus(statusName(cur));setInfo('ok','Đã giao hàng rồi');showSlide('ĐÃ GIAO HÀNG RỒI','ok');markScanned(code);return;}
+      if(cur==='21'){
+        renderStatus(statusName(cur));setInfo('ok','Đơn này đã đóng hàng');showSlide('ĐƠN NÀY ĐÃ ĐÓNG HÀNG','ok');markScanned(code);return;
+      }
+      if(cur!=='16')throw new Error('Cần đã kiểm đơn (16) trước khi đóng hàng');
+      // Chỉ đổi trạng thái và lưu nhân viên đóng hàng; không ghi đè thông tin kiểm đơn.
+      // Thời gian đóng hàng được lưu trong giao_hang.ngay_trang_thai.
+      await updateAndLog(ma,row,'21',idNv,{nv_dong_hang:nv});
+      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markScanned(code);
     }
   }catch(e){setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
   finally{savingDelivery=false;if(save)save.disabled=false;}
@@ -1446,8 +1451,8 @@ async function setDefaultStatusFilter(){
   if(!statusFilter)return;
   await loadStatusCatalog();
   statusFilter.replaceChildren(new Option('Tất cả',''));
-  for(const id of ['01','02','03']) if(statusCatalog.has(id)) statusFilter.add(new Option(statusName(id),id));
-  statusFilter.value='02';
+  for(const id of ['16','17','18']) if(statusCatalog.has(id)) statusFilter.add(new Option(statusName(id),id));
+  statusFilter.value='17';
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
 tabOrders?.addEventListener('click',async()=>{try{await setDefaultStatusFilter();CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}});
@@ -1627,3 +1632,6 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
+
