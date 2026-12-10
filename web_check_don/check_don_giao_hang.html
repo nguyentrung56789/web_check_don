@@ -1,3 +1,9 @@
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -255,6 +261,9 @@ tr.show-spin .kiem-input::-webkit-inner-spin-button{
 const CFG_CACHE_KEY='cod_cfg_cache_v2';
 const EMP_TABLE='kv_nhan_vien';
 const EMP_NAME_COL='ten_nv';
+// Mã nội bộ mới; '01' chỉ dùng để khôi phục đơn lưu dở từ bản cũ.
+const STATUS_CHECKED='16';
+const LEGACY_CHECKED='01';
 let EMP_ID_COL=null;
 
 /* ===== Helpers ===== */
@@ -647,37 +656,39 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     .select('id,id_trang_thai').eq('ma_hd',ma_hd).single();
   if(orderError) throw orderError;
   const cur=String(order.id_trang_thai??'').trim();
-  if(cur && cur!=='01') throw new Error('Đơn đã có trạng thái '+cur+'. Không ghi đè về Đã kiểm đơn.');
+  if(cur && cur!==STATUS_CHECKED && cur!==LEGACY_CHECKED) throw new Error('Đơn đã có trạng thái '+cur+'. Không ghi đè về Đã kiểm đơn.');
   const {data:history,error:historyError}=await supa.from('sql_giao_hang')
     .select('id_trang_thai').eq('ma_hd',ma_hd).maybeSingle();
   if(historyError) throw historyError;
-  if(history && history.id_trang_thai!=='01') throw new Error('Đơn đã có lịch sử trạng thái cao hơn 01.');
+  const historyCode=String(history?.id_trang_thai??'').trim();
+  if(history && historyCode!==STATUS_CHECKED && historyCode!==LEGACY_CHECKED)
+    throw new Error('Đơn đã có lịch sử trạng thái '+historyCode+'. Không ghi đè về Đã kiểm đơn (16).');
   const lineResults=await Promise.all(states.map(s=>
     supa.from('don_hang_chitiet').update({so_luong_kiem:s.kiem})
       .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
   ));
   for(const r of lineResults){if(r.error) throw r.error; if(r.data?.length!==1) throw new Error('Không xác nhận được cập nhật đúng một dòng hàng.');}
-  const upd={id_trang_thai:'01'};
+  const upd={id_trang_thai:STATUS_CHECKED};
   // Giữ chức năng phân công giao hàng riêng, nếu đã chọn nhân viên.
   if(nvShipName) upd.nv_giao_hang=nvShipName;
   let q=supa.from('don_hang').update(upd).eq('id',order.id);
   q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
-  const {data,error}=await q.select('ma_hd');
+  const {data,error}=await q.select('ma_hd,id_trang_thai');
   if(error) throw error;
-  if(data?.length!==1) throw new Error('Đơn hàng đã thay đổi hoặc không có quyền cập nhật.');
-  // Ghi lịch sử nếu chưa có mã 01; cho phép thử lại khi lần trước chỉ lưu don_hang.
-  if(!history){
+  if(data?.length!==1 || String(data[0].id_trang_thai)!==STATUS_CHECKED) throw new Error('Chưa xác nhận được cập nhật trạng thái 16. Đơn đã thay đổi hoặc không có quyền cập nhật.');
+  // Ghi lịch sử mã 16 nếu chưa có, kể cả đơn lưu dở ở mã 01.
+  if(historyCode!==STATUS_CHECKED){
     const {error:logError}=await supa.from('giao_hang').insert({
-      ma_hd,id_trang_thai:'01',ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
+      ma_hd,id_trang_thai:STATUS_CHECKED,ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
     });
-    if(logError){
+    if(logError && logError.code!=='23505'){
       console.error('[giao_hang INSERT]',logError);
-      throw new Error('Đã lưu trạng thái đơn nhưng chưa lưu lịch sử kiểm đơn. '+(logError.code==='42501'?'Kiểm tra RLS cho mã 01.':'Vui lòng kiểm tra lại và thử xác nhận.'));
+      throw new Error('Đã lưu trạng thái đơn nhưng chưa lưu lịch sử kiểm đơn. '+(logError.code==='42501'?'Kiểm tra RLS cho mã 16.':(logError.message||'Vui lòng kiểm tra lại và thử xác nhận.')));
     }
   }
   // Kiểm chứng lịch sử đã tồn tại trước khi báo thành công.
   const {data:verified,error:verifyError}=await supa.from('giao_hang')
-    .select('ma_hd,id_trang_thai').eq('ma_hd',ma_hd).eq('id_trang_thai','01').limit(1);
+    .select('ma_hd,id_trang_thai').eq('ma_hd',ma_hd).eq('id_trang_thai',STATUS_CHECKED).limit(1);
   if(verifyError) throw verifyError;
   if(!verified?.length) throw new Error('Chưa đọc được lịch sử kiểm đơn. Kiểm tra quyền SELECT của giao_hang.');
   return employee;
@@ -862,5 +873,7 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
 
 
