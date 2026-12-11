@@ -1,3 +1,13 @@
+
+
+
+
+
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -246,11 +256,11 @@
         type="button"
         data-phan-quyen
         data-id-chucnang="donghang"
-        data-url="./Quan_ly_cod.html"
+        data-url="./don_dong_hang.html"
       >
         <span class="permission-icon">📦</span>
         <span class="permission-name">
-          Đóng hàng COD
+          Đơn đóng hàng
         </span>
       </button>
 
@@ -431,12 +441,12 @@
             '.permission-name'
           );
 
-        if (
-          nameElement &&
-          quyen?.ten_chucnang
-        ) {
-          nameElement.textContent =
-            quyen.ten_chucnang;
+        if (nameElement) {
+          if (idChucNang === 'donghang') {
+            nameElement.textContent = 'Đơn đóng hàng';
+          } else if (quyen?.ten_chucnang) {
+            nameElement.textContent = quyen.ten_chucnang;
+          }
         }
 
         if (allowed) {
@@ -579,3 +589,6 @@
   </script>
 </body>
 </html>
+
+
+
