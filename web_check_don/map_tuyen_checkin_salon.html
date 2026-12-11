@@ -1,3 +1,8 @@
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -863,7 +868,13 @@ $('form').onsubmit=async e=>{
 
     const { data: changed, error } = await supabase
       .from("nv_checkin_khach_hang")
-      .update({ con_hoat_dong: false })
+      .update({
+        con_hoat_dong: false,
+        ngay_huy_hoat_dong: new Date().toLocaleString('sv-SE', {
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }).replace(' ', 'T'),
+        ma_nv_huy_hoat_dong: currentMaNV
+      })
       .eq("ma_kh", stopId)
       .select("ma_kh");
 
@@ -1296,3 +1307,6 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
+
+
+
