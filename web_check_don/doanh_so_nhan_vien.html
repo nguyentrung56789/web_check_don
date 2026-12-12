@@ -1,3 +1,7 @@
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -5,6 +9,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Sheet hóa đơn</title>
 
+  <script src="./js/internal_key.js"></script>
+  <script src="./js/cod_config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./js/check_login.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- Lịch chọn ngày -->
@@ -135,6 +143,8 @@
     }
 
     .multi.open .multi-panel { display: block; }
+    .multi-btn:disabled { background: #e5e7eb; color: #374151; cursor: not-allowed; opacity: 1; }
+    .multi-btn:disabled::after { content: ' 🔒'; }
 
     .multi-item {
       display: flex;
@@ -302,7 +312,7 @@
     <div class="field">
       <label>Nhân viên</label>
       <div id="maNvMulti" class="multi">
-        <button type="button" id="maNvBtn" class="multi-btn">Tất cả nhân viên</button>
+        <button type="button" id="maNvBtn" class="multi-btn" disabled>Đang kiểm tra quyền...</button>
         <div id="maNvPanel" class="multi-panel"></div>
       </div>
     </div>
@@ -333,12 +343,12 @@
 
     <div class="field">
       <label>&nbsp;</label>
-      <button type="button" id="btnLoadAll" class="btn">Load all</button>
+      <button type="button" id="btnLoadAll" class="btn" disabled>Load all</button>
     </div>
 
     <div class="field">
       <label>&nbsp;</label>
-      <button type="button" id="btnExportExcel" class="btn btn-excel">Xuất Excel</button>
+      <button type="button" id="btnExportExcel" class="btn btn-excel" disabled>Xuất Excel</button>
     </div>
 
     <div id="status" class="status">Đang tải dữ liệu...</div>
@@ -389,6 +399,11 @@
   let sortKey = '';
   let sortDir = 'asc';
   let searchTimer = null;
+  let currentUser = null;
+  let currentStaffId = '';
+  let currentStaffName = '';
+  let isAdmin = false;
+  let permissionReady = false;
 
   const selectedMaNv = new Set();
   const mapMaNvTen = new Map();
@@ -552,6 +567,15 @@
   function updateMaNvButton() {
     const btn = document.getElementById('maNvBtn');
 
+    btn.disabled = !(permissionReady && isAdmin);
+    if (!permissionReady || !isAdmin) {
+      btn.textContent = permissionReady ? currentStaffName : 'Đang kiểm tra quyền...';
+      btn.title = 'Chỉ được xem doanh số của nhân viên đang đăng nhập';
+      document.getElementById('maNvMulti').classList.remove('open');
+      return;
+    }
+    btn.title = 'Chọn nhân viên để lọc';
+
     if (selectedMaNv.size === 0) {
       btn.textContent = 'Tất cả nhân viên';
       return;
@@ -571,13 +595,26 @@
 
   function renderNhanVienFilter(rows) {
     const panel = document.getElementById('maNvPanel');
+    if (!permissionReady || !isAdmin) {
+      selectedMaNv.clear();
+      mapMaNvTen.clear();
+      if (permissionReady && currentStaffId) {
+        selectedMaNv.add(currentStaffId);
+        mapMaNvTen.set(currentStaffId, currentStaffName);
+      }
+      panel.replaceChildren();
+      document.getElementById('maNvMulti').classList.remove('open');
+      document.getElementById('maNvBtn').disabled = true;
+      updateMaNvButton();
+      return;
+    }
     const oldSelected = new Set(selectedMaNv);
     const mapNv = new Map();
 
     mapMaNvTen.clear();
 
     for (const row of rows) {
-      const maNv = text(row.ma_nv).trim();
+      const maNv = normalizeStaffId(row.ma_nv);
       const tenNv = text(row.nv_ban).trim();
 
       if (!maNv) continue;
@@ -596,18 +633,20 @@
       const label = document.createElement('label');
       label.className = 'multi-item';
 
-      const checked = oldSelected.has(maNv) ? 'checked' : '';
-      const textShow = tenNv ? `${maNv} - ${tenNv}` : maNv;
-
-      label.innerHTML = `
-        <input type="checkbox" class="ma-nv-check" value="${maNv}" ${checked}>
-        <span>${textShow}</span>
-      `;
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'ma-nv-check';
+      cb.value = maNv;
+      cb.checked = oldSelected.has(maNv);
+      const name = document.createElement('span');
+      name.textContent = tenNv ? `${maNv} - ${tenNv}` : maNv;
+      label.append(cb, name);
 
       panel.appendChild(label);
     }
 
     document.getElementById('checkAllNv').addEventListener('change', function () {
+      if (!permissionReady || !isAdmin) return;
       selectedMaNv.clear();
 
       document.querySelectorAll('.ma-nv-check').forEach(cb => {
@@ -621,6 +660,7 @@
 
     document.querySelectorAll('.ma-nv-check').forEach(cb => {
       cb.addEventListener('change', function () {
+        if (!permissionReady || !isAdmin) return;
         if (this.checked) {
           selectedMaNv.add(this.value);
           document.getElementById('checkAllNv').checked = false;
@@ -665,6 +705,12 @@
       `Tổng tiền thu: ${money(tongTienThu)}`;
   }
 
+  // Luôn kiểm tra phạm vi nhân viên, độc lập với giá trị dropdown.
+  function rowInEmployeeScope(row) {
+    return permissionReady && (isAdmin === true ||
+      (currentStaffId !== '' && normalizeStaffId(row.ma_nv) === currentStaffId));
+  }
+
   function applyFilter() {
     const thuongHieuFilter = document.getElementById('filterThuongHieu').value;
     const fromNgayThu = dateInputToNumber(document.getElementById('fromNgayThu').value);
@@ -672,11 +718,12 @@
     const search = text(document.getElementById('searchInput').value).toLowerCase().trim();
 
     filteredRows = allRows.filter(row => {
-      const maNv = text(row.ma_nv).trim();
+      const maNv = normalizeStaffId(row.ma_nv);
       const thuongHieu = text(row.thuong_hieu).toUpperCase();
       const ngayThu = ngayThuToNumber(row.ngay_thu);
 
-      const matchNv = selectedMaNv.size === 0 || selectedMaNv.has(maNv);
+      const matchNv = rowInEmployeeScope(row) &&
+        (!isAdmin || selectedMaNv.size === 0 || selectedMaNv.has(maNv));
       const coDQ = thuongHieu.includes('DQ');
 
       let matchThuongHieu = true;
@@ -699,7 +746,7 @@
   }
 
   function renderCurrentPage() {
-    let rows = [...filteredRows];
+    let rows = filteredRows.filter(rowInEmployeeScope);
 
     if (sortKey) {
       const col = columns.find(c => c.key === sortKey);
@@ -745,17 +792,94 @@
       `Hiển thị ${pageRowsCount} dòng / ${total} dòng sau lọc`;
   }
 
-  async function getConfig() {
+  async function getInvoiceConfig() {
     if (cfg) return cfg;
-
-    const cfgRes = await fetch('/api/getConfig');
-    cfg = await cfgRes.json();
-
+    let url = '', anon = '';
+    try {
+      const res = await fetch('/api/getConfig', {
+        headers: { 'x-internal-key': window.getInternalKey ? window.getInternalKey() : '' }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        url = data.url || '';
+        anon = data.anon || data.key || '';
+      }
+    } catch (err) { console.warn('Không lấy được cấu hình trực tiếp:', err); }
+    if ((!url || !anon) && window.configReady) {
+      await window.configReady;
+      if (typeof window.getConfig === 'function') {
+        url = url || window.getConfig('url');
+        anon = anon || window.getConfig('anon');
+      }
+    }
+    if (typeof url !== 'string' || typeof anon !== 'string' || !url || !anon) {
+      throw new Error('Không lấy được cấu hình Supabase.');
+    }
+    cfg = { url: url.replace(/\/+$/, ''), anon };
     return cfg;
   }
 
+  function normalizeStaffId(value) {
+    return String(value ?? '').trim().replace(/\.0$/, '');
+  }
+
+  async function initInvoicePermission() {
+    if (typeof window.checkLogin !== 'function') throw new Error('Không tìm thấy check_login.js');
+    currentUser = await window.checkLogin();
+    if (!currentUser) {
+      window.location.replace('./login.html');
+      return false;
+    }
+    // Dùng mã nội bộ đã xác thực để tra cứu đúng nhân viên và quyền Admin.
+    const maNv = String(currentUser.ma_nv ?? '').trim();
+    if (!maNv) throw new Error('Không xác định được mã nhân viên đăng nhập.');
+    const config = await getInvoiceConfig();
+    const headers = { apikey: config.anon, Authorization: `Bearer ${config.anon}` };
+    async function readRows(table, params) {
+      const response = await fetch(`${config.url}/rest/v1/${table}?${new URLSearchParams(params)}`, {
+        headers, cache: 'no-store'
+      });
+      if (!response.ok) throw new Error(`Không đọc được ${table}: HTTP ${response.status}`);
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw new Error('Dữ liệu trả về không hợp lệ.');
+      return rows;
+    }
+    const staff = await readRows('kv_nhan_vien', {
+      select: 'ma_nv,id_nv,ten_nv', ma_nv: 'eq.' + maNv, limit: '2'
+    });
+    if (staff.length !== 1 || String(staff[0].ma_nv ?? '').trim() !== maNv) {
+      throw new Error('Không xác định được duy nhất một nhân viên.');
+    }
+    currentStaffId = normalizeStaffId(staff[0].id_nv);
+    currentStaffName = String(staff[0].ten_nv || currentUser.ten_nv || '').trim();
+    // Quyền admin thuộc main.html, không thuộc trang doanh_so_nhan_vien.html.
+    const permissions = await readRows('sql_phan_quyen_nhan_vien', {
+      select: 'ma_nv,id_chucnang,duong_dan,duoc_xem',
+      ma_nv: 'eq.' + maNv,
+      id_chucnang: 'eq.admin',
+      duong_dan: 'eq.main.html'
+    });
+    const adminRows = permissions.filter(p =>
+      String(p.ma_nv ?? '').trim() === maNv &&
+      p.id_chucnang === 'admin' && p.duong_dan === 'main.html'
+    );
+    // Chỉ mở toàn bộ dữ liệu nếu có đúng một bản ghi Admin được cấp quyền.
+    isAdmin = adminRows.length === 1 && adminRows[0].duoc_xem === true;
+    if (!isAdmin && !/^\d+$/.test(currentStaffId)) throw new Error('Nhân viên chưa có ID KiotViet hợp lệ.');
+    currentStaffName = currentStaffName || 'Nhân viên hiện tại';
+    permissionReady = true;
+    selectedMaNv.clear();
+    const btn = document.getElementById('maNvBtn');
+    btn.disabled = !isAdmin;
+    btn.title = isAdmin ? 'Chọn nhân viên để lọc' : 'Chỉ được xem hóa đơn của chính mình';
+    renderNhanVienFilter([]);
+    document.getElementById('btnLoadAll').disabled = false;
+    document.getElementById('btnExportExcel').disabled = false;
+    return true;
+  }
+
   async function loadAll() {
-    if (loading) return;
+    if (loading || !permissionReady || (!isAdmin && !currentStaffId)) return;
 
     const btnLoadAll = document.getElementById('btnLoadAll');
 
@@ -765,7 +889,7 @@
       allRows = [];
       document.getElementById('status').textContent = 'Đang tải dữ liệu...';
 
-      const config = await getConfig();
+      const config = await getInvoiceConfig();
       const selectCols = selectColumns.join(',');
       const pageSize = 1000;
       let offset = 0;
@@ -774,8 +898,15 @@
         document.getElementById('status').textContent =
           `Đang tải... ${allRows.length} dòng`;
 
+        const params = new URLSearchParams({
+          select: selectCols,
+          order: 'ngay_thu.desc,id.asc,ma_hh.asc,ma_pt.asc,id_dong_hh.asc,id_tien_thu.asc',
+          offset: String(offset), limit: String(pageSize)
+        });
+        // Nhân viên chỉ yêu cầu dữ liệu của mình ngay tại truy vấn REST.
+        if (!isAdmin) params.set('ma_nv', 'eq.' + currentStaffId);
         const res = await fetch(
-          `${config.url}/rest/v1/${TABLE_NAME}?select=${selectCols}&order=ngay_thu.desc&offset=${offset}&limit=${pageSize}`,
+          `${config.url}/rest/v1/${TABLE_NAME}?${params}`,
           {
             headers: {
               apikey: config.anon,
@@ -790,7 +921,7 @@
         }
 
         const rows = await res.json();
-        allRows = allRows.concat(rows);
+        allRows = allRows.concat(rows.filter(rowInEmployeeScope));
 
         if (rows.length < pageSize) break;
         offset += pageSize;
@@ -804,12 +935,12 @@
       alert('Không tải được dữ liệu: ' + err.message);
     } finally {
       loading = false;
-      btnLoadAll.disabled = false;
+      btnLoadAll.disabled = !permissionReady;
     }
   }
 
   function getExportRows() {
-    let rows = [...filteredRows];
+    let rows = filteredRows.filter(rowInEmployeeScope);
 
     if (sortKey) {
       const col = columns.find(c => c.key === sortKey);
@@ -840,6 +971,7 @@
   }
 
   function getSelectedNhanVienText() {
+    if (!isAdmin) return currentStaffName || 'Nhân viên hiện tại';
     if (selectedMaNv.size === 0) return 'Tất cả nhân viên';
 
     return Array.from(selectedMaNv).map(maNv => {
@@ -990,6 +1122,7 @@
   }
 
   document.getElementById('maNvBtn').addEventListener('click', function () {
+    if (!permissionReady || !isAdmin) return;
     document.getElementById('maNvMulti').classList.toggle('open');
   });
 
@@ -1051,8 +1184,27 @@
 
   initDatePickers();
   renderHeader();
-  loadAll();
+  (async function startInvoicePage() {
+    try {
+      if (await initInvoicePermission()) await loadAll();
+    } catch (err) {
+      permissionReady = false;
+      isAdmin = false;
+      allRows = [];
+      filteredRows = [];
+      document.getElementById('maNvBtn').disabled = true;
+      document.getElementById('btnLoadAll').disabled = true;
+      document.getElementById('btnExportExcel').disabled = true;
+      document.getElementById('maNvBtn').textContent = 'Không xác định được quyền';
+      renderCurrentPage();
+      document.getElementById('status').textContent = 'Không thể tải hóa đơn: ' + err.message;
+      console.error(err);
+    }
+  })();
 </script>
 
 </body>
 </html>
+
+
+
