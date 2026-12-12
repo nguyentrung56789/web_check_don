@@ -8,6 +8,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -655,10 +656,26 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     throw new Error('Thông tin kiểm hàng chưa hợp lệ.');
   if(new Set(states.map(s=>s.ma)).size!==states.length)
     throw new Error('Có mã hàng trùng trong chi tiết. Cần kiểm tra trước khi lưu.');
-  // Kiểm đơn không phụ thuộc vào mã vận đơn hay trạng thái giao hàng hiện tại.
+  // Không xét trạng thái hiện tại của đơn; chỉ kiểm tra lịch sử nếu có mã vận đơn.
   const {data:order,error:orderError}=await supa.from('don_hang')
-    .select('id').eq('ma_hd',ma_hd).single();
+    .select('id,ma_vd').eq('ma_hd',ma_hd).single();
   if(orderError) throw orderError;
+  if(!order) throw new Error('Không tìm thấy hóa đơn.');
+  if(String(order.ma_vd??'').trim()!==''){
+    const {data:allowedHistory,error:allowedError}=await supa.from('giao_hang')
+      .select('id_trang_thai').eq('ma_hd',ma_hd)
+      .in('id_trang_thai',['1','7','8']).limit(1);
+    if(allowedError){
+      const message='Không kiểm tra được lịch sử giao hàng: '+allowedError.message;
+      alert(message);
+      throw new Error(message);
+    }
+    if(!allowedHistory?.length){
+      const message='Đơn hàng có mã vận đơn nhưng chưa có lịch sử trạng thái 1, 7 hoặc 8. Không được phép xác nhận kiểm đơn!';
+      alert(message);
+      throw new Error(message);
+    }
+  }
   // Kiểm tra đúng lịch sử 16, không dùng trạng thái giao hàng mới nhất.
   const {data:history,error:historyError}=await supa.from('giao_hang')
     .select('ma_hd').eq('ma_hd',ma_hd).eq('id_trang_thai',STATUS_CHECKED).limit(1);
