@@ -4,6 +4,10 @@
 
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -261,9 +265,8 @@ tr.show-spin .kiem-input::-webkit-inner-spin-button{
 const CFG_CACHE_KEY='cod_cfg_cache_v2';
 const EMP_TABLE='kv_nhan_vien';
 const EMP_NAME_COL='ten_nv';
-// Mã nội bộ mới; '01' chỉ dùng để khôi phục đơn lưu dở từ bản cũ.
+// Mã trạng thái kiểm đơn nội bộ.
 const STATUS_CHECKED='16';
-const LEGACY_CHECKED='01';
 let EMP_ID_COL=null;
 
 /* ===== Helpers ===== */
@@ -652,17 +655,14 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     throw new Error('Thông tin kiểm hàng chưa hợp lệ.');
   if(new Set(states.map(s=>s.ma)).size!==states.length)
     throw new Error('Có mã hàng trùng trong chi tiết. Cần kiểm tra trước khi lưu.');
+  // Kiểm đơn không phụ thuộc vào mã vận đơn hay trạng thái giao hàng hiện tại.
   const {data:order,error:orderError}=await supa.from('don_hang')
-    .select('id,id_trang_thai').eq('ma_hd',ma_hd).single();
+    .select('id').eq('ma_hd',ma_hd).single();
   if(orderError) throw orderError;
-  const cur=String(order.id_trang_thai??'').trim();
-  if(cur && cur!==STATUS_CHECKED && cur!==LEGACY_CHECKED) throw new Error('Đơn đã có trạng thái '+cur+'. Không ghi đè về Đã kiểm đơn.');
-  const {data:history,error:historyError}=await supa.from('sql_giao_hang')
-    .select('id_trang_thai').eq('ma_hd',ma_hd).maybeSingle();
+  // Kiểm tra đúng lịch sử 16, không dùng trạng thái giao hàng mới nhất.
+  const {data:history,error:historyError}=await supa.from('giao_hang')
+    .select('ma_hd').eq('ma_hd',ma_hd).eq('id_trang_thai',STATUS_CHECKED).limit(1);
   if(historyError) throw historyError;
-  const historyCode=String(history?.id_trang_thai??'').trim();
-  if(history && historyCode!==STATUS_CHECKED && historyCode!==LEGACY_CHECKED)
-    throw new Error('Đơn đã có lịch sử trạng thái '+historyCode+'. Không ghi đè về Đã kiểm đơn (16).');
   const lineResults=await Promise.all(states.map(s=>
     supa.from('don_hang_chitiet').update({so_luong_kiem:s.kiem})
       .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
@@ -671,13 +671,12 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   const upd={id_trang_thai:STATUS_CHECKED};
   // Giữ chức năng phân công giao hàng riêng, nếu đã chọn nhân viên.
   if(nvShipName) upd.nv_giao_hang=nvShipName;
-  let q=supa.from('don_hang').update(upd).eq('id',order.id);
-  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
-  const {data,error}=await q.select('ma_hd,id_trang_thai');
+  const {data,error}=await supa.from('don_hang').update(upd)
+    .eq('id',order.id).select('ma_hd,id_trang_thai');
   if(error) throw error;
   if(data?.length!==1 || String(data[0].id_trang_thai)!==STATUS_CHECKED) throw new Error('Chưa xác nhận được cập nhật trạng thái 16. Đơn đã thay đổi hoặc không có quyền cập nhật.');
   // Ghi lịch sử mã 16 nếu chưa có, kể cả đơn lưu dở ở mã 01.
-  if(historyCode!==STATUS_CHECKED){
+  if(!history?.length){
     const {error:logError}=await supa.from('giao_hang').insert({
       ma_hd,id_trang_thai:STATUS_CHECKED,ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
     });
@@ -873,6 +872,8 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
 
 
 
