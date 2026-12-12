@@ -1,3 +1,9 @@
+
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -158,6 +164,10 @@
       background: linear-gradient(135deg, #fb7185, #fda4af);
     }
 
+    .btn-xemdoanhso {
+      background: linear-gradient(135deg, #38bdf8, #7dd3fc);
+    }
+
     .btn-nhanviencheckin {
       background: linear-gradient(135deg, #22c55e, #86efac);
     }
@@ -274,6 +284,21 @@
         <span class="permission-icon">🧮</span>
         <span class="permission-name">
           Tính doanh số nhân viên
+        </span>
+      </button>
+
+      <button
+        id="xemdoanhso"
+        class="permission-btn btn-xemdoanhso hidden"
+        type="button"
+        data-phan-quyen
+        data-id-chucnang="tinhdoanhso"
+        data-fixed-name="true"
+        data-url="./doanh_so_nhan_vien.html"
+      >
+        <span class="permission-icon">📊</span>
+        <span class="permission-name">
+          Xem doanh số
         </span>
       </button>
 
@@ -426,6 +451,7 @@
 
         if (
           nameElement &&
+          button.dataset.fixedName !== 'true' &&
           quyen?.ten_chucnang
         ) {
           nameElement.textContent =
@@ -629,3 +655,6 @@
   </script>
 </body>
 </html>
+
+
+
