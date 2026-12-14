@@ -1,5 +1,17 @@
 
 
+
+
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -895,14 +907,7 @@ function bindItemsUI(){
       try {
         const target = window.opener || window.parent;
         if (target && target !== window) {
-          const action = (nvShip && nvShip.length) ? 'ship' : 'confirm';
-          target.postMessage({
-            type: 'don-updated',
-            action,
-            ma_hd: getParam('ma_hd').trim(),
-            nv: action === 'ship' ? nvShip : nvConfirm,
-            status: 'Đã kiểm đơn'
-          }, location.origin);
+          // Chỉ yêu cầu form cha đóng form, không gửi sự kiện thông báo thành công.
           target.postMessage({ type: 'close-overlay' }, location.origin);
         }
       } catch (_) {}
@@ -957,4 +962,13 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
+
+
+
+
+
+
+
 
