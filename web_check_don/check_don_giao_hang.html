@@ -6,6 +6,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -71,6 +72,21 @@ input,button{
   border-color:#2dd4bf;
   box-shadow:0 0 0 2px rgba(45,212,191,.55),0 0 14px rgba(45,212,191,.45)
 }
+
+/* Nút sao chép mã hàng và dán mã vào ô quét */
+.scan-group{position:relative;flex:1;min-width:180px;display:flex}
+.scan-group #scanMH{width:100%;min-width:0;box-sizing:border-box;padding-right:52px}
+.clip-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--brand);background:transparent;border:0;
+  border-radius:8px;padding:0;cursor:pointer;flex-shrink:0;
+  width:32px;height:32px;
+}
+.clip-btn:hover,.clip-btn:focus-visible{background:var(--chip);color:var(--ok)}
+.clip-btn:focus-visible{outline:2px solid var(--brand)}
+.clip-btn.copied{color:var(--ok)}
+#btnPasteMH{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:34px}
+.ma-copy-wrap{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 
 .emp-group{display:flex;gap:8px;align-items:center;flex:1;min-width:320px}
 .btn-green{
@@ -217,7 +233,10 @@ tr.show-spin .kiem-input::-webkit-inner-spin-button{
       </div>
 
       <div class="row" style="margin-top:10px">
-        <input id="scanMH" class="grow" placeholder="Quét / nhập mã hàng (ma_h) rồi Enter…" />
+        <div class="scan-group">
+          <input id="scanMH" placeholder="Quét / nhập mã hàng (ma_h) rồi Enter…" />
+          <button type="button" id="btnPasteMH" class="clip-btn" title="Dán mã hàng" aria-label="Dán mã hàng"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-2M8 12h8M8 16h8"/></svg></button>
+        </div>
         <input id="searchMH" class="grow" placeholder="Tìm theo tên hàng…" />
       </div>
       <div class="hint" style="margin-top:6px">
@@ -542,7 +561,7 @@ async function loadOrderLines(){
 
       return `
         <tr data-ma="${esc(r.ma_h||'')}" data-qty="${qty}">
-          <td>${esc(r.ma_h||'')}</td>
+          <td><span class="ma-copy-wrap"><span>${esc(r.ma_h||'')}</span><button type="button" class="clip-btn btn-copy-ma" title="Sao chép mã hàng" aria-label="Sao chép mã hàng"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></span></td>
           <td>${esc(r.ten_h||'')}</td>
           <td class="right">${r.don_gia!=null?money(r.don_gia):''}</td>
           <td class="right">${qty}</td>
@@ -739,9 +758,60 @@ function callWebhookSilent(params){
 let IS_SUBMITTING = false;
 let SHIP_REQUESTED = false;
 
+/* ===== Clipboard ===== */
+async function copyMaHang(code){
+  if(navigator.clipboard && window.isSecureContext){
+    try{await navigator.clipboard.writeText(code);return;}catch(_){}
+  }
+  // Fallback cho trình duyệt không hỗ trợ Clipboard API.
+  const el=document.createElement('textarea');
+  el.value=code;
+  el.setAttribute('readonly','');
+  el.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+  const previous=document.activeElement;
+  document.body.appendChild(el);
+  try{
+    el.focus();el.select();el.setSelectionRange(0,el.value.length);
+    if(!document.execCommand('copy')) throw new Error('Không sao chép được mã hàng.');
+  }finally{
+    el.remove();
+    previous?.focus?.({preventScroll:true});
+  }
+}
+
 function bindItemsUI(){
   const scan=document.getElementById('scanMH');
   const search=document.getElementById('searchMH');
+
+  // Sao chép đúng mã của dòng được bấm, không thay đổi số lượng kiểm.
+  document.getElementById('ctBody').addEventListener('click',async e=>{
+    const btn=e.target.closest('.btn-copy-ma');
+    if(!btn) return;
+    const code=btn.closest('tr[data-ma]')?.dataset.ma||'';
+    if(!code) return;
+    try{
+      await copyMaHang(code);
+      btn.classList.add('copied');
+      setSBState(true,`Đã sao chép mã hàng: ${code}`);
+      setTimeout(()=>btn.classList.remove('copied'),900);
+    }catch(_){setSBState(false,'Không sao chép được. Vui lòng sao chép mã hàng thủ công.');}
+  });
+
+  // Dán vào ô quét; giữ nguyên quy trình nhấn Enter để cộng kiểm hàng.
+  document.getElementById('btnPasteMH').addEventListener('click',async ()=>{
+    try{
+      if(!navigator.clipboard?.readText || !window.isSecureContext) throw new Error('Clipboard không khả dụng');
+      const code=(await navigator.clipboard.readText()).trim();
+      if(!code){setSBState(false,'Bộ nhớ tạm đang trống.');scan.focus();return;}
+      scan.value=code;
+      scan.focus({preventScroll:true});
+      scan.setSelectionRange(code.length,code.length);
+      setSBState(true,'Đã dán mã hàng. Nhấn Enter để kiểm hàng.');
+    }catch(_){
+      scan.focus({preventScroll:true});scan.select();
+      setSBState(false,'Trình duyệt không cho đọc bộ nhớ tạm. Hãy nhấn Ctrl+V hoặc giữ ô quét rồi chọn Dán.');
+    }
+  });
 
   scan.addEventListener('keydown',e=>{
     if(e.key!=='Enter') return;
