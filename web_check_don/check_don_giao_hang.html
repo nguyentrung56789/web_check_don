@@ -899,8 +899,6 @@ function bindItemsUI(){
       };
       callWebhookSilent(params);
 
-      setSBState(true,'Xác nhận thành công ✓');
-
       try {
         const target = window.opener || window.parent;
         if (target && target !== window) {
