@@ -1,6 +1,11 @@
 
 
 
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -671,9 +676,9 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     if(!allHistory?.length) rejectConfirmation('Đơn hàng có mã vận đơn nhưng chưa có lịch sử giao hàng. Không được phép xác nhận kiểm đơn!');
     const invalid=[...new Set(allHistory.map(h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim()).filter(id=>!['1','7','8'].includes(id)))];
     if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng đã có trạng thái ngoài 1, 7, 8: '+invalid.map(describeCheckStatus).join(', ')+'.');
-  }else if(order.id_trang_thai!==null){
-    // Đơn không có mã vận đơn chỉ được kiểm khi trạng thái thực sự là NULL.
-    rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL.');
+  }else if(order.id_trang_thai!==null && String(order.id_trang_thai).trim()!=='1'){
+    // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL hoặc 1.
+    rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL hoặc 1.');
   }
   // Kiểm tra đúng lịch sử 16, không dùng trạng thái giao hàng mới nhất.
   const {data:history,error:historyError}=await supa.from('giao_hang')
@@ -891,6 +896,8 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
 
 
 
