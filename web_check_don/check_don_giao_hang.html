@@ -12,6 +12,13 @@
 
 
 
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -697,9 +704,18 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     const {data:allHistory,error:allowedError}=await supa.from('giao_hang')
       .select('id_trang_thai').eq('ma_hd',ma_hd);
     if(allowedError) rejectConfirmation('Không kiểm tra được lịch sử giao hàng: '+allowedError.message);
-    if(!allHistory?.length) rejectConfirmation('Đơn hàng có mã vận đơn nhưng chưa có lịch sử giao hàng. Không được phép xác nhận kiểm đơn!');
-    const invalid=[...new Set(allHistory.map(h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim()).filter(id=>!['NULL','1','7','8'].includes(id)))];
-    if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng đã có trạng thái ngoài NULL, 1, 7, 8: '+invalid.map(describeCheckStatus).join(', ')+'.');
+    const allowedStatuses=['NULL','1','7','8'];
+    if(!Array.isArray(allHistory)) rejectConfirmation('Không đọc được dữ liệu lịch sử giao hàng. Vui lòng thử lại!');
+    if(allHistory.length===0){
+      // Chưa có lịch sử: kiểm tra trạng thái hiện tại của đơn hàng.
+      const currentStatus=order.id_trang_thai===null?'NULL':String(order.id_trang_thai).trim();
+      if(!allowedStatuses.includes(currentStatus)){
+        rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn chưa có lịch sử giao hàng và đang có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép NULL, 1, 7, 8.');
+      }
+    }else{
+      const invalid=[...new Set(allHistory.map(h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim()).filter(id=>!allowedStatuses.includes(id)))];
+      if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng đã có trạng thái ngoài NULL, 1, 7, 8: '+invalid.map(describeCheckStatus).join(', ')+'.');
+    }
   }else if(order.id_trang_thai!==null && String(order.id_trang_thai).trim()!=='1'){
     // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL hoặc 1.
     rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL hoặc 1.');
@@ -962,6 +978,9 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
+
 
 
 
