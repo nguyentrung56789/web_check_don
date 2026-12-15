@@ -700,12 +700,14 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   if(!order) throw new Error('Không tìm thấy hóa đơn.');
   const hasMaVD=String(order.ma_vd??'').trim()!=='';
   if(hasMaVD){
-    // Đọc toàn bộ lịch sử, không lọc sẵn NULL/1/7/8 vì cần phát hiện trạng thái khác.
-    const {data:allHistory,error:allowedError}=await supa.from('giao_hang')
-      .select('id_trang_thai').eq('ma_hd',ma_hd);
+    // Sắp xếp toàn bộ lịch sử theo ngày giờ từ cũ nhất đến mới nhất.
+    const {data:allHistory,error:allowedError,count:historyCount}=await supa.from('giao_hang')
+      .select('id_trang_thai,ngay_trang_thai',{count:'exact'}).eq('ma_hd',ma_hd)
+      .order('ngay_trang_thai',{ascending:true,nullsFirst:false});
     if(allowedError) rejectConfirmation('Không kiểm tra được lịch sử giao hàng: '+allowedError.message);
     const allowedStatuses=['NULL','1','7','8'];
     if(!Array.isArray(allHistory)) rejectConfirmation('Không đọc được dữ liệu lịch sử giao hàng. Vui lòng thử lại!');
+    if(historyCount!==allHistory.length) rejectConfirmation('Chưa đọc đủ lịch sử giao hàng. Vui lòng kiểm tra lại!');
     if(allHistory.length===0){
       // Chưa có lịch sử: kiểm tra trạng thái hiện tại của đơn hàng.
       const currentStatus=order.id_trang_thai===null?'NULL':String(order.id_trang_thai).trim();
@@ -713,8 +715,20 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
         rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn chưa có lịch sử giao hàng và đang có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép NULL, 1, 7, 8.');
       }
     }else{
-      const invalid=[...new Set(allHistory.map(h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim()).filter(id=>!allowedStatuses.includes(id)))];
-      if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng đã có trạng thái ngoài NULL, 1, 7, 8: '+invalid.map(describeCheckStatus).join(', ')+'.');
+      const statusOf=h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim();
+      const first=allHistory[0];
+      const later=allHistory.slice(1);
+      // Chỉ bỏ qua đúng một trạng thái 6 nếu chính nó có ngày giờ nhỏ nhất,
+      // không trùng thời điểm với dòng khác và có trạng thái 1/7/8 sau đó.
+      // Không bỏ qua nếu thiếu ngày giờ hoặc xuất hiện bất kỳ trạng thái cấm nào khác.
+      const ignoreFirstCancelled=
+        statusOf(first)==='6' &&
+        Boolean(first.ngay_trang_thai) &&
+        later.every(h=>Boolean(h.ngay_trang_thai) && h.ngay_trang_thai!==first.ngay_trang_thai && allowedStatuses.includes(statusOf(h))) &&
+        later.some(h=>['1','7','8'].includes(statusOf(h)));
+      const historyToCheck=ignoreFirstCancelled?later:allHistory;
+      const invalid=[...new Set(historyToCheck.map(statusOf).filter(id=>!allowedStatuses.includes(id)))];
+      if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng có trạng thái không hợp lệ: '+invalid.map(describeCheckStatus).join(', ')+'. Chỉ bỏ qua ID 6 nếu có ngày giờ nhỏ nhất và có trạng thái 1, 7 hoặc 8 sau đó; các trạng thái còn lại phải hợp lệ.');
     }
   }else if(order.id_trang_thai!==null && String(order.id_trang_thai).trim()!=='1'){
     // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL hoặc 1.
@@ -978,6 +992,8 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
+
+
 
 
 
