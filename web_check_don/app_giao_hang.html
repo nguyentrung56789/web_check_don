@@ -2,6 +2,9 @@
 
 
 
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -617,7 +620,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-10-pack-check-date';
+window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1081,10 +1084,22 @@ refreshBtn?.addEventListener('click',async()=>{sleepCamera();startBtn?.click();}
 (function(){const isIOS=/iP(hone|ad|od)/i.test(navigator.userAgent);const appVisible=document.getElementById('app')?.style.display==='block';if(localStorage.getItem('cam_ok')==='1'&&!isIOS&&appVisible){startBtn?.click();}})();
 
 /* —— Chặn quét trùng 2 phút —— */
-const SCAN_BLOCK_MS=120000,recentScans=new Map();
+const SCAN_BLOCK_MS=120000,recentScans=new Map(),recentPacked=new Map();
 const isBlocked=c=>{const t=recentScans.get(c);return t&&(Date.now()-t<SCAN_BLOCK_MS);}
 const markScanned=c=>recentScans.set(c,Date.now());
-setInterval(()=>{const now=Date.now();for(const[k,v]of recentScans.entries())if(now-v>SCAN_BLOCK_MS)recentScans.delete(k);},30000);
+const isRecentlyPacked=c=>{const t=recentPacked.get(c);return t&&(Date.now()-t<SCAN_BLOCK_MS);};
+const markPacked=c=>{recentPacked.set(c,Date.now());markScanned(c);};
+setInterval(()=>{const now=Date.now();for(const cache of [recentScans,recentPacked])for(const[k,v]of cache.entries())if(now-v>SCAN_BLOCK_MS)cache.delete(k);},30000);
+
+function showAlreadyPacked(){
+  const message='Đã đóng hàng rồi, kiểm tra lại';
+  renderStatus(message);
+  statusText?.classList.remove('info-ok');
+  statusText?.classList.add('info-err');
+  setInfo('err',message);
+  showSlide(message,'err',5000);
+  vibrate([60,40,60]);
+}
 
 /* ====================== CHECK-IN OVERLAY (full-screen, trượt từ TRÊN xuống) ====================== */
 (function(){
@@ -1223,7 +1238,8 @@ async function doSaveByMode(codeScanned){
   const mode=MODE;
   const code=safeTrim(codeScanned||(mode==='hang'?madon?.value:mavd?.value));
   if(!code){setInfo('err','Thiếu mã');showSlide('THIẾU MÃ','err');return;}
-  if(isBlocked(code)){setInfo('','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([60,40,60]);return;}
+  if(mode==='vd' && isRecentlyPacked(code)){showAlreadyPacked();return;}
+  if(mode!=='vd' && isBlocked(code)){setInfo('','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([60,40,60]);return;}
   savingDelivery=true;const save=$('#saveBtn');if(save)save.disabled=true;
   try{
     await supabaseReady;await loadStatusCatalog();
@@ -1260,9 +1276,6 @@ async function doSaveByMode(codeScanned){
       if(!ma)throw new Error('Vận đơn chưa có mã hóa đơn');
       const otherRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,ma_hd:`neq.${ma}`,limit:1},'ma_hd');
       if(otherRows.length)throw new Error('Mã vận đơn trùng ở nhiều hóa đơn. Vui lòng kiểm tra dữ liệu.');
-      // Kiểm tra ID 16 trong chính view, theo cả mã vận đơn và mã hóa đơn.
-      const checkedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,ma_hd:`eq.${ma}`,id_trang_thai:'eq.16',limit:1},'ma_hd');
-      if(!checkedRows.length)throw new Error('Hóa đơn '+ma+' chưa kiểm đơn – Không được cập nhật (không có lịch sử ID 16)');
       // Sau khi tìm được hóa đơn, đọc trạng thái HIỆN TẠI từ don_hang.
       // id_trang_thai của view là trạng thái lịch sử, không phải trạng thái hiện tại.
       const orderRows=await sbSelect(TABLE_DON,{ma_hd:`eq.${ma}`,limit:2},'id,ma_hd,ma_vd,id_trang_thai');
@@ -1271,12 +1284,18 @@ async function doSaveByMode(codeScanned){
       if(safeTrim(row.ma_vd)!==code)throw new Error('Mã vận đơn của hóa đơn đã thay đổi. Vui lòng quét lại.');
       const cur=safeTrim(row.id_trang_thai);
       const packedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_hd:`eq.${ma}`,id_trang_thai:'eq.21',limit:1},'ma_hd');
-      if(cur==='21' && packedRows.length){
-        // Nếu phản hồi lần trước bị mất nhưng lịch sử đã tồn tại, xác nhận lại.
+      // Đã đóng hàng nếu trạng thái hiện tại là 21 HOẶC đã có lịch sử 21.
+      // Cảnh báo đỏ và dừng trước khi ghi lại trạng thái, thời gian hoặc lịch sử.
+      if(cur==='21' || packedRows.length){
         const pending=getPending(ma);
-        if(pending?.next==='21')clearPending(ma);
-        // Vẫn cập nhật ngày check đơn theo lần quét mới; không chèn trùng lịch sử 21.
+        if(packedRows.length && pending?.next==='21')clearPending(ma);
+        markPacked(code);
+        showAlreadyPacked();
+        return;
       }
+      // Đơn chưa đóng vẫn phải có lịch sử kiểm đơn ID 16.
+      const checkedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_vd:`eq.${code}`,ma_hd:`eq.${ma}`,id_trang_thai:'eq.16',limit:1},'ma_hd');
+      if(!checkedRows.length)throw new Error('Hóa đơn '+ma+' chưa kiểm đơn – Không được cập nhật (không có lịch sử ID 16)');
       // Không tự bỏ qua lịch sử chưa xác nhận của một thao tác khác.
       const pending=getPending(ma);
       if(pending && (pending.next!=='21'||pending.nv!==idNv||cur!=='21'))
@@ -1284,7 +1303,7 @@ async function doSaveByMode(codeScanned){
       // Chỉ cần có lịch sử ID 16. Không giới hạn giá trị trạng thái hiện tại.
       if(!statusCatalog.has('21'))throw new Error('Thiếu mã trạng thái 21 trong danh mục');
       // Đối chiếu trạng thái vừa đọc chỉ để chống cập nhật đồng thời, kể cả NULL.
-      // Nếu đã có ID 21 nhưng thiếu lịch sử, lần quét này vẫn được phép bổ sung lịch sử.
+      // Đơn đã ở ID 21 hoặc có lịch sử 21 đã được chặn ở trên.
       // Dùng cùng thời điểm quét theo giờ Việt Nam cho cả hai bảng.
       const timestamp=nowVN_ISO();
       const [datePart,timePart]=timestamp.split('T');
@@ -1303,7 +1322,7 @@ async function doSaveByMode(codeScanned){
         if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
         clearPending(ma);
       }
-      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markScanned(code);
+      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markPacked(code);
     }
   }catch(e){setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
   finally{savingDelivery=false;if(save)save.disabled=false;}
@@ -1313,7 +1332,8 @@ async function doSaveByMode(codeScanned){
 async function onScan(res){
   if(!res)return;
   const code=safeTrim(res?.text); if(!code||code===last||scanLock)return;
-  if(isBlocked(code)){setInfo('','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([40,40,40]);return;}
+  if(MODE==='vd' && isRecentlyPacked(code)){showAlreadyPacked();return;}
+  if(MODE!=='vd' && isBlocked(code)){setInfo('','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([40,40,40]);return;}
   clearTimeout(noScanTimer);startNoScanTimer();
   last=code;scanLock=true;
 
@@ -1669,6 +1689,8 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
 
 
 
