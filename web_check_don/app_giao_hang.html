@@ -7,6 +7,11 @@
 
 
 
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -280,6 +285,7 @@
           >
             <a
               id="ordersMapLink"
+              style="display:none"
               href="#"
               title="Xem bản đồ"
             >
@@ -622,7 +628,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red-auto-camera';
+window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red-auto-camera-orders-view';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -777,7 +783,10 @@ const PACK_HISTORY_VIEW = 'sql_don_hang_lich_sugiao_hang';
 const KEY_DON_HD    = 'ma_hd';
 const KEY_KH        = CFG.keyColKH   || 'ma_kh';
 const DATE_COL      = CFG.dateCol    || 'ngay_chuan_bi_don';
-const TABLE_DON     = 'don_hang'; // Không dùng bảng COD hoặc bảng thay thế từ cấu hình
+const TABLE_DON     = 'don_hang'; // Ghi trạng thái và Realtime giữ nguyên
+const ORDERS_READ_VIEW = 'sql_kiem_tra_don_hang'; // Chỉ đọc danh sách trượt lên
+const ORDERS_DATE_COL = 'ngay_chuan_bi_don';
+const MAP_CHECKIN_VIEW = 'sql_nv_checkin_khach_hang';
 const TABLE_CT      = CFG.tableCT    || (CFG.table && CFG.table.ct) || 'don_hang_chitiet';
 
 /* ===== Helpers ===== */
@@ -951,7 +960,7 @@ async function sbSelectWithCount(table,filterObj,selectCols='*'){
   const rows=await res.json();
   const range=res.headers.get('content-range');
   let total=null;
-  if(range&&range.includes('/')){ const n=range.split('/').pop(); total=Number(n)||null; }
+  if(range&&range.includes('/')){ const n=range.split('/').pop(); total=/^\d+$/.test(n)?Number(n):null; }
   return {rows,total};
 }
 async function sbPatch(table,filterObj,bodyObj){
@@ -1450,10 +1459,13 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
   function openMapSheet(queryText){
     ensureMapSheet();
     tempQuery = queryText || null;
-    mapFrame.removeAttribute('src'); mapFrame.src='map_tuyen.html?no_logo=1';
+    const ids=safeTrim(queryText).replace(/^ma:\s*/i,'').split(/\s+/).filter(Boolean);
+    const mapParams=new URLSearchParams({no_logo:'1'});
+    if(ids.length)mapParams.set('ids',ids.join(','));
+    mapFrame.removeAttribute('src'); mapFrame.src='map_tuyen.html?'+mapParams.toString();
     mapFrame.onload=()=>{
       injectNoLogoCSS();
-      const qText = tempQuery ?? (localStorage.getItem('MAP_QUERY')||'');
+      const qText = tempQuery ?? '';
       if(qText) pushQueryAndReloadMap(qText);
       tempQuery=null;
     };
@@ -1489,22 +1501,26 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
   function getVisibleCustomerIds(){
     if(!ordersList) return [];
     return [...ordersList.querySelectorAll('.order')]
-      .filter(el=>getComputedStyle(el).display!=='none')
+      .filter(el=>getComputedStyle(el).display!=='none' && el.dataset.hasLocation==='1')
       .map(el=>safeTrim(el.dataset.kh))
       .filter(Boolean)
       .filter((v,i,a)=>a.indexOf(v)===i);
   }
-  function openMapByCurrentFilter(){
-    const ids=getVisibleCustomerIds(); const qText=ids.length?('ma: '+ids.join(' ')):'';
+  async function openMapByCurrentFilter(){
+    if(!ordersLoaded){if(!ordersLoadSeq)await setDefaultStatusFilter();await loadOrders();}
+    const ids=getVisibleCustomerIds();
+    if(!ids.length){showSlide('KHÔNG CÓ KHÁCH HÀNG CÓ VỊ TRÍ HỢP LỆ','warn');return;}
+    const qText='ma: '+ids.join(' ');
     try{localStorage.setItem('MAP_QUERY',qText);}catch{}
-    openMapSheet();
+    openMapSheet(qText);
   }
-  $('#tabMap')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openMapByCurrentFilter();});
-  $('#ordersMapLink')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();openMapByCurrentFilter();});
+  const handleMapClick=e=>{e.preventDefault();e.stopPropagation();openMapByCurrentFilter().catch(err=>showSlide('LỖI TẢI BẢN ĐỒ: '+(err.message||err),'err'));};
+  $('#tabMap')?.addEventListener('click',handleMapClick);
+  $('#ordersMapLink')?.addEventListener('click',handleMapClick);
   window.__openMapForOneCustomer = (ma_kh) => {
-    const q='ma: '+safeTrim(ma_kh);
-    if(!safeTrim(q)) return;
-    openMapSheet(q);
+    const kh=safeTrim(ma_kh);
+    if(!kh || !getVisibleCustomerIds().includes(kh)) return;
+    openMapSheet('ma: '+kh);
   };
 })();
 
@@ -1513,7 +1529,7 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
   const header=document.getElementById('ordersHeader');
   if(!header||document.getElementById('ordersMapLink'))return;
   const a=document.createElement('a');
-  a.id='ordersMapLink';a.href='#';a.textContent='🗺️ Xem bản đồ';
+  a.id='ordersMapLink';a.href='#';a.textContent='🗺️ Xem bản đồ';a.style.display='none';
   a.style.marginLeft='12px';a.style.fontWeight='700';
   a.addEventListener('click',(e)=>{e.preventDefault();e.stopPropagation();const btn=document.getElementById('tabMap');btn?.click();});
   const select=document.getElementById('statusFilter');
@@ -1575,70 +1591,118 @@ document.getElementById('detailHeader')?.addEventListener('click',()=>closeSheet
 function toTelLink(v){
   const raw=String(v||'').replace(/\D+/g,'');if(!raw)return'';
   const intl=raw.startsWith('0')?'+84'+raw.slice(1):(raw.startsWith('84')?('+'+raw):('+'+raw));
-  return `<a class="tel" href="tel:${intl}">${v||''}</a>`;
+  return `<a class="tel" href="tel:${intl}">${escapeOrderText(v||'')}</a>`;
 }
+// Hai bước kiểm tra vị trí giống trang Kiểm tra đơn hàng.
+function escapeOrderText(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
+function orderCoord(v){if(v==null || (typeof v!=='string'&&typeof v!=='number') || String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;}
+function orderCheckinValid(r){
+  let c=r?.thong_tin_checkin;
+  if(typeof c==='string'){try{c=JSON.parse(c);}catch{return false;}}
+  if(Array.isArray(c))c=c[0];
+  if(!c||typeof c!=='object'||!safeTrim(r?.ma_kh))return false;
+  const lat=[c.lat,c.latitude,c.vi_do].map(orderCoord).find(v=>v!==null);
+  const lng=[c.lng,c.lon,c.long,c.longitude,c.kinh_do].map(orderCoord).find(v=>v!==null);
+  return lat!==undefined&&lng!==undefined&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
+}
+function mapRowValid(r){const lat=orderCoord(r.lat),lng=orderCoord(r.lng);return lat!==null&&lng!==null&&lat>=7&&lat<=25&&lng>=100&&lng<=112;}
+async function loadMappableCustomers(rows){
+  const codes=[...new Set(rows.filter(orderCheckinValid).map(r=>safeTrim(r.ma_kh)))];
+  const valid=new Set();
+  // Chỉ truy vấn khách trên trang hiện tại; không tải toàn bộ danh bạ.
+  for(let i=0;i<codes.length;i+=50){
+    const batch=codes.slice(i,i+50);
+    for(let offset=0;;offset+=500){
+      const {data,error}=await supa.from(MAP_CHECKIN_VIEW).select('ma_kh,lat,lng')
+        .eq('con_hoat_dong',true).not('lat','is',null).not('lng','is',null).in('ma_kh',batch)
+        .order('ma_kh').order('lat').order('lng').range(offset,offset+499);
+      if(error)throw error;
+      for(const r of data||[])if(mapRowValid(r))valid.add(safeTrim(r.ma_kh));
+      if((data||[]).length<500 || batch.every(k=>valid.has(k)))break;
+    }
+  }
+  return valid;
+}
+function orderHasMap(r,valid){return orderCheckinValid(r)&&valid.has(safeTrim(r.ma_kh));}
+function orderListDate(r){
+  const v=safeTrim(r[ORDERS_DATE_COL]);
+  const m=v.match(/^(\d{2})[-/](\d{2})[-/](\d{4})(?:\s+(\d{2}:\d{2})(?::\d{2})?)?$/);
+  if(m)return `${m[1]}/${m[2]}/${m[3]}${m[4]?' '+m[4]:''}`;
+  const date=v||r.ngay;
+  return date&&!Number.isNaN(new Date(date).getTime())?fmtDateVN(date):r.ngay&&!Number.isNaN(new Date(r.ngay).getTime())?fmtDateVN(r.ngay):'';
+}
+let ordersLoaded=false,ordersLoadSeq=0;
 async function loadOrders(){
   ensurePaginationUI();
+  const seq=++ordersLoadSeq;
+  ordersLoaded=false;
+  const mapLink=$('#ordersMapLink');if(mapLink)mapLink.style.display='none';
+  // Không để link trang trước hoạt động khi đang tải trang/bộ lọc mới.
+  if(ordersList)ordersList.innerHTML='';
   const f=safeTrim(statusFilter?.value);
   const offset=(CURRENT_PAGE-1)*PAGE_SIZE;
-  const params={order:`${DATE_COL}.desc.nullslast`,limit:PAGE_SIZE,offset};
+  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit:PAGE_SIZE,offset};
   if(f) params.id_trang_thai=`eq.${f}`;
-
   try{
     await loadStatusCatalog();
     const {rows,total}=await sbSelectWithCount(
-      TABLE_DON,
+      ORDERS_READ_VIEW,
       params,
-      `${KEY_DON_HD},${KEY_KH},ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,${DATE_COL}`
+      'id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin'
     );
-
+    if(seq!==ordersLoadSeq)return;
+    let valid=new Set(),mapError=null;
+    try{valid=await loadMappableCustomers(rows||[]);}catch(e){mapError=e;console.warn('Không kiểm tra được vị trí bản đồ:',e);}
+    if(seq!==ordersLoadSeq)return;
     TOTAL_ITEMS = typeof total==='number' ? total : (rows?.length||0);
     TOTAL_PAGES = Math.max(1, Math.ceil(TOTAL_ITEMS / PAGE_SIZE));
     if (PAGING.info) PAGING.info.textContent = `Trang ${CURRENT_PAGE}/${TOTAL_PAGES}`;
     PAGING.prev.disabled = CURRENT_PAGE<=1;
     PAGING.next.disabled = CURRENT_PAGE>=TOTAL_PAGES;
-
-    renderOrders(rows||[]);
+    renderOrders(rows||[],valid);
+    ordersLoaded=true;
+    if(mapError)showSlide('CHƯA KIỂM TRA ĐƯỢC VỊ TRÍ — TẠM ẨN LINK BẢN ĐỒ','warn');
   }catch(e){
+    if(seq!==ordersLoadSeq)return;
     console.error('loadOrders error',e);
     ordersList&&(ordersList.innerHTML='');ordersEmpty&&(ordersEmpty.style.display='block');
     if (PAGING.info) PAGING.info.textContent = `Trang ${CURRENT_PAGE}/${TOTAL_PAGES}`;
+    showSlide('LỖI TẢI DANH SÁCH ĐƠN HÀNG: '+(e.message||e),'err');
   }
 }
-function renderOrders(rows){
+function renderOrders(rows,valid=new Set()){
   if(!ordersList)return;
   ordersList.innerHTML='';
+  const mapLink=$('#ordersMapLink');
+  if(mapLink)mapLink.style.display=rows.some(r=>orderHasMap(r,valid))?'':'none';
   if(!rows.length){ordersEmpty&&(ordersEmpty.style.display='block');return;}
   ordersEmpty&&(ordersEmpty.style.display='none');
   rows.forEach(r=>{
-    const ma=safeTrim(r?.[KEY_DON_HD]);const st=statusName(r?.id_trang_thai);
-    const ma_kh=r[KEY_KH]||'';
+    const ma=safeTrim(r.ma_hd),st=statusName(r.id_trang_thai);
+    const ma_kh=safeTrim(r.ma_kh),hasLocation=orderHasMap(r,valid);
     const div=document.createElement('div');
-    div.className='order';div.dataset.kh=ma_kh;
+    div.className='order';div.dataset.kh=ma_kh;div.dataset.hasLocation=hasLocation?'1':'0';
     div.innerHTML=`
       <div class="row1">
-        <a href="#" class="hd-link" data-ma="${ma}">${ma}</a>
-        <span class="badge">${st}</span>
+        <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
+        <span class="badge">${escapeOrderText(st)}</span>
       </div>
       <div class="row2">
-        <span>${fmtDateVN(r[DATE_COL]||Date.now())}</span>
+        <span>${escapeOrderText(orderListDate(r))}</span>
         <span class="money">${fmtMoney(r.tong_tien)}</span>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${r.ten_kh||''}</span>
+        <span>KH: ${escapeOrderText(r.ten_kh||'')}</span>
         <span>ĐT: ${toTelLink(r.dien_thoai)}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
-        <span>ĐC: ${r.dia_chi||''}</span>
+        <span>ĐC: ${escapeOrderText(r.dia_chi||'')}</span>
       </div>
-      <div class="row4" style="margin-top:6px">
-        <a href="#" class="map-link" data-kh="${ma_kh}">Xem bản đồ</a>
-      </div>`;
+      ${hasLocation?`<div class="row4" style="margin-top:6px"><a href="#" class="map-link" data-kh="${escapeOrderText(ma_kh)}">Xem bản đồ</a></div>`:''}`;
     div.querySelector('.hd-link')?.addEventListener('click',async(e)=>{e.preventDefault();await openDetail(ma);});
     div.querySelector('.map-link')?.addEventListener('click',(e)=>{
       e.preventDefault();e.stopPropagation();
-      const kh=safeTrim(ma_kh);if(!kh){showSlide('KHÔNG CÓ MÃ KHÁCH','warn');return;}
-      window.__openMapForOneCustomer(kh);
+      if(hasLocation)window.__openMapForOneCustomer(ma_kh);
     });
     ordersList.appendChild(div);
   });
@@ -1738,6 +1802,8 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
 
 
 
