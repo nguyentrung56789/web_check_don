@@ -5,6 +5,8 @@
 
 
 
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -620,7 +622,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red';
+window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red-auto-camera';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1075,13 +1077,60 @@ async function playScanBeep(){
   }
 }
 
-/* ===== Buttons (start/refresh) ===== */
-startBtn?.addEventListener('click',async()=>{ await playScanBeep(); startBtn.disabled=true;
-  try{const s=await ensureCamera();currentStream=s;await startReader(s);}
-  catch(e){setInfo('err','Không mở được camera: '+(e.message||'Không rõ'));showSlide('KHÔNG MỞ ĐƯỢC CAMERA','err');startBtn.disabled=false;}
+/* ===== Buttons (start/refresh) & tự bật camera ===== */
+let cameraStarting=false;
+function hasLiveCamera(){
+  return !!video?.srcObject?.getVideoTracks?.().some(t=>t.readyState==='live');
+}
+async function activateCamera(auto=false){
+  if(!startBtn || cameraStarting || hasLiveCamera()) return;
+  cameraStarting=true;
+  startBtn.disabled=true;
+  try{
+    // Không chờ âm thanh autoplay: trình duyệt có thể chặn khi tự mở app.
+    const s=await ensureCamera();
+    currentStream=s;
+    await startReader(s);
+  }catch(e){
+    // Giải phóng stream nếu khởi động dở dang, để nút bật tay vẫn dùng được.
+    const failedStream=currentStream;
+    clearTimeout(noScanTimer);
+    sleepCamera();
+    try{failedStream?.getTracks().forEach(t=>t.stop());}catch{}
+    const msg=auto?'Chưa tự mở được camera. Nhấn Bật camera và cấp quyền nếu được hỏi.':'Không mở được camera: '+(e.message||'Không rõ');
+    setInfo('err',msg);
+    if(!auto)showSlide('KHÔNG MỞ ĐƯỢC CAMERA','err');
+  }finally{cameraStarting=false;}
+}
+startBtn?.addEventListener('click',()=>{
+  if(cameraStarting||hasLiveCamera())return;
+  void playScanBeep();
+  void activateCamera();
 });
-refreshBtn?.addEventListener('click',async()=>{sleepCamera();startBtn?.click();});
-(function(){const isIOS=/iP(hone|ad|od)/i.test(navigator.userAgent);const appVisible=document.getElementById('app')?.style.display==='block';if(localStorage.getItem('cam_ok')==='1'&&!isIOS&&appVisible){startBtn?.click();}})();
+refreshBtn?.addEventListener('click',()=>{if(cameraStarting)return;sleepCamera();startBtn?.click();});
+// Dùng cùng hàm với nút Bật camera, không loại trừ iPhone/iPad.
+function autoStartCamera(){
+  const app=document.getElementById('app');
+  if(!app||document.visibilityState==='hidden'||getComputedStyle(app).display==='none'||cameraStarting||hasLiveCamera())return;
+  // Nếu stream cũ đã kết thúc, dọn trước khi mở lại.
+  if(currentStream||video?.srcObject){
+    const old=currentStream;
+    clearTimeout(noScanTimer);
+    sleepCamera();
+    try{old?.getTracks().forEach(t=>t.stop());}catch{}
+  }
+  unlockScanBeepOnce();
+  void activateCamera(true);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',autoStartCamera,{once:true});
+else queueMicrotask(autoStartCamera);
+// Khi mở lại ứng dụng từ nền hoặc từ bộ nhớ điều hướng.
+let wasHidden=document.visibilityState==='hidden';
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){wasHidden=true;return;}
+  if(wasHidden){wasHidden=false;autoStartCamera();}
+});
+window.addEventListener('pageshow',e=>{if(e.persisted)autoStartCamera();});
 
 /* —— Chặn quét trùng 2 phút —— */
 const SCAN_BLOCK_MS=120000,recentScans=new Map(),recentPacked=new Map();
