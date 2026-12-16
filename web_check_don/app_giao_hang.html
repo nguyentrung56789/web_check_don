@@ -120,7 +120,7 @@
     #ordersHeader .grip { margin:3px auto 5px; }
     #ordersFilterRow { display:flex; align-items:center; gap:6px; width:100%; min-width:0; flex-wrap:nowrap; }
     #ordersFilterRow > select { flex:1 1 0; min-width:0; width:0; max-width:none; margin:0; height:34px; padding:4px 6px; font-size:13px; }
-    #ordersFilterRow #ordersMapLink { flex:0 0 36px; width:36px; height:34px; line-height:34px; text-align:center; font-size:20px; text-decoration:none; margin:0; }
+    #ordersFilterRow #ordersMapLink { display:inline-flex !important; align-items:center; justify-content:center; flex:0 0 36px; width:36px; height:34px; line-height:34px; text-align:center; font-size:20px; text-decoration:none; margin:0; }
     #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
     #ordersFilterRow [hidden] { display:none !important; }
     #ordersFilterRow #statusFilter { flex:1 1 0; }
@@ -372,7 +372,7 @@
         <div class="grip"></div>
 
         <div id="ordersFilterRow">
-          <a id="ordersMapLink" style="display:none" href="#" title="Xem bản đồ" aria-label="Xem bản đồ">🗺️</a>
+          <a id="ordersMapLink" href="#" title="Xem bản đồ" aria-label="Xem bản đồ">🗺️</a>
           <select id="ordersScannerFilter" aria-label="Nhân viên quét" title="Nhân viên quét" disabled hidden>
             <option value="">Tất cả NV</option>
           </select>
@@ -706,7 +706,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-order-list-search-map-pin-phone-text';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-search-map-icon-always-visible';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1935,7 +1935,6 @@ ordersSearch?.addEventListener('input',()=>{
   ++ordersLoadSeq;ordersLoaded=false;setOrdersFilterCount(null,true);
   if(ordersList)ordersList.innerHTML='';
   if(ordersEmpty)ordersEmpty.style.display='none';
-  const mapLink=$('#ordersMapLink');if(mapLink)mapLink.style.display='none';
   if(PAGING.prev)PAGING.prev.disabled=true;if(PAGING.next)PAGING.next.disabled=true;
   ordersSearchTimer=setTimeout(()=>{ordersSearchTimer=null;void loadOrders();},300);
 });
@@ -2034,7 +2033,6 @@ async function loadOrders(){
   const seq=++ordersLoadSeq;
   ordersLoaded=false;
   setOrdersFilterCount(null,true);
-  const mapLink=$('#ordersMapLink');if(mapLink)mapLink.style.display='none';
   // Không để link trang trước hoạt động khi đang tải trang/bộ lọc mới.
   if(ordersList)ordersList.innerHTML='';
   const offset=(CURRENT_PAGE-1)*PAGE_SIZE;
@@ -2146,8 +2144,6 @@ async function confirmListDelivery(row,button){
 function renderOrders(rows,valid=new Map(),contacts=new Map()){
   if(!ordersList)return;
   ordersList.innerHTML='';
-  const mapLink=$('#ordersMapLink');
-  if(mapLink)mapLink.style.display=rows.some(r=>orderHasMap(r,valid))?'':'none';
   if(!rows.length){ordersEmpty&&(ordersEmpty.style.display='block');return;}
   ordersEmpty&&(ordersEmpty.style.display='none');
   rows.forEach(r=>{
