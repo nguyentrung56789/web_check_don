@@ -12,6 +12,7 @@
 
   <link rel="manifest" href="/manifest.webmanifest" />
   <meta name="theme-color" content="#1a73e8" />
+  <meta name="format-detection" content="telephone=no" />
 
   
 
@@ -123,6 +124,13 @@
     #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
     #ordersFilterRow [hidden] { display:none !important; }
     #ordersFilterRow #statusFilter { flex:1 1 0; }
+    #ordersSearchRow { display:flex; align-items:center; gap:6px; margin-top:5px; width:100%; }
+    #ordersSearchRow input { box-sizing:border-box; width:100%; max-width:360px; min-width:0; height:30px; margin:0; padding:4px 9px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
+    #ordersList .order .invoice-code-wrap { display:inline-flex; align-items:center; gap:3px; min-width:0; max-width:100%; }
+    #ordersList .order .invoice-code-wrap .hd-link { flex:0 1 auto; min-width:0; }
+    #ordersList .order .order-map-pin { display:inline-flex; align-items:center; justify-content:center; flex:0 0 20px; width:20px; height:24px; color:#2563eb; text-decoration:none !important; }
+    #ordersList .order .order-map-pin svg { width:17px; height:17px; display:block; }
+    #ordersList .order .order-phone { color:inherit; text-decoration:none; }
     #ordersFilterRow select:disabled { opacity:.65; }
     @media(max-width:360px) { #ordersFilterRow { gap:4px; } #ordersFilterRow > select, #ordersScannerName { font-size:12px; } }
   </style>
@@ -375,6 +383,9 @@
             <option value="17" selected>Đang giao</option>
             <option value="18">Đã giao</option>
           </select>
+        </div>
+        <div id="ordersSearchRow">
+          <input id="ordersSearch" type="search" placeholder="Tìm mã hóa đơn, tên salon…" aria-label="Tìm mã hóa đơn hoặc tên salon" autocomplete="off" maxlength="120" />
         </div>
       </div>
 
@@ -695,7 +706,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-order-list-own-delivery-confirm-filter-count';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-order-list-search-map-pin-phone-text';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1809,6 +1820,8 @@ function ensurePaginationUI(){
 
 /* ===== Bộ lọc người quét: dùng id_nhan_vien lịch sử, không phải id_nv người bán ===== */
 const ordersScannerFilter=$('#ordersScannerFilter'),ordersScannerName=$('#ordersScannerName');
+const ordersSearch=$('#ordersSearch');
+let ordersSearchTimer=null;
 let ordersScannerScope=null, ordersScannerInit=null;
 const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Đang giao','18':'Đã giao'};
 // Tổng số đơn theo đúng bộ lọc đang áp dụng, không chỉ số đơn trên trang hiện tại.
@@ -1868,7 +1881,15 @@ async function prepareOrdersScanner(reset=false){
   ordersScannerInit=task;
   try{return await task;}finally{if(ordersScannerInit===task)ordersScannerInit=null;}
 }
-function buildOrdersParams(scope,status,offset,limit,selected){
+// Tìm theo mã hóa đơn hoặc tên salon trên toàn bộ tập dữ liệu trước khi phân trang.
+// Bảo vệ cú pháp logic PostgREST khi từ khóa có dấu phẩy, ngoặc, dấu nháy.
+function orderSearchPattern(value){
+  const term=safeTrim(value).slice(0,120);
+  if(!term)return '';
+  const like='%'+term.replace(/[\\%_]/g,'\\$&')+'%';
+  return '"'+like.replace(/[\\"]/g,'\\$&')+'"';
+}
+function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   if(!scope)throw new Error('Chưa xác định quyền người quét.');
   const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")'};
   if(status && !Object.prototype.hasOwnProperty.call(SHORT_ORDER_STATUS,status))throw new Error('Trạng thái lọc không hợp lệ.');
@@ -1886,6 +1907,12 @@ function buildOrdersParams(scope,status,offset,limit,selected){
       params.and=`(or(${ids.map(id=>`and(id_trang_thai.eq.${id},id_trang_thai_giao_hang.eq.${id})`).join(',')}))`;
     }
   }
+  const pattern=orderSearchPattern(search);
+  if(pattern){
+    const searchOr=`or(ma_hd.ilike.${pattern},ten_kh.ilike.${pattern})`;
+    // Giữ nguyên điều kiện AND về quyền người quét khi lọc Tất cả trạng thái.
+    params.and=params.and?`(${params.and.slice(1,-1)},${searchOr})`:`(${searchOr})`;
+  }
   return params;
 }
 async function setDefaultStatusFilter(){
@@ -1898,21 +1925,30 @@ async function setDefaultStatusFilter(){
   setOrdersFilterCount(null,true);
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
-tabOrders?.addEventListener('click',async()=>{if(cameraBlocks.has('orders-loading'))return;pauseCameraFor('orders-loading');try{await setDefaultStatusFilter();await prepareOrdersScanner(true);CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}finally{resumeCameraFor('orders-loading');}});
+tabOrders?.addEventListener('click',async()=>{if(cameraBlocks.has('orders-loading'))return;pauseCameraFor('orders-loading');try{if(ordersSearch)ordersSearch.value='';await setDefaultStatusFilter();await prepareOrdersScanner(true);CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}finally{resumeCameraFor('orders-loading');}});
 statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 ordersScannerFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
+ordersSearch?.addEventListener('input',()=>{
+  clearTimeout(ordersSearchTimer);
+  CURRENT_PAGE=1;
+  // Hủy kết quả đang tải của từ khóa cũ ngay, tránh hiển thị sai số lượng.
+  ++ordersLoadSeq;ordersLoaded=false;setOrdersFilterCount(null,true);
+  if(ordersList)ordersList.innerHTML='';
+  if(ordersEmpty)ordersEmpty.style.display='none';
+  const mapLink=$('#ordersMapLink');if(mapLink)mapLink.style.display='none';
+  if(PAGING.prev)PAGING.prev.disabled=true;if(PAGING.next)PAGING.next.disabled=true;
+  ordersSearchTimer=setTimeout(()=>{ordersSearchTimer=null;void loadOrders();},300);
+});
+ordersSearch?.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();CURRENT_PAGE=1;void loadOrders();}
+});
 document.getElementById('ordersHeader')?.addEventListener('click',(e)=>{
-  if(e.target.closest('#ordersFilterRow')){e.stopPropagation();return;}
+  if(e.target.closest('#ordersFilterRow, #ordersSearchRow')){e.stopPropagation();return;}
   closeSheet(ordersWrap,ordersSheet);
 });
 document.getElementById('detailHeader')?.addEventListener('click',()=>closeSheet(detailWrap,detailSheet));
 
 /* ===== Đơn hàng + LOAD có phân trang ===== */
-function toTelLink(v){
-  const raw=String(v||'').replace(/\D+/g,'');if(!raw)return'';
-  const intl=raw.startsWith('0')?'+84'+raw.slice(1):(raw.startsWith('84')?('+'+raw):('+'+raw));
-  return `<a class="tel" href="tel:${intl}">${escapeOrderText(v||'')}</a>`;
-}
 // Bổ sung điện thoại và địa chỉ từ danh mục khách khi đơn hàng thiếu.
 function orderPhoneValue(v){const t=safeTrim(v);return /\d/.test(t)?t:'';}
 function orderAddressValue(v){return safeTrim(v);}
@@ -1993,6 +2029,7 @@ function orderListDate(r){
 }
 let ordersLoaded=false,ordersLoadSeq=0;
 async function loadOrders(){
+  clearTimeout(ordersSearchTimer);ordersSearchTimer=null;
   ensurePaginationUI();
   const seq=++ordersLoadSeq;
   ordersLoaded=false;
@@ -2005,7 +2042,7 @@ async function loadOrders(){
     await loadStatusCatalog();
     const scope=await prepareOrdersScanner();
     if(seq!==ordersLoadSeq)return;
-    const params=buildOrdersParams(scope,safeTrim(statusFilter.value),offset,PAGE_SIZE,ordersScannerFilter.value);
+    const params=buildOrdersParams(scope,safeTrim(statusFilter.value),offset,PAGE_SIZE,ordersScannerFilter.value,ordersSearch?.value||'');
     const {rows,total}=await sbSelectWithCount(
       ORDERS_READ_VIEW,
       params,
@@ -2122,7 +2159,10 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
     div.innerHTML=`
       <div class="row1">
         <div class="order-invoice-group">
-          <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
+          <span class="invoice-code-wrap">
+            ${hasLocation?`<a href="${escapeOrderText(mapUrl)}" target="_blank" rel="noopener noreferrer" class="map-link order-map-pin" title="Xem bản đồ" aria-label="Xem bản đồ" data-kh="${escapeOrderText(ma_kh)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></a>`:''}
+            <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
+          </span>
           <span class="order-invoice-date" title="${escapeOrderText(orderListDate(r))}">${escapeOrderText(orderListDate(r))}</span>
         </div>
         <span class="money">${fmtMoney(r.tong_tien)}</span>
@@ -2133,12 +2173,11 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
       </div>
       <div class="row3" style="justify-content:space-between">
         <span>KH: ${escapeOrderText(r.ten_kh||'')}</span>
-        <span>ĐT: ${toTelLink(resolveOrderPhone(r,contacts))||'Chưa có số'}</span>
+        <span class="order-phone">ĐT: ${escapeOrderText(resolveOrderPhone(r,contacts)||'Chưa có số')}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
         <span>ĐC: ${escapeOrderText(resolveOrderAddress(r,contacts)||'Chưa có địa chỉ')}</span>
-      </div>
-      ${hasLocation?`<div class="row4" style="margin-top:6px"><a href="${escapeOrderText(mapUrl)}" target="_blank" rel="noopener noreferrer" class="map-link" data-kh="${escapeOrderText(ma_kh)}">Xem bản đồ</a></div>`:''}`;
+      </div>`;
     div.querySelector('.deliver-action')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void confirmListDelivery(r,e.currentTarget);});
     div.querySelector('.hd-link')?.addEventListener('click',async(e)=>{e.preventDefault();await openDetail(ma);});
     // Link HTTPS trực tiếp: để hệ điều hành mở Google Maps hoặc trình duyệt.
