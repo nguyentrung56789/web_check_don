@@ -347,6 +347,12 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
   opacity:.65;
   cursor:wait;
 }
+/* Nhân viên thường: chỉ xem trạng thái, vẫn giữ màu và độ sáng. */
+.status-row-select[data-admin-locked="true"]:disabled{
+  opacity:1;
+  cursor:default;
+  -webkit-text-fill-color:currentColor;
+}
 
 
 
@@ -1435,7 +1441,13 @@ function statusClass(val){
   return 'st-empty';
 }
 
+function canEditOrderStatus(){
+  return STAFF_PERMISSION_READY === true && STAFF_IS_ADMIN === true;
+}
+let manualStatusSaving = 0;
+
 function renderStatusCell(ma, val){
+  const editable = canEditOrderStatus();
   const raw = (val || '').toString().trim();
   const cls = statusClass(raw);
 
@@ -1453,13 +1465,16 @@ function renderStatusCell(ma, val){
       class="status-row-select ${cls}"
       data-ma="${esc(ma)}"
       data-old-status="${esc(raw)}"
-      title="Bấm để đổi trạng thái"
+      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin được cập nhật trạng thái'}"
+      ${editable?'':'disabled data-admin-locked="true"'}
     >${options}</select>
   `;
 }
 
 // UPDATE và INSERT trực tiếp vào table; không gọi RPC.
 async function saveStatusWithHistory(ma_hd, newStatus){
+  // Chặn thay đổi trạng thái thủ công, kể cả khi gọi trực tiếp hàm.
+  if(!canEditOrderStatus()) throw new Error('Chỉ Admin được cập nhật trạng thái thủ công.');
   const ma_nv = getCurrentNVID();
   if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
   const code = statusId(newStatus);
@@ -1523,6 +1538,16 @@ async function updateOrderStatusFromDropdown(selectEl){
   const oldStatus = String(selectEl.dataset.oldStatus || '').trim();
   const newStatus = String(selectEl.value || '').trim();
 
+  if(!canEditOrderStatus()){
+    selectEl.value = oldStatus;
+    selectEl.disabled = true;
+    selectEl.dataset.adminLocked = 'true';
+    selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
+    selectEl.classList.add(statusClass(oldStatus));
+    showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err');
+    return;
+  }
+
   if (!ma_hd){
     notifyStatusResult('Thiếu mã hóa đơn.',false);
     selectEl.value = oldStatus;
@@ -1534,6 +1559,7 @@ async function updateOrderStatusFromDropdown(selectEl){
   selectEl.classList.add(statusClass(newStatus));
 
   selectEl.disabled = true;
+  manualStatusSaving++;
 
   try{
     const result = await saveStatusWithHistory(ma_hd, newStatus);
@@ -1565,7 +1591,8 @@ async function updateOrderStatusFromDropdown(selectEl){
 
     notifyStatusResult(`Đơn ${ma_hd}: không hoàn tất cập nhật ${describeOrderStatus(newStatus||null)}.\n${e.message||e}`,false);
   }finally{
-    selectEl.disabled = false;
+    manualStatusSaving = Math.max(0, manualStatusSaving - 1);
+    selectEl.disabled = !canEditOrderStatus();
   }
 }
 
@@ -1576,6 +1603,7 @@ async function updateOrderStatusFromDropdown(selectEl){
  * - ẩn nút "Đã giao"
  */
 async function markDaGiao(ma_hd, btnEl){
+  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err'); return; }
   if (!supa){ showSlideBanner('❌ Supabase chưa khởi tạo', 'err'); return; }
   const nv_id = getCurrentNVID();
   if (!nv_id){ showSlideBanner('⚠️ Thiếu mã NV đăng nhập (ma_nv)', 'err'); return; }
@@ -2400,7 +2428,7 @@ async function init(loginUser){
     refreshTimer = null;
     if (stopped || !pendingRefresh) return;
     if (invoiceUpdateBusy || document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
-        document.querySelector('#tbody .status-row-select:disabled')) {
+        manualStatusSaving > 0) {
       refreshTimer = setTimeout(flushRefresh, 350); return;
     }
     pendingRefresh = false;
