@@ -1,5 +1,6 @@
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1433,9 +1434,18 @@ async function checkAndOpenByScan(code){
     const found=result.data[0];
     const saved=await savePrintedByScan(found,kind,code);
     changed=saved.updated;
+    // Lần quét ghi Đã in chỉ lưu trạng thái và kết thúc, không mở form.
+    if(saved.updated){
+      const message='Đã in: '+saved.ma_hd+' — lưu thành công.';
+      setScanMsg('ok',message);
+      showSlideBanner('✅ '+message,'ok');
+      return;
+    }
+    // Chỉ mở form ở lần quét mà lịch sử Đã in đã tồn tại từ trước.
+    if(!saved.duplicate) throw new Error('Chưa xác nhận được lịch sử Đã in.');
     const qs=new URLSearchParams({ma_hd:saved.ma_hd});
     const tenNV=getCurrentNVName();if(tenNV)qs.set('nv_xn',tenNV);
-    const message=saved.duplicate?'Đã có lịch sử Đã in: '+saved.ma_hd+' — mở form xác nhận.':'Đã in: '+saved.ma_hd+' — mở form xác nhận.';
+    const message='Đã có lịch sử Đã in: '+saved.ma_hd+' — mở form xác nhận.';
     setScanMsg('ok',message);
     showSlideBanner('✅ '+message,'ok');
     openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
