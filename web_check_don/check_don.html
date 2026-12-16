@@ -3,6 +3,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1865,7 +1866,7 @@ function renderStatusFilterOptions(statusList){
   if (!sel) return;
 
   // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
-  const fixedStatuses = [['', 'Tất cả'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
+  const fixedStatuses = [['', 'Tất cả'], ['delivery_pending', 'Chưa giao thành công'], ['delivery_success', 'Đã giao thành công'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
 
   // Khôi phục bộ lọc theo ID; chỉ chuyển mã cũ dạng 01–06.
   const fold = value => vnFold(value).replace(/đ/g,'d');
@@ -1941,9 +1942,76 @@ function applyListFilters(query, searchText){
     const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
     if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
   }
-  if(FILTER_STATUS) query=query.eq('id_trang_thai',FILTER_STATUS);
+  if(isDeliveryFilter(FILTER_STATUS)) query=query.in('id_trang_thai',positiveStatusIds());
+  else if(FILTER_STATUS) query=query.eq('id_trang_thai',FILTER_STATUS);
   if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
   return applyOrderTypeFilter(query,FILTER_LOAI_DON);
+}
+// Nhóm trạng thái giao hàng: kiểm tra trạng thái hiện tại VÀ toàn bộ lịch sử.
+const DELIVERY_SUCCESS_IDS = ['3','18'];
+function isDeliveryFilter(value){return value==='delivery_pending'||value==='delivery_success';}
+function positiveStatusIds(){
+  // id_trang_thai là TEXT: không dùng gt('0') vì sẽ so sánh theo chuỗi.
+  // Danh mục thật + các mã cũ còn tồn tại trong dữ liệu (01–06).
+  return [...new Set([...STATUS_CATALOG.map(([id])=>id), ...Object.keys(LEGACY_STATUS)])]
+    .filter(id=>/^\d+$/.test(id)&&Number(id)>0);
+}
+function matchesDeliveryGroup(row, history, mode){
+  const code=String(row.id_trang_thai??'').trim();
+  if(!/^\d+$/.test(code)||Number(code)<=0) return false;
+  const success=DELIVERY_SUCCESS_IDS.includes(code)||history.has(String(row.ma_hd??''));
+  return mode==='delivery_success'?success:!success;
+}
+async function readDeliveredHistory(signal){
+  const delivered=new Set(), size=500;
+  for(let offset=0;;offset+=size){
+    let q=restrictStaff(supa.from('sql_don_hang_lich_sugiao_hang').select('ma_hd'));
+    if(STAFF_IS_ADMIN && effectiveSellerId()!=='') q=q.eq('id_nv',effectiveSellerId());
+    const {data,error}=await q.in('id_trang_thai',DELIVERY_SUCCESS_IDS)
+      .order('ma_hd',{ascending:true}).range(offset,offset+size-1).abortSignal(signal);
+    if(error) throw error;
+    for(const row of data||[]) if(row.ma_hd) delivered.add(String(row.ma_hd));
+    if((data||[]).length<size) break;
+  }
+  return delivered;
+}
+function applyDeliveryHistoryFilter(query,mode,history){
+  // Chỉ đưa mã hóa đơn thật từ DB vào cú pháp PostgREST; escape dấu đặc biệt.
+  const ids=[...history].map(id=>JSON.stringify(id)).join(',');
+  const success='('+DELIVERY_SUCCESS_IDS.join(',')+')';
+  if(mode==='delivery_pending'){
+    query=query.not('id_trang_thai','in',success);
+    return ids?query.or(`ma_hd.is.null,ma_hd.not.in.(${ids})`):query;
+  }
+  return ids?query.or(`id_trang_thai.in.${success},ma_hd.in.(${ids})`):query.in('id_trang_thai',DELIVERY_SUCCESS_IDS);
+}
+async function fetchDeliveryPage(searchText,mode,history,range,signal){
+  // Truy vấn trực tiếp trước phân trang; nếu lịch sử quá dài, tránh URL quá lớn
+  // bằng cách đọc các trang chỉ gồm khóa/trạng thái, rồi tải chi tiết trang cần xem.
+  const historyLength=[...history].reduce((n,id)=>n+encodeURIComponent(JSON.stringify(id)).length+3,0);
+  if(historyLength<=4000){
+    let q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
+    q=applyDeliveryHistoryFilter(q,mode,history).order('ngay',{ascending:false}).order('id',{ascending:false});
+    return await q.range(range.from,range.to).abortSignal(signal).throwOnError();
+  }
+  let count=0; const pageIds=[],size=500;
+  for(let offset=0;;offset+=size){
+    const q=applyListFilters(supa.from(READ_VIEW).select('id,ma_hd,id_trang_thai'),searchText);
+    const {data,error}=await q.order('ngay',{ascending:false}).order('id',{ascending:false})
+      .range(offset,offset+size-1).abortSignal(signal);
+    if(error) throw error;
+    for(const row of data||[]){
+      if(!matchesDeliveryGroup(row,history,mode)) continue;
+      if(count>=range.from&&count<=range.to) pageIds.push(row.id);
+      count++;
+    }
+    if((data||[]).length<size) break;
+  }
+  if(!pageIds.length) return {data:[],count};
+  const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS),searchText);
+  const {data,error}=await q.in('id',pageIds).order('ngay',{ascending:false}).order('id',{ascending:false}).abortSignal(signal);
+  if(error) throw error;
+  return {data:(data||[]).filter(row=>matchesDeliveryGroup(row,history,mode)),count};
 }
 // Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
 function applyOrderTypeFilter(query, type){
@@ -2013,15 +2081,20 @@ async function reload(){
     if(tb){tb.innerHTML='<tr><td colspan="13" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
     setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
   }
-  let q = applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' }),qtxt);
-
-  q = q.order('ngay',{ascending:false}).order('id',{ascending:false});
-
   const { from: rFrom, to: rTo } = getPageRange();
-
+  const mode=FILTER_STATUS;
   let data, count;
   try{
-    const res = await q.range(rFrom, rTo).abortSignal(controller.signal).throwOnError();
+    let res;
+    if(isDeliveryFilter(mode)){
+      const history=await readDeliveredHistory(controller.signal);
+      if(version!==reloadVersion) return;
+      res=await fetchDeliveryPage(qtxt,mode,history,{from:rFrom,to:rTo},controller.signal);
+    }else{
+      const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),qtxt)
+        .order('ngay',{ascending:false}).order('id',{ascending:false});
+      res=await q.range(rFrom,rTo).abortSignal(controller.signal).throwOnError();
+    }
     if (version !== reloadVersion) return;
     data  = res.data || [];
     count = res.count ?? 0;
