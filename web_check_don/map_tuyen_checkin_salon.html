@@ -1,4 +1,6 @@
 
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -268,7 +270,7 @@
 
 <div id="employeeLocationShare">
   <button id="employeeLocationToggle" type="button" aria-pressed="false">Bật gửi vị trí</button>
-  <span id="employeeLocationState" role="status" aria-live="polite">Gửi GPS mỗi 5 giây khi mở bản đồ</span>
+  <span id="employeeLocationState" role="status" aria-live="polite">Chia sẻ vị trí công việc mỗi 5 giây khi bật.</span>
 </div>
 
 
@@ -1055,11 +1057,12 @@ $('form').onsubmit=async e=>{
   }
 
   // Gửi vị trí công việc: chỉ khi nhân viên chủ động bật, trang đang hiển thị
-  // và Supabase Auth đã xác thực đúng id_nv. Không dùng ma_nv từ ô lọc.
+  // Máy chủ phải xác thực phiên nhân viên hiện tại và tự xác định id_nv.
+  // Không tin id_nv hoặc ma_nv do trình duyệt gửi. Không mở quyền anon ghi GPS.
   const locationToggle = document.getElementById("employeeLocationToggle");
   const locationState = document.getElementById("employeeLocationState");
   let locationSharing = false, locationStarting = false, locationTimer = null;
-  let locationGeneration = 0, locationBusy = false, locationEmployeeId = "";
+  let locationGeneration = 0, locationBusy = false;
   let locationLastGPS = null, locationAbort = null, locationFailures = 0;
   function locationMessage(text, error = false){
     locationState.textContent = text;
@@ -1072,7 +1075,7 @@ $('form').onsubmit=async e=>{
   }
   function stopLocationSharing(message = "Đã dừng gửi vị trí.", error = false){
     locationGeneration++;
-    locationSharing = false; locationStarting = false; locationEmployeeId = "";
+    locationSharing = false; locationStarting = false;
     clearInterval(locationTimer); locationTimer = null;
     locationAbort?.abort(); locationAbort = null;
     syncLocationButton(); locationMessage(message, error);
@@ -1102,24 +1105,35 @@ $('form').onsubmit=async e=>{
       const timeout = setTimeout(()=>controller.abort(),10000);
       let result;
       try {
-        // INSERT mỗi lần lấy vị trí. ngay_gio do database tự ghi bằng now().
-        // Không yêu cầu trả lại bản ghi, vì ứng dụng không có quyền SELECT vị trí.
-        result = await supabase.from("lay_vi_tri_nhan_vien").insert({
-          id_nv: locationEmployeeId, kinh_do: longitude, vi_do: latitude
-        }).abortSignal(controller.signal);
+        // API cùng tên miền cần được triển khai trước khi bật chức năng này.
+        // API tự xác thực phiên nhân viên; chỉ nhận tọa độ, không nhận mật khẩu.
+        const response = await fetch('/api/employee-location', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({kinh_do:longitude, vi_do:latitude}),
+          signal: controller.signal
+        });
+        if(response.status === 404 || response.status === 405){
+          throw Object.assign(new Error('Chưa triển khai API lưu vị trí trên máy chủ.'), {code:'LOCATION_API_MISSING'});
+        }
+        if(response.status === 401 || response.status === 403){
+          throw Object.assign(new Error('Máy chủ chưa xác thực được phiên nhân viên.'), {code:'LOCATION_UNAUTHORIZED'});
+        }
+        if(!response.ok) throw new Error('API lưu vị trí HTTP '+response.status);
+        result = await response.json();
+        if(result?.ok !== true) throw new Error('Máy chủ chưa xác nhận lưu vị trí.');
       } finally {
         clearTimeout(timeout);
         if (locationAbort === controller) locationAbort = null;
       }
       if (!locationSharing || generation !== locationGeneration) return;
-      if (result.error) throw result.error;
       locationFailures = 0;
       locationMessage("Đã gửi GPS " + new Date().toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}));
     } catch (err) {
       if (!locationSharing || generation !== locationGeneration) return;
       const msg = err?.message || String(err);
-      if (err?.code === 1 || err?.code === "42501" || err?.code === "PGRST301" ||
-          err?.code === "PGRST303" || ++locationFailures >= 3) {
+      if (err?.code === 1 || err?.code === "LOCATION_API_MISSING" ||
+          err?.code === "LOCATION_UNAUTHORIZED" || ++locationFailures >= 3) {
         stopLocationSharing("Đã dừng gửi GPS: " + msg, true);
       } else locationMessage("Chưa gửi được GPS: " + msg, true);
     } finally { locationBusy = false; }
@@ -1134,20 +1148,21 @@ $('form').onsubmit=async e=>{
     locationStarting = true; syncLocationButton();
     locationMessage("Đang kiểm tra quyền gửi vị trí…");
     try {
-      const {data:authData,error:authError} = await supabase.auth.getUser();
+      // Kiểm tra đăng nhập cũ; máy chủ vẫn phải xác thực riêng khi ghi GPS.
+      const checked = await window.checkLogin();
       if (generation !== locationGeneration) return;
-      const id = String(authData?.user?.app_metadata?.id_nv ?? "").trim();
-      if (authError || !id) throw new Error("Cần đăng nhập Supabase Auth và liên kết id_nv.");
+      if (!checked || String(checked.ma_nv ?? '').trim() !== currentMaNV)
+        throw new Error('Phiên nhân viên đã thay đổi. Hãy mở lại bản đồ.');
       const {data:employees,error:staffError} = await supabase.from("kv_nhan_vien")
         .select("id_nv").eq("ma_nv",currentMaNV).eq("hoat_dong",true).limit(2);
       if (generation !== locationGeneration) return;
       if (staffError) throw staffError;
-      if (employees?.length !== 1 || String(employees[0].id_nv ?? "").trim() !== id)
-        throw new Error("Tài khoản GPS không khớp nhân viên đang đăng nhập.");
+      const id = String(employees?.[0]?.id_nv ?? '').trim();
+      if (employees?.length !== 1 || !id)
+        throw new Error('Không xác định được ID nhân viên đang hoạt động.');
       if (document.visibilityState !== "visible") throw new Error("Hãy mở lại bản đồ để bật gửi GPS.");
-      locationEmployeeId = id;
       locationFailures = 0; locationSharing = true;
-      locationMessage("Đang gửi GPS mỗi 5 giây…");
+      locationMessage("Đang gửi GPS công việc mỗi 5 giây…");
       void sendEmployeeLocation();
       locationTimer = setInterval(sendEmployeeLocation, 5000);
     } catch (err) {
@@ -1163,9 +1178,13 @@ $('form').onsubmit=async e=>{
       stopLocationSharing("Đã dừng gửi GPS khi rời bản đồ.");
   });
   window.addEventListener("pagehide",()=>stopLocationSharing());
-  supabase.auth.onAuthStateChange((event)=>{
-    if (event === "SIGNED_OUT" && (locationSharing || locationStarting))
-      stopLocationSharing("Đã đăng xuất, dừng gửi GPS.");
+  window.addEventListener('storage',e=>{
+    if(e.key === 'nv' || e.key === null){
+      let current = '';
+      try{current=String(JSON.parse(localStorage.getItem('nv')||'null')?.ma_nv??'').trim();}catch{}
+      if(current!==currentMaNV && (locationSharing || locationStarting))
+        stopLocationSharing('Tài khoản đã thay đổi, dừng gửi GPS.');
+    }
   });
 
   function showGPS(pos){
@@ -1489,6 +1508,8 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
+
+
 
 
 
