@@ -1,24 +1,5 @@
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -678,7 +659,7 @@ async function getLoggedEmployee(supa){
 }
 function describeCheckStatus(value){
   const code=value==null?'NULL':String(value).trim();
-  const names={'1':'Chờ xử lý','2':'Đang giao hàng','3':'Giao thành công','4':'Đang chuyển hoàn','5':'Đã chuyển hoàn','6':'Đã hủy','7':'Đang lấy hàng','8':'Chờ lấy lại','9':'Đã lấy hàng','10':'Chờ giao lại','11':'Chờ chuyển hàng','12':'Chờ chuyển hoàn lại','15':'Đã kiểm tra','16':'Đã kiểm đơn','17':'Đang giao hàng','18':'Giao thành công','19':'Đã chuyển hoàn','20':'Đã hủy','21':'Đã đóng hàng'};
+  const names={'1':'Chờ xử lý','2':'Đang giao hàng','3':'Giao thành công','4':'Đang chuyển hoàn','5':'Đã chuyển hoàn','6':'Đã hủy','7':'Đang lấy hàng','8':'Chờ lấy lại','9':'Đã lấy hàng','10':'Chờ giao lại','11':'Chờ chuyển hàng','12':'Chờ chuyển hoàn lại','15':'Đã kiểm tra','16':'Đã kiểm đơn','17':'Đang giao hàng','18':'Giao thành công','19':'Đã chuyển hoàn','20':'Đã hủy','21':'Đã đóng hàng','22':'Đã in'};
   return Object.hasOwn(names,code)?`${names[code]} (ID ${code})`:(code===''?'Giá trị rỗng':`ID ${code}`);
 }
 function rejectConfirmation(message){
@@ -705,14 +686,14 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
       .select('id_trang_thai,ngay_trang_thai',{count:'exact'}).eq('ma_hd',ma_hd)
       .order('ngay_trang_thai',{ascending:true,nullsFirst:false});
     if(allowedError) rejectConfirmation('Không kiểm tra được lịch sử giao hàng: '+allowedError.message);
-    const allowedStatuses=['NULL','1','7','8'];
+    const allowedStatuses=['NULL','1','7','8','22'];
     if(!Array.isArray(allHistory)) rejectConfirmation('Không đọc được dữ liệu lịch sử giao hàng. Vui lòng thử lại!');
     if(historyCount!==allHistory.length) rejectConfirmation('Chưa đọc đủ lịch sử giao hàng. Vui lòng kiểm tra lại!');
     if(allHistory.length===0){
       // Chưa có lịch sử: kiểm tra trạng thái hiện tại của đơn hàng.
       const currentStatus=order.id_trang_thai===null?'NULL':String(order.id_trang_thai).trim();
       if(!allowedStatuses.includes(currentStatus)){
-        rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn chưa có lịch sử giao hàng và đang có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép NULL, 1, 7, 8.');
+        rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn chưa có lịch sử giao hàng và đang có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép NULL, 1, 7, 8, 22.');
       }
     }else{
       const statusOf=h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim();
@@ -730,9 +711,9 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
       const invalid=[...new Set(historyToCheck.map(statusOf).filter(id=>!allowedStatuses.includes(id)))];
       if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng có trạng thái không hợp lệ: '+invalid.map(describeCheckStatus).join(', ')+'. Chỉ bỏ qua ID 6 nếu có ngày giờ nhỏ nhất và có trạng thái 1, 7 hoặc 8 sau đó; các trạng thái còn lại phải hợp lệ.');
     }
-  }else if(order.id_trang_thai!==null && String(order.id_trang_thai).trim()!=='1'){
-    // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL hoặc 1.
-    rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL hoặc 1.');
+  }else if(order.id_trang_thai!==null && !['1','22'].includes(String(order.id_trang_thai).trim())){
+    // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL, 1 hoặc 22 (Đã in).
+    rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL, 1 hoặc 22.');
   }
   // Kiểm tra đúng lịch sử 16, không dùng trạng thái giao hàng mới nhất.
   const {data:history,error:historyError}=await supa.from('giao_hang')
@@ -992,18 +973,6 @@ document.addEventListener('DOMContentLoaded', async ()=>{
 </script>
 </body>
 </html>
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 
