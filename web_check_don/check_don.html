@@ -2,7 +2,6 @@
 
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -698,18 +697,22 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 .grid tr.order-selected td{background:#102b38}
 .mobile-select-page{display:none}
 .grid th:nth-child(1){width:3%!important}
-.grid th:nth-child(2){width:9%!important}
-.grid th:nth-child(3){width:9%!important}
-.grid th:nth-child(4){width:5%!important}
-.grid th:nth-child(5){width:9%!important}
-.grid th:nth-child(6){width:12%!important}
-.grid th:nth-child(7){width:7%!important}
-.grid th:nth-child(8){width:8%!important}
-.grid th:nth-child(9){width:12%!important}
-.grid th:nth-child(10){width:8%!important}
-.grid th:nth-child(11){width:6%!important}
+.grid th:nth-child(2){width:4%!important}
+.grid th:nth-child(3){width:8%!important}
+.grid th:nth-child(4){width:8%!important}
+.grid th:nth-child(5){width:5%!important}
+.grid th:nth-child(6){width:9%!important}
+.grid th:nth-child(7){width:11%!important}
+.grid th:nth-child(8){width:7%!important}
+.grid th:nth-child(9){width:7%!important}
+.grid th:nth-child(10){width:12%!important}
+.grid th:nth-child(11){width:8%!important}
 .grid th:nth-child(12){width:6%!important}
 .grid th:nth-child(13){width:6%!important}
+.grid th:nth-child(14){width:6%!important}
+.grid th.col-stt,.grid td[data-cell="stt"]{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.grid td[data-cell="stt"]{color:var(--muted)}
+@media(max-width:900px){.grid tbody td[data-cell="stt"]{text-align:left!important}}
 
 @media(max-width:900px){
  #orderTools{gap:4px}#orderTools button{font-size:11px;padding:5px 6px}
@@ -837,6 +840,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <thead>
           <tr>
             <th class="select-col"><input id="selectPage" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang" title="Chọn tất cả đơn trên trang"></th>
+            <th class="col-stt" scope="col">STT</th>
             <th style="width:170px">mã hóa đơn</th>
             <th class="col-ma-vd">Mã VD</th>
             <th>Vị trí</th>
@@ -852,7 +856,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
           </tr>
         </thead>
         <tbody id="tbody">
-          <tr><td colspan="13" class="empty">Chưa có dữ liệu.</td></tr>
+          <tr><td colspan="14" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
 
@@ -2084,7 +2088,7 @@ async function reload({silent=false}={}){
   const controller = new AbortController();
   reloadController = controller;
   const tb=document.getElementById('tbody');
-  if(!supa || !STAFF_PERMISSION_READY){ if(tb) tb.innerHTML='<tr><td colspan="13" class="empty">Chưa xác định quyền nhân viên.</td></tr>'; return; }
+  if(!supa || !STAFF_PERMISSION_READY){ if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
@@ -2093,11 +2097,11 @@ async function reload({silent=false}={}){
   if(tb){
     tb.setAttribute("aria-busy", "true");
     tb.inert = true;
-    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="13" class="empty">Đang tải…</td></tr>';
+    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="14" class="empty">Đang tải…</td></tr>';
   }
 
   if(selectedOnly && !selectedOrders.size){
-    if(tb){tb.innerHTML='<tr><td colspan="13" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
+    if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
     setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
   }
   const { from: rFrom, to: rTo } = getPageRange();
@@ -2123,7 +2127,7 @@ async function reload({silent=false}={}){
   }catch(err){
     if (version !== reloadVersion) return;
     setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="13" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
+    if(tb) tb.innerHTML=`<tr><td colspan="14" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
     refreshSelectionUI();
     return;
   } finally {
@@ -2131,7 +2135,7 @@ async function reload({silent=false}={}){
   }
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="13" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Không có dữ liệu.</td></tr>';
     refreshSelectionUI();
     
     
@@ -2139,7 +2143,7 @@ async function reload({silent=false}={}){
     return;
   }
 
-  if (tb) tb.innerHTML = data.map(r=>{
+  if (tb) tb.innerHTML = data.map((r,index)=>{
     const maRaw = r.ma_hd || '';
     const ma = esc(maRaw);
 
@@ -2153,6 +2157,7 @@ async function reload({silent=false}={}){
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
+        <td data-cell="stt" data-label="STT">${rFrom + index + 1}</td>
         <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
