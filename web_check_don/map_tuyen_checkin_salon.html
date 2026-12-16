@@ -1,5 +1,4 @@
 
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -218,6 +217,8 @@
     #employeeLocationShare button{border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;padding:6px 8px;font:600 12px system-ui;white-space:nowrap;cursor:pointer}
     #employeeLocationShare button[aria-pressed="true"]{background:#dcfce7;border-color:#16a34a;color:#166534}
     #employeeLocationShare button:disabled{opacity:.65;cursor:wait}
+    #employeeLocationShare [hidden]{display:none!important}
+    #employeeLocationShare[data-active="true"]{border-color:#86efac;background:#f0fdf4;color:#166534}
     #employeeLocationState{overflow-wrap:anywhere;min-width:0}
     #employeeLocationState[data-error="true"]{color:#b91c1c}
   </style>
@@ -268,8 +269,8 @@
 <div id="map"></div>
 
 <div id="employeeLocationShare">
-  <button id="employeeLocationToggle" type="button" aria-pressed="false">Đồng ý chia sẻ GPS</button>
-  <span id="employeeLocationState" role="status" aria-live="polite">Chia sẻ vị trí công việc mỗi 5 giây khi đã đồng ý.</span>
+  <span id="employeeLocationState" role="status" aria-live="polite">GPS: đang kiểm tra phiên chia sẻ…</span>
+  <button id="employeeLocationToggle" type="button" hidden>Dừng</button>
 </div>
 
 
@@ -1065,7 +1066,7 @@ $('form').onsubmit=async e=>{
   const consentKey = "employee-location-consent-v2:" + currentMaNV;
   let locationSharing=false, locationStarting=false, locationBusy=false, locationTimer=null;
   let locationGeneration=0, locationLastGPS=null, locationAbort=null, locationFailures=0;
-  let locationUid=null, consentUntil=0;
+  let locationUid=null, consentUntil=0, consentAsked=false;
   const activate = document.createElement("button");
   activate.type="button"; activate.textContent="Kích hoạt GPS"; activate.hidden=true;
   const form=document.createElement("form"); form.hidden=true; form.style.width="100%";
@@ -1081,15 +1082,16 @@ $('form').onsubmit=async e=>{
   function locationMessage(text,error=false){locationState.textContent=text;locationState.dataset.error=String(error);}
   function syncLocationButton(){
     locationToggle.disabled=locationStarting;
-    locationToggle.textContent=locationSharing?"Dừng chia sẻ":"Đồng ý chia sẻ GPS";
-    locationToggle.setAttribute("aria-pressed",String(locationSharing));
+    locationToggle.hidden=!locationSharing;
+    locationToggle.textContent="Dừng";
+    sharePanel.dataset.active=String(locationSharing);
     activate.disabled=locationStarting||locationSharing;
   }
   function stopLocationSharing(message="Đã dừng gửi vị trí.",error=false,forget=true){
     locationGeneration++;locationSharing=false;locationStarting=false;
     clearInterval(locationTimer);locationTimer=null;
     locationAbort?.abort();locationAbort=null;
-    if(forget){consentUntil=0;try{sessionStorage.removeItem(consentKey);}catch{}}
+    if(forget){consentUntil=0;consentAsked=true;try{sessionStorage.removeItem(consentKey);}catch{}}
     syncLocationButton();locationMessage(message,error);
   }
   async function verifiedLocationUser(){
@@ -1119,9 +1121,10 @@ $('form').onsubmit=async e=>{
       const {error}=await gpsClient.auth.setSession({access_token:result.access_token,refresh_token:result.refresh_token});
       if(error)throw error;
       locationUid=await verifiedLocationUser();form.hidden=true;
-      locationMessage("Đã kích hoạt. Đồng ý chia sẻ để bắt đầu gửi GPS.");
+      locationMessage("Đã kích hoạt GPS."); consentAsked=false;
     }catch(err){locationMessage(err?.message||String(err),true);}
     finally{form.reset();locationStarting=false;syncLocationButton();}
+    if(locationUid&&activate.hidden)void startLocationSharing(false);
   };
   async function sendEmployeeLocation(){
     if(!locationSharing||locationBusy||document.visibilityState!=="visible")return;
@@ -1159,7 +1162,11 @@ $('form').onsubmit=async e=>{
       let saved=null;try{saved=JSON.parse(sessionStorage.getItem(consentKey)||"null");}catch{}
       if(resume){if(saved?.uid!==uid||!Number.isFinite(saved.until)||saved.until<=Date.now()){locationMessage("Chưa bật chia sẻ GPS.");return;}consentUntil=saved.until;}
       else{
-        if(!window.confirm("Bạn đồng ý gửi vị trí công việc của mình mỗi 5 giây khi bản đồ đang hiển thị, tối đa 8 giờ? Vị trí mới nhất sẽ được lưu cho đến lần cập nhật sau. Bạn có thể dừng bất kỳ lúc nào."))return;
+        if(consentAsked)return;
+        consentAsked=true;
+        if(!window.confirm("Bạn đồng ý chia sẻ mã nhân viên và vị trí công việc với quản lý có quyền mỗi 5 giây khi bản đồ đang hiển thị, tối đa 8 giờ? Chỉ vị trí mới nhất được lưu, đến lần cập nhật sau. Có thể dừng bất cứ lúc nào.")){
+          locationMessage("GPS chỉ dùng trên bản đồ, không chia sẻ.");return;
+        }
         consentUntil=Date.now()+8*3600000;
         try{sessionStorage.setItem(consentKey,JSON.stringify({uid,until:consentUntil}));}catch{}
       }
@@ -1169,9 +1176,12 @@ $('form').onsubmit=async e=>{
     }catch(err){if(generation===locationGeneration)stopLocationSharing(err?.message||String(err),true);}
     finally{if(generation===locationGeneration){locationStarting=false;syncLocationButton();}}
   }
-  locationToggle.addEventListener("click",()=>{if(locationSharing)stopLocationSharing();else void startLocationSharing(false);});
+  locationToggle.addEventListener("click",()=>{if(locationSharing)stopLocationSharing();});
   function resumeConsentedLocation(){
-    try{const saved=JSON.parse(sessionStorage.getItem(consentKey)||"null");if(saved?.until>Date.now()&&loginStillMatches())void startLocationSharing(true);}catch{}
+    if(document.hidden||!loginStillMatches())return;
+    let saved=null;try{saved=JSON.parse(sessionStorage.getItem(consentKey)||"null");}catch{}
+    if(saved?.until>Date.now())void startLocationSharing(true);
+    else if(!consentAsked)void startLocationSharing(false);
   }
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden&&(locationSharing||locationStarting))stopLocationSharing("Tạm dừng GPS khi bản đồ bị ẩn.",false,false);
@@ -1183,9 +1193,8 @@ $('form').onsubmit=async e=>{
   gpsClient.auth.onAuthStateChange((event,session)=>{
     if(event==="SIGNED_OUT"||(locationUid&&session?.user?.id!==locationUid)){stopLocationSharing("Phiên GPS đã thay đổi.");locationUid=null;activate.hidden=false;}
   });
-  // Kích hoạt không tự động bật chia sẻ. Lần sau chỉ tiếp tục khi đã đồng ý trong phiên hiện tại.
+  // Không có nút bật gửi riêng. Xin đồng ý một lần, tự tiếp tục trong phiên đã đồng ý.
   syncLocationButton();
-  if(!document.hidden)resumeConsentedLocation();
 
   function showGPS(pos){
     locationLastGPS = pos;
@@ -1216,6 +1225,8 @@ $('form').onsubmit=async e=>{
       console.warn("[GPS]",err.message);
       gpsBtn.title = "GPS: " + err.message;
       if (err.code === 1) {
+        locationLastGPS=null;
+        stopLocationSharing("Không có quyền GPS — đã dừng chia sẻ.",true);
         navigator.geolocation.clearWatch(watchId); watchId = null;
         alert("Hãy cho phép truy cập vị trí trong trình duyệt để sử dụng GPS.");
       }
@@ -1238,7 +1249,8 @@ $('form').onsubmit=async e=>{
   updateButton();
   startCompass();
   startGPS();
-  // Tự bắt đầu nếu nhân viên đã chủ động đồng ý chia sẻ trong phiên tab này.
+  // Dùng chung watchPosition của bản đồ; không tạo thêm luồng định vị.
+  resumeConsentedLocation();
 
   if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
 
