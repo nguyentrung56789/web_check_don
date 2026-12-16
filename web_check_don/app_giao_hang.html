@@ -1,6 +1,7 @@
 
 
 
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -32,47 +33,56 @@
     #ordersList .order .row2 > *,
     #ordersList .order .row3 > *,
     #ordersList .order .row4 > * { zoom: .9; }
-    /* Một hàng gọn: hóa đơn bên trái, người quét/trạng thái ở giữa, tiền bên phải. */
+    /* 3 nhóm: mã + ngày bên trái, tiền ở chính giữa, người quét + trạng thái bên phải. */
     #ordersList { container-type:inline-size; }
     #ordersList .order .row1 {
       display:grid; grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);
       align-items:center; gap:6px; margin-bottom:3px;
     }
-    #ordersList .order .order-invoice-group,
-    #ordersList .order .order-status-group {
-      display:flex; align-items:center; gap:5px; min-width:0; max-width:100%;
+    #ordersList .order .order-invoice-group {
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+      gap:2px 5px; min-width:0; max-width:100%;
     }
-    #ordersList .order .order-invoice-group { justify-content:flex-start; }
-    #ordersList .order .order-status-group { justify-content:center; }
-    #ordersList .order .row1 .hd-link,
-    #ordersList .order .row1 .badge { flex-shrink:0; white-space:nowrap; font-weight:800; }
-    #ordersList .order .row1 .badge { margin-left:0; }
+    #ordersList .order .row1 .hd-link {
+      flex:0 0 auto; max-width:100%; font-weight:800;
+      text-decoration:none !important; white-space:normal; overflow-wrap:anywhere;
+    }
     #ordersList .order .order-invoice-date {
-      min-width:0; color:#334155; font-size:12px; line-height:1.25; font-weight:700;
-      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+      flex:0 0 auto; max-width:100%; color:#334155; font-size:12px;
+      line-height:1.25; font-weight:700; white-space:normal;
     }
     #ordersList .order .row1 .money {
-      justify-self:end; white-space:nowrap; font-weight:800; color:#334155; margin:0;
+      grid-column:2; justify-self:center; text-align:center;
+      white-space:nowrap; font-weight:800; color:#334155; margin:0;
+    }
+    #ordersList .order .order-status-group {
+      grid-column:3; display:flex; flex-direction:column; align-items:flex-end;
+      justify-content:center; gap:2px; min-width:0; max-width:100%; text-align:right;
     }
     #ordersList .order .row1 .order-scan-meta {
-      min-width:0; color:#334155; text-align:center; font-weight:800;
+      max-width:100%; min-width:0; color:#334155; text-align:right; font-weight:800;
       font-size:12px; line-height:1.25; overflow-wrap:anywhere;
     }
-    /* Khi khung đơn hẹp, giữ nguyên mã hóa đơn và số tiền; nhóm trạng thái căn giữa. */
-    @container (max-width:620px) {
-      #ordersList .order .row1 { grid-template-columns:minmax(0,1fr) auto auto; gap:4px; }
-      #ordersList .order .order-invoice-group,
-      #ordersList .order .order-status-group { flex-wrap:wrap; gap:2px 4px; }
-      #ordersList .order .order-invoice-date,
-      #ordersList .order .row1 .order-scan-meta { font-size:11px; white-space:normal; overflow:visible; }
-      #ordersList .order .order-status-group { max-width:150px; }
-      #ordersList .order .row1 .badge { font-size:11px; }
+    #ordersList .order .row1 .badge {
+      max-width:100%; box-sizing:border-box; margin:0; font-weight:800;
+      white-space:normal; text-align:right; overflow-wrap:anywhere; line-height:1.25;
     }
-    @container (max-width:350px) {
-      #ordersList .order .row1 { grid-template-columns:minmax(0,1fr) auto; }
-      #ordersList .order .order-invoice-group { grid-column:1; grid-row:1; }
-      #ordersList .order .row1 .money { grid-column:2; grid-row:1; }
-      #ordersList .order .order-status-group { grid-column:1/-1; grid-row:2; max-width:none; justify-self:center; }
+    @container (max-width:430px) {
+      #ordersList .order .row1 { gap:4px; }
+      #ordersList .order .order-invoice-group { gap:2px 4px; }
+      #ordersList .order .row1 .hd-link { font-size:14px; }
+      #ordersList .order .order-invoice-date,
+      #ordersList .order .row1 .order-scan-meta,
+      #ordersList .order .row1 .badge { font-size:11px; }
+      #ordersList .order .row1 .money { font-size:14px; }
+    }
+    @container (max-width:320px) {
+      #ordersList .order .row1 { gap:3px; }
+      #ordersList .order .row1 .hd-link,
+      #ordersList .order .row1 .money { font-size:12px; }
+      #ordersList .order .order-invoice-date,
+      #ordersList .order .row1 .order-scan-meta,
+      #ordersList .order .row1 .badge { font-size:10px; }
     }
     #scanCameraTools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
     #scanCameraTools[hidden], #scanCameraTools [hidden] { display:none !important; }
@@ -108,7 +118,7 @@
     #ordersFilterRow #ordersMapLink { flex:0 0 36px; width:36px; height:34px; line-height:34px; text-align:center; font-size:20px; text-decoration:none; margin:0; }
     #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
     #ordersFilterRow [hidden] { display:none !important; }
-    #ordersFixedStatus { flex:0 0 auto; white-space:nowrap; font-size:12px; color:#1d4ed8; background:#eff6ff; border:1px solid #dbeafe; padding:5px 8px; border-radius:999px; }
+    #ordersFilterRow #statusFilter { flex:1 1 0; }
     #ordersFilterRow select:disabled { opacity:.65; }
     @media(max-width:360px) { #ordersFilterRow { gap:4px; } #ordersFilterRow > select, #ordersScannerName { font-size:12px; } }
   </style>
@@ -355,7 +365,12 @@
             <option value="">Tất cả NV</option>
           </select>
           <span id="ordersScannerName" title="Nhân viên quét" hidden></span>
-          <span id="ordersFixedStatus" aria-label="Chỉ hiển thị đơn đang giao hàng">Đang giao</span>
+          <select id="statusFilter" aria-label="Trạng thái giao hàng" title="Trạng thái giao hàng">
+            <option value="">Tất cả</option>
+            <option value="16">Đã kiểm</option>
+            <option value="17" selected>Đang giao</option>
+            <option value="18">Đã giao</option>
+          </select>
         </div>
       </div>
 
@@ -676,7 +691,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-noncod-scanner-shipping-centered-bold';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-noncod-scanner-status-combo-money-center';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1637,7 +1652,7 @@ $('#saveBtn')?.addEventListener('click',()=>doSaveByMode());
 
 /* ===== Bottom sheets (Đơn hàng, Chi tiết) ===== */
 const fabScan=$('#fabScan'), tabOrders=$('#tabOrders'),tabMap=$('#tabMap');
-const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#ordersList'),ordersEmpty=$('#ordersEmpty');
+const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#ordersList'),ordersEmpty=$('#ordersEmpty'),statusFilter=$('#statusFilter');
 const detailWrap=$('#detailWrap'),detailSheet=$('#detailSheet'),detailTitle=$('#detailTitle'),ctBody=$('#ctBody');
 const backOrders=$('#backOrders');
 
@@ -1791,7 +1806,7 @@ function ensurePaginationUI(){
 /* ===== Bộ lọc người quét: dùng id_nhan_vien lịch sử, không phải id_nv người bán ===== */
 const ordersScannerFilter=$('#ordersScannerFilter'),ordersScannerName=$('#ordersScannerName');
 let ordersScannerScope=null, ordersScannerInit=null;
-const ORDERS_FIXED_STATUS='17';
+const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Đang giao','18':'Đã giao'};
 async function prepareOrdersScanner(reset=false){
   const maNv=currentEmployee();
   if(!reset && ordersScannerScope?.maNv===maNv)return ordersScannerScope;
@@ -1837,23 +1852,37 @@ async function prepareOrdersScanner(reset=false){
   ordersScannerInit=task;
   try{return await task;}finally{if(ordersScannerInit===task)ordersScannerInit=null;}
 }
-function buildOrdersParams(scope,offset,limit,selected){
+function buildOrdersParams(scope,status,offset,limit,selected){
   if(!scope)throw new Error('Chưa xác định quyền người quét.');
-  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")',id_trang_thai:`eq.${ORDERS_FIXED_STATUS}`};
+  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")'};
+  if(status && !Object.prototype.hasOwnProperty.call(SHORT_ORDER_STATUS,status))throw new Error('Trạng thái lọc không hợp lệ.');
+  if(status)params.id_trang_thai=`eq.${status}`;
   const scanner=scope.admin?safeTrim(selected):scope.ownId;
   if(scope.admin&&scanner&&!scope.allowed.has(scanner))throw new Error('Người quét không hợp lệ.');
   if(!scope.admin&&!scanner)throw new Error('Thiếu mã người quét.');
   if(scanner){
     params.id_nhan_vien=`eq.${scanner}`;
-    params.id_trang_thai_giao_hang=`eq.${ORDERS_FIXED_STATUS}`;
+    // Chỉ gắn người quét khi bản ghi lịch sử tương ứng với trạng thái hiện tại.
+    if(status)params.id_trang_thai_giao_hang=`eq.${status}`;
+    else{
+      const ids=[...statusCatalog.keys()].filter(id=>/^\d+$/.test(id));
+      if(!ids.length)throw new Error('Thiếu danh mục trạng thái.');
+      params.and=`(or(${ids.map(id=>`and(id_trang_thai.eq.${id},id_trang_thai_giao_hang.eq.${id})`).join(',')}))`;
+    }
   }
   return params;
 }
 async function setDefaultStatusFilter(){
+  if(!statusFilter)return;
   await loadStatusCatalog();
+  statusFilter.replaceChildren(new Option('Tất cả',''));
+  for(const id of ['16','17','18'])if(statusCatalog.has(id))statusFilter.add(new Option(SHORT_ORDER_STATUS[id],id));
+  if(![...statusFilter.options].some(o=>o.value==='17'))throw new Error('Thiếu trạng thái Đang giao hàng (17).');
+  statusFilter.value='17';
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
 tabOrders?.addEventListener('click',async()=>{if(cameraBlocks.has('orders-loading'))return;pauseCameraFor('orders-loading');try{await setDefaultStatusFilter();await prepareOrdersScanner(true);CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}finally{resumeCameraFor('orders-loading');}});
+statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 ordersScannerFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 document.getElementById('ordersHeader')?.addEventListener('click',(e)=>{
   if(e.target.closest('#ordersFilterRow')){e.stopPropagation();return;}
@@ -1958,7 +1987,7 @@ async function loadOrders(){
     await loadStatusCatalog();
     const scope=await prepareOrdersScanner();
     if(seq!==ordersLoadSeq)return;
-    const params=buildOrdersParams(scope,offset,PAGE_SIZE,ordersScannerFilter.value);
+    const params=buildOrdersParams(scope,safeTrim(statusFilter.value),offset,PAGE_SIZE,ordersScannerFilter.value);
     const {rows,total}=await sbSelectWithCount(
       ORDERS_READ_VIEW,
       params,
@@ -2018,11 +2047,11 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
           <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
           <span class="order-invoice-date" title="${escapeOrderText(orderListDate(r))}">${escapeOrderText(orderListDate(r))}</span>
         </div>
+        <span class="money">${fmtMoney(r.tong_tien)}</span>
         <div class="order-status-group">
           ${orderScanMeta(r)}
           <span class="badge">${escapeOrderText(st)}</span>
         </div>
-        <span class="money">${fmtMoney(r.tong_tien)}</span>
       </div>
       <div class="row3" style="justify-content:space-between">
         <span>KH: ${escapeOrderText(r.ten_kh||'')}</span>
