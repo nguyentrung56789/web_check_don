@@ -1,2847 +1,977 @@
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Kiểm tra đơn hàng (don_hang)</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kiểm tra đơn hàng — Form con</title>
 
-<script src="./js/internal_key.js"></script>
-<script src="./js/cod_config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-<script src="./js/check_login.js"></script>
+  <style>
+table.ct { border-collapse:separate; border-spacing:0; width:100%; min-width:900px }
+table.ct th, table.ct td { white-space:nowrap }
+table.ct thead th { text-align:left }
+table.ct thead th.right, table.ct td.right { text-align:right }
+table.ct col.w-ma{width:160px}.w-don{width:110px}.w-sl{width:90px}.w-k{width:120px}.w-tien{width:140px}
 
-<style>
-/* =========================
-   THEME (biến màu toàn cục)
-   ========================= */
 :root{
-  --bg:#0b1220;        /* màu nền trang */
-  --panel:#0f1830;     /* nền thẻ/card/panel */
-  --line:#192542;      /* đường viền/đường kẻ */
-  --txt:#e6edff;       /* màu chữ chính */
-  --muted:#93a2c7;     /* màu chữ phụ/ghi chú */
-  --brand:#69b4ff;     /* màu thương hiệu/nút chính */
-  --ok:#2dd4bf;        /* màu trạng thái "OK/Success" */
-  --err:#ff6b6b;       /* màu trạng thái lỗi */
-  --head-bg:#0f2b5a;   /* nền header của bảng */
-  --head-txt:#cfe7ff;  /* chữ header bảng */
-  --head-border:#264a85; /* viền dưới header bảng */
+  --bg:#0b1220;
+  --panel:#0f1830;
+  --line:#192542;
+  --txt:#e6edff;
+  --muted:#93a2c7;
+  --ok:#2dd4bf;
+  --err:#ff6b6b;
+  --chip:#13244a;
+  --brand:#69b4ff;
+  --active:#274d8f;
 }
 
-/* =========================
-   KHUNG/PHÔNG CHỮ CƠ BẢN
-   ========================= */
-html, body {
-  height: 100%;                       /* chiếm toàn bộ chiều cao viewport */
-  margin: 0;                          /* bỏ margin mặc định */
-  overflow: hidden;                   /* khoá scroll trang (nội dung cuộn trong .grid) */
-  background:var(--bg);               /* nền chung */
-  color:var(--txt);                   /* màu chữ chung */
-  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif; /* font fallback */
-}
-.wrap {
-  height: 100vh; box-sizing: border-box;                      /* đủ 1 màn hình */
-  max-width: 100%;                  /* bề ngang tối đa */
-  margin: 0 auto;                     /* căn giữa theo ngang */
-  padding: 20px;                      /* khoảng đệm ngoài */
-  display: flex;                      /* dùng flex để chứa .card */
-}
-.wrap.full { max-width: 100% !important; } /* mở rộng tối đa khi bật chế độ "full" */
-.card {
-  display: flex;                      /* xếp dọc bên trong */
-  flex-direction: column;
-  width: 100%;                        /* phủ toàn bộ chiều ngang wrap */
-  background:var(--panel);            /* nền panel */
-  border:1px solid var(--line);       /* viền panel */
-  border-radius:16px;                 /* bo góc */
-  padding:16px;                       /* khoảng đệm trong */
+html,body{
+  background:var(--bg);
+  color:var(--txt);
+  margin:0;
+  font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif
 }
 
-/* hàng điều khiển phía trên (lọc/tìm kiếm) */
-.top{
-  display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-bottom:10px;
-}
-
-/* input & button chung */
+.wrap{max-width:1100px;margin:auto;padding:18px}
+h1{margin:0 0 12px;font-size:24px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.grow{flex:1;min-width:180px}
 input,button{
-  background:#111b3a;                 /* nền tối */
-  color:#e6edff;                      /* chữ sáng */
-  border:1px solid var(--line);       /* viền nhạt */
-  border-radius:12px;                 /* bo góc */
-  padding:10px 12px;                  /* đệm trong */
+  background:#111b3a;
+  color:var(--txt);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:10px 12px;
   font-size:14px;
-  outline:none;                       /* bỏ viền focus mặc định */
+  outline:none;
+  transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
 }
-.grow{ flex:1; min-width:220px }      /* phần tử có thể giãn chiếm chỗ còn lại */
-button{
-  background:var(--brand);            /* màu nút chính */
-  color:#07142a;                      /* chữ đậm để dễ đọc trên nền sáng */
+
+.box{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:12px}
+.kv{display:grid;grid-template-columns:160px 1fr;gap:8px;margin:6px 0}
+.kv .k{color:#9fb6ff}.kv .v{font-weight:400}
+.kv-inline{display:grid;grid-template-columns:160px 1fr 120px minmax(140px,280px);gap:8px;align-items:center}
+.kv-inline .k.right{text-align:right}
+.lower{text-transform:lowercase}
+
+.stat b.ok{color:var(--ok)}
+.stat b.err{color:var(--err)}
+.hint{font-size:12px;color:#93a2c7}
+
+#scanMH.scan-focus{
+  border-color:#2dd4bf;
+  box-shadow:0 0 0 2px rgba(45,212,191,.55),0 0 14px rgba(45,212,191,.45)
+}
+
+/* Nút sao chép mã hàng và dán mã vào ô quét */
+.scan-group{position:relative;flex:1;min-width:180px;display:flex}
+.scan-group #scanMH{width:100%;min-width:0;box-sizing:border-box;padding-right:52px}
+.clip-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  color:var(--brand);background:transparent;border:0;
+  border-radius:8px;padding:0;cursor:pointer;flex-shrink:0;
+  width:32px;height:32px;
+}
+.clip-btn:hover,.clip-btn:focus-visible{background:var(--chip);color:var(--ok)}
+.clip-btn:focus-visible{outline:2px solid var(--brand)}
+.clip-btn.copied{color:var(--ok)}
+#btnPasteMH{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:40px;height:34px}
+.ma-copy-wrap{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+.emp-group{display:flex;gap:8px;align-items:center;flex:1;min-width:320px}
+.btn-green{
+  background:#153a21;
+  border:1px solid #1e7f3b;
+  color:#9FE870;
   font-weight:600;
-  cursor:pointer;
+  cursor:pointer
 }
-.muted{ color:var(--muted) }          /* chữ mờ cho ghi chú */
-h1{ margin:0 0 12px; font-size:26px } /* tiêu đề trang */
+.btn-green:hover{filter:brightness(1.08)}
+.btn-green:active{transform:translateY(1px)}
+.btn-green:disabled{opacity:.55;cursor:not-allowed;filter:saturate(.5)}
 
-/* khung lưới/bảng cuộn được */
 .grid{
-  flex:1; min-height:0;               /* cho phép con cuộn (trong flex column) */
-  overflow:auto;                      /* cuộn nội dung bảng */
-  border:1px solid var(--line);       /* viền ngoài */
-  border-radius:14px;
-  background:var(--panel);
+  margin-top:12px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  overflow:auto;
+  background:var(--panel)
 }
 
-/* bảng dữ liệu */
-table{
-  border-collapse:separate;           /* tách border để dùng border-radius */
-  border-spacing:0;
-  width:100%;
-  min-width:1180px;                   /* tránh co cột quá nhỏ */
-}
-
-/* header bảng cố định */
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:900px}
 thead th{
-  position:sticky; top:0; z-index:5;  /* ghim đầu khi cuộn */
-  padding:12px 10px;
+  position:sticky;
+  top:0;
+  background:var(--panel);
+  z-index:1;
+  padding:10px;
+  border-bottom:1px solid var(--line);
   text-align:left;
-  text-transform:lowercase;           /* chữ thường để phong cách */
-  background:var(--head-bg);
-  color:var(--head-txt);
-  border-bottom:1px solid var(--head-border);
-  box-shadow: 0 1px 0 rgba(0,0,0,.25), 0 0 0 1px rgba(0,0,0,0) inset; /* nhấn nhẹ mép dưới */
+  color:#89c2ff
 }
 tbody td{
   padding:10px;
-  border-bottom:1px dashed var(--line); /* gạch phân tách hàng */
+  border-bottom:1px dashed var(--line);
+  transition:background .18s ease
 }
-tr:hover td{ background:#0e1731 }     /* hiệu ứng hover hàng */
-.right{ text-align:right; white-space:nowrap; } /* căn phải + không xuống dòng */
-.empty{ color:var(--muted); text-align:center; padding:16px } /* hàng rỗng */
+td.right{text-align:right}
+tr:hover td{background:#0e1731}
 
-/* nhãn trạng thái */
-.badge{
-  display:inline-block; padding:4px 8px; border-radius:999px; font-size:12px;
-  border:1px solid #2a3d64; background:#0f1b36; color:#cfe3ff;
-}
-.badge.ok{   border-color:#1f8f66; background:#0f2c23; color:#9FE870 }  /* thành công */
-.badge.wait{ border-color:#8f7a1f; background:#2a240f; color:#facc15 }  /* đang chờ/tiến trình */
-.badge.err{  border-color:#8f2a1f; background:#2a0f12; color:#ff6b6b }  /* lỗi/thất bại */
+tr.done td{background:rgba(45,212,191,.06)}
+tr.over td{background:rgba(255,107,107,.08)}
+tr.done .kiem-input{border-color:rgba(45,212,191,.45)}
+tr.over .kiem-input{border-color:var(--err);color:#ffb4b4}
 
-/* hàng nhập/scan mã */
-.scan-row{ margin:12px 0 6px; display:flex; gap:10px; align-items:center; }
-#scan{
-  flex:1; padding:18px 20px; font-size:22px; font-weight:600;
-  border:2px solid #2dd4bf; border-radius:14px; background:#0d1a3a; color:#fff; /* làm nổi bật ô scan */
-}
-#scan::placeholder{ color:#8fffe0; font-size:20px; } /* placeholder dễ nhìn */
-#scan:focus{ outline:none; border-color:#5ff3df; box-shadow:0 0 0 2px rgba(45,212,191,.45); } /* trạng thái focus */
+tfoot td{padding:12px 10px;border-top:1px solid var(--line);font-weight:700}
+.total-blue{color:var(--ok);font-size:16px}
 
-/* nút hành động phụ (không phải nút brand) */
-.btn-action{
-  padding:14px 18px; border-radius:12px; border:1px solid #223a5c; background:#13244a; color:#e6edff;
-  font-weight:700; cursor:pointer; white-space:nowrap;
-  transition:filter .15s ease, transform .02s ease;             /* hiệu ứng hover/press */
-}
-.btn-action:hover{ filter:brightness(1.12); box-shadow:0 4px 14px rgba(0,0,0,.25); transform:translateY(-1px); }
-.btn-action:active{ transform:translateY(0); }
-.btn-action.active{ background:#2dd4bf; color:#07142a; border-color:#1aa795; } /* trạng thái bật */
-
-/* nút “Giao hàng” từng dòng */
-.btn-ship-row{
-  background:#153a21; border:1px solid #1e7f3b; color:#9FE870; font-weight:700;
-  border-radius:12px; padding:10px 14px; cursor:pointer; white-space:nowrap;
-  transition:filter .15s ease, transform .02s ease;
-}
-.btn-ship-row:disabled{ opacity:.6; cursor:not-allowed; }
-.btn-ship-row:hover{
-  filter:brightness(1.12);
-  box-shadow: 0 0 0 2px rgba(255,255,255,.06), 0 6px 14px rgba(0,0,0,.25);
-  transform: translateY(-1px);
+.kiem-wrap{
+  display:inline-flex;
+  align-items:center;
+  justify-content:flex-end;
+  gap:8px;
 }
 
-/* hàng đang active (được bấm/chọn) */
-tr.active-row td{ background:#0b2956 !important; }
-
-/* link phụ “xem” trạng thái */
-.link-soft{ color:#b7a7ff; opacity:.9; text-decoration:none; margin-left:8px; font-weight:600; }
-.link-soft:hover{ text-decoration:underline; opacity:1; }
-
-/* =========================
-   OVERLAY CHI TIẾT ĐƠN
-   ========================= */
-#detailOverlay{
-  position:fixed; inset:0; background:rgba(0,0,0,.55); display:none; align-items:center; justify-content:center; z-index:10000;
+.kiem-input{
+  width:72px;
+  text-align:right;
+  background:#0e1632;
+  border:1px solid var(--line);
+  border-radius:8px;
+  padding:6px 8px;
+  transition:border-color .18s ease, box-shadow .18s ease, background .18s ease;
+  appearance:textfield;
+  -moz-appearance:textfield;
 }
-#detailPanel{
-  width:min(1100px,94vw); height:min(740px,92vh); background:#0f1830; border:1px solid #223; border-radius:14px;
-  display:flex; flex-direction:column; overflow:hidden;
-}
-#detailHead{
-  display:flex; align-items:center; justify-content:space-between; padding:10px 12px; border-bottom:1px solid #223;
-}
-#detailHead .title{ font-weight:700; color:#a7c3ff }
-#detailHead button{ background:#13244a; border:1px solid #20335d; color:#e6edff; border-radius:10px; padding:8px 10px; cursor:pointer; }
-#detailClose{ background:#2b354d; }
-#detailFrame{ flex:1; border:0; width:100% }
-
-/* =========================
-   THANH USER (góc phải)
-   ========================= */
-#userBar {
-  position: fixed; top: 8px; right: 16px; z-index: 2000;
-  background: rgba(255,255,255,0.15); padding: 6px 10px; border-radius: 10px;
-  display: flex; align-items: center; color: #fff;
+.kiem-input[readonly]{
+  opacity:.7;
+  cursor:not-allowed;
 }
 
-/* =========================
-   CHUÔNG THÔNG BÁO (nút)
-   ========================= */
-#notifyBell {
-  position: fixed; top: 8px; right: 220px;   /* đặt lệch so với userBar */
-  background: #fff; border: none; cursor: pointer;
-  font-size: 20px; line-height: 1; color: #fbbf24;
-  border-radius: 50%; width: 38px; height: 38px;
-  display: flex; align-items: center; justify-content: center;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
-  z-index: 2001;
-}
-#notifyBell:hover {
-  filter: brightness(1.15); transform: scale(1.1); transition: 0.2s; /* hiệu ứng hover */
+.kiem-input::-webkit-outer-spin-button,
+.kiem-input::-webkit-inner-spin-button{
+  -webkit-appearance:none;
+  margin:0;
+  display:none;
 }
 
-/* checkbox đẹp hơn (màu xanh ngọc) */
-
-/* =========================
-   “ĐƠN HÀNG COD” – hiển thị riêng
-   ========================= */
-th.col-don-hang, td.col-don-hang { text-align:center; } /* căn giữa cột */
-.cod-flag {
-  font-weight: 700; text-transform: none; background: transparent; border: 0; padding: 0; color: #22c55e; /* xanh cho COD */
-}
-.cod-flag a{ color: #22c55e; text-decoration: none; font-weight: 700; }      /* link COD */
-.cod-flag a:hover{ text-decoration: underline; }
-.cod-none{ color: inherit; opacity: 0.9; }                                    /* style cho không-COD */
-
-/* =========================
-   CỤM NGÀY CẬP NHẬT + NÚT
-   (bên phải thanh trạng thái)
-   ========================= */
-#sbState{ gap:10px; display:flex; align-items:center; flex-wrap:wrap; }
-#sbState .right-end{ margin-left: auto; display: inline-flex; gap: 10px; align-items: center; } /* đẩy về phải */
-#capDate{ min-width:180px; background:#111b3a; border:1px solid var(--line); border-radius:10px; padding:8px 10px; } /* input ngày */
-.inline-label{ font-size:14px; opacity:.85; } /* nhãn nhỏ */
-
-/* =========================================================
-   CHUÔNG – BADGE SỐ ĐỎ (đếm thông báo chưa đọc)
-   ========================================================= */
-/* ====== Chuông giữa form, ngang hàng tiêu đề ====== */
-:root{
-  /* chỉnh nhanh độ cao chuông so với mép trên viewport */
-  --bell-top: 30px;    /* thử 28–34px tuỳ layout của bạn */
-  --bell-size: 38px;   /* đúng bằng kích thước nút chuông */
-  --bell-gap: 8px;     /* khoảng cách giữa chuông và panel */
+/* chỉ dòng nào kiểm hàng > 0 mới hiện tăng giảm */
+tr.show-spin .kiem-input{
+  appearance:auto;
+  -moz-appearance:auto;
 }
 
-#notifyBell{
-  position: fixed !important;
-  top: var(--bell-top) !important;       /* ↑ canh ngang hàng h1 */
-  left: 50% !important;
-  right: auto !important;
-  transform: translateX(-50%) !important;
-  z-index: 3000 !important;
-  display: flex !important;
+tr.show-spin .kiem-input::-webkit-outer-spin-button,
+tr.show-spin .kiem-input::-webkit-inner-spin-button{
+  -webkit-appearance:auto;
+  margin:0;
+  display:block;
 }
 
-#notifyBell .nbadge{
-  position: absolute !important;
-  top: -8px !important;
-  right: -8px !important;
-  display: flex;
-}
-
-/* Panel bung ngay dưới chuông và canh giữa */
-#notifyPanel{
-  position: fixed !important;
-  top: calc(var(--bell-top) + var(--bell-size) + var(--bell-gap)) !important;
-  left: 50% !important;
-  transform: translateX(-50%) !important;
-  right: auto !important;
-  z-index: 2999 !important;
-}
-
-/* (tuỳ chọn) tinh chỉnh trên màn nhỏ nếu tiêu đề cao hơn */
-@media (max-width: 640px){
-  :root{
-    --bell-top: 36px;
-  }
-}
-
-.t { color:#fbbf24; font-weight:700; }
-th.col-trang-thai, td[data-cell="trang_thai"] {
-  text-align: center;
-}
-
-/* ===== Dropdown trạng thái ngay trong từng dòng ===== */
-.status-row-select{
-  width: 100%;
-  min-width: 155px;
-  max-width: 190px;
-  height: 40px;
-  padding: 7px 32px 7px 12px;
-  border-radius: 999px;
-  border: 1px solid #334a78;
-  outline: none;
-  font-size: 14px;
-  font-weight: 700;
-  text-align: center;
-  cursor: pointer;
-  appearance: auto;
-  transition: .15s ease;
-}
-
-.status-row-select:focus{
-  box-shadow: 0 0 0 2px rgba(105,180,255,.25);
-}
-
-/* Chưa có trạng thái */
-.status-row-select.st-empty{
-  background:#101b34;
-  color:#c9d5ef;
-  border-color:#334a78;
-}
-
-/* Đã chuyển hoàn */
-.status-row-select.st-return{
-  background:#3a1820;
-  color:#ff9a9a;
-  border-color:#8f3545;
-}
-
-/* Đã kiểm đơn */
-.status-row-select.st-checked{
-  background:#332b10;
-  color:#facc15;
-  border-color:#8f7a1f;
-}
-
-/* Đang giao hàng */
-.status-row-select.st-shipping{
-  background:#102c4b;
-  color:#79c7ff;
-  border-color:#2b75ad;
-}
-
-/* Giao thành công */
-.status-row-select.st-success{
-  background:#103126;
-  color:#9FE870;
-  border-color:#23865e;
-}
-
-.status-row-select:disabled{
-  opacity:.65;
-  cursor:wait;
-}
-/* Nhân viên thường: chỉ xem trạng thái, vẫn giữ màu và độ sáng. */
-.status-row-select[data-admin-locked="true"]:disabled{
-  opacity:1;
-  cursor:default;
-  -webkit-text-fill-color:currentColor;
-}
-
-
-
-
-/* ====== Bố cục để pager co giãn theo ô “Kiểm tra đơn” ====== */
-
-/* Khối thẻ chứa: hiển thị dạng cột để .grid chiếm phần còn lại */
-.card{
-  display: flex;
-  flex-direction: column;
-  /* chiều cao tối thiểu để .grid có không gian cuộn; chỉnh nếu cần */
-  min-height: 70vh;
-}
-
-/* .grid là VÙNG CUỘN chính (scrollbar nằm trong ô) */
-.grid{
-  flex: 1 1 auto;
-  min-height: 0;            /* QUAN TRỌNG cho flex-child được cuộn */
-  overflow: auto;           /* cuộn danh sách trong ô */
-  /* bo viền/góc tuỳ bạn */
-  border: 1px solid #22345c;
-  border-radius: 10px;
-  background: #0b1426;
-}
-
-/* Header bảng vẫn dính đỉnh của vùng cuộn .grid */
-.grid thead th{
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-
-/* ====== PAGER: dính ĐÁY bên trong .grid (không ảnh hưởng bar top) ====== */
-/* ===== PAGER nằm trong ô, nền đặc ===== */
-#pager{
-  position: sticky;
-  bottom: 0;
-  left: 0; right: 0;
-  z-index: 6;
-
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-
-  /* NỀN ĐẶC giống bar top (không trong suốt nữa) */
-  background: #0f1830;              /* cùng màu bar tiêu đề */
-  border-top: 1px solid #22345c;
-  box-shadow: 0 -6px 14px rgba(0,0,0,.35);
-
-  padding: 10px 16px;
-}
-
-/* Nhóm nút trong pager */
-#pager > div{ display:flex; align-items:center; gap:10px; }
-
-#pager .btn-action{
-  background:#12244a;
-  border:1px solid #2a3d6a;
-  color:#e6edff;
-  padding:8px 12px;
-  border-radius:10px;
+.kiem-tick{
+  display:inline-block;
+  min-width:14px;
+  text-align:center;
+  color:#2dd4bf;
   font-weight:700;
 }
 
-#pgSize{
-  height:34px;
-  padding:6px 10px;
-  background:#0b1220;
-  color:#e6edff;
-  border:1px solid #2a3d6a;
-  border-radius:8px;
+#nvConfirm.locked{
+  background:#0f223f !important;
+  color:#b7c8ff !important;
+  border-color:#264a85 !important;
+  cursor:not-allowed;
 }
 
-#pgInfo{ color:#9aa7c7; }
-/* Banner trượt từ trên xuống */
-.slide-banner{
-  position:fixed; top:-80px; left:50%; transform:translateX(-50%);
-  background:#ef4444; color:#fff;
-  padding:12px 20px; border-radius:0 0 12px 12px;
-  box-shadow:0 4px 12px rgba(0,0,0,.3);
-  font-weight:600; font-size:15px; letter-spacing:.3px;
-  transition:top .35s ease-in-out; z-index:9999;
+.muted{color:var(--muted)}
+
+@media (max-width:700px){
+  .kv-inline{grid-template-columns:160px 1fr}
+  .kv-inline .k.right{text-align:left}
 }
-.slide-banner.ok{ background:#10b981; }
-.slide-banner.show{ top:0; }
-.slide-banner{max-width:calc(100vw - 20px);max-height:60vh;overflow:auto;white-space:pre-line;overflow-wrap:anywhere;box-sizing:border-box;}
-</style>
-
-<style>
-  body{
-    visibility:hidden;
-  }
-
-  body.ready{
-    visibility:visible;
-  }
-
-  #userBar{
-    position:fixed; top:8px; right:16px;
-    display:flex; align-items:center; gap:10px; z-index:2000;
-    background:transparent;
-  }
-  #userBar .name{
-    max-width:220px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-
-  #notifyBell{
-    background:none;
-    border:0;
-    cursor:pointer;
-    font-size:18px;
-    line-height:1;
-    color:#fbbf24;
-  }
-  #notifyBell:hover{ filter:brightness(1.1); }
-
-  #notifyPanel{
-    position:fixed;
-    top:40px;
-    right:16px;
-    width:280px;
-    display:none;
-    overflow:hidden;
-    z-index:2001;
-    background:#0f1830;
-    color:#e6edff;
-    border:1px solid #2a3d6a;
-    border-radius:12px;
-    box-shadow:0 8px 30px rgba(0,0,0,.45);
-  }
-  #notifyPanel .np-head{
-    padding:10px 12px;
-    font-weight:700;
-    border-bottom:1px solid #22345c;
-    background:#11214a;
-  }
-  #notifyPanel .np-body{
-    max-height:50vh;
-    overflow:auto;
-  }
-  #notifyPanel .np-item{
-    padding:10px 12px;
-    border-bottom:1px dashed #20345e;
-    font-size:14px;
-  }
-  #notifyPanel .np-item time{
-    display:block;
-    font-size:12px;
-    color:#9aa7c7;
-    margin-top:4px;
-  }
-  #notifyPanel .np-empty{
-    padding:14px;
-    color:#9aa7c7;
-    font-size:14px;
-    text-align:center;
-  }
-
-  th.col-don-hang, td.col-don-hang{
-    width:180px;
-    max-width:260px;
-  }
-  th.col-nv-xn, td.col-nv-xn,
-  th.col-nv-gl, td.col-nv-gl{
-    width:120px;
-    max-width:120px;
-    white-space:nowrap;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  th.col-ngay-dh, td.col-ngay-dh{
-    width:140px;
-    max-width:140px;
-    white-space:nowrap;
-  }
-
-  .inline-label{
-    font-size:14px;
-    opacity:.85;
-  }
-
-  #sbState{
-    gap:10px;
-  }
-
-  #capDate{ min-width:180px; }
-  #btnCapNhatDon{ white-space:nowrap; }
-
-  #pager .btn-action{ padding:8px 12px; }
-
-  #pgSize{
-    padding:6px 10px;
-    background:#0b1220;
-    color:#e6edff;
-    border:1px solid #2a3d6a;
-    border-radius:8px;
-  }
-
-  .grid table{
-    table-layout:fixed;
-  }
-
-  /* Giữ danh sách sáng ổn định trong lúc tải lại. */
-  #tbody,
-  #tbody tr{
-    opacity:1;
-    transition:none;
-  }
-</style>
-<style>
-.history-link{color:var(--brand);font-weight:600;text-decoration:none;white-space:nowrap}.history-link:hover{text-decoration:underline}
-</style>
-
-<style id="compact-responsive">
-/* Giao diện nhỏ gọn, co giãn theo màn hình; giữ nguyên theme tối. */
-*{box-sizing:border-box}
-html,body{height:100%;margin:0;overflow:hidden}
-body{font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
-.wrap,.wrap.full{height:100vh;height:100dvh;max-width:none!important;width:100%;padding:10px;margin:0;min-width:0}
-.card{min-height:0;height:100%;min-width:0;padding:12px;border-radius:12px;gap:8px;overflow:hidden}
-h1{font-size:18px;line-height:1.4;margin:0;padding-right:210px;min-height:28px}
-input,button,select{font:inherit}
-input,button{padding:7px 9px;border-radius:8px}
-button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
-.scan-row,.top{margin:0;gap:6px;min-width:0}
-#scan{font-size:14px;padding:9px 10px;border-radius:9px;min-width:0;width:100%}
-#scan::placeholder{font-size:13px}
-#scanMsg{margin:0!important;font-size:12px}#scanMsg:empty{display:none}
-#q{min-width:0;width:100%;padding:8px 10px}
-#sbState{gap:6px;font-size:12px;margin:0;min-width:0}
-#sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
-#capDate,#filterTrangThai,#filterNhanVien,#filterLoaiDon,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
-.inline-label{font-size:12px}
-.grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
-.grid table{width:100%;min-width:0;table-layout:fixed}
-.grid thead th{font-size:12px;padding:7px 6px;line-height:1.25;white-space:normal;text-transform:none}
-/* Vẫn khóa thao tác khi đang tải để tránh xử lý nhầm đơn cũ, nhưng không làm mờ. */
-#tbody[aria-busy="true"]{opacity:1;pointer-events:none}
-.grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
-.grid th,.grid td{min-width:0!important;max-width:none!important}
-
-.grid td[data-cell="ngay_xn"],.grid td.col-nv-xn,.grid td.col-nv-gl,.grid td.right{white-space:normal!important}
-.status-row-select{width:100%;min-width:0;max-width:100%;height:30px;padding:4px 5px;font-size:12px;border-radius:7px;text-align:left}
-.history-link{white-space:normal;font-size:12px}
-#pager{padding:6px 8px;gap:6px!important;margin-top:0!important;font-size:11px;flex-shrink:0}
-#pager>div{gap:6px!important;flex-wrap:wrap}#pager .btn-action{padding:5px 8px;font-size:11px;border-radius:6px}#pgSize{height:28px}
-#userBar{top:17px;right:22px;padding:0;max-width:175px}#userToggle{max-width:175px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
-#userMenu{position:absolute;right:0;top:100%;background:var(--panel);padding:4px;border-radius:8px}#userMenu[hidden]{display:none!important}
-#notifyBell{--bell-size:30px;width:30px;height:30px;top:15px!important;left:auto!important;right:202px!important;transform:none!important;padding:0}
-#notifyPanel{top:49px!important;left:auto!important;right:12px!important;transform:none!important;max-width:calc(100vw - 24px)}
-@media(max-width:900px){
- .wrap,.wrap.full{padding:6px}.card{padding:8px;gap:6px}h1{font-size:17px;padding-right:155px;min-height:28px}
- #userBar{top:13px;right:15px;max-width:115px}#userToggle{max-width:115px;font-size:11px;padding:5px 7px}#notifyBell{top:12px!important;right:135px!important;width:26px;height:26px;font-size:16px}
- #scan,#q{font-size:16px}#scan::placeholder{font-size:12px}
- #sbState .right-end{margin-left:0;flex:1 1 100%}
- #sbState .right-end #btnCapNhatDon{flex:1}
- .grid{overflow-x:hidden;overflow-y:auto}
- .grid table,.grid tbody{display:block;width:100%;min-width:0}
- .grid thead{display:none}
- .grid tbody tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px;margin:5px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
- .grid tbody td{display:grid;grid-template-columns:77px minmax(0,1fr);align-items:center;gap:5px;width:auto!important;min-width:0!important;max-width:none!important;padding:2px 0;border:0;font-size:12px;text-align:left!important;white-space:normal!important}
- .grid tbody td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:400}
- .grid tbody td[data-cell="ma_hd"]{font-weight:700}
- .grid tbody td[data-cell="ten_kh"],.grid tbody td[data-cell="trang_thai"]{grid-column:1/-1}
- .grid tbody td.empty{display:block;grid-column:1/-1;text-align:center!important;padding:12px 0}
- .grid tbody td.empty::before{content:none}
- .grid tr:hover td,.grid tr.active-row td{background:transparent!important}
- .grid tr.active-row{border-color:var(--brand)}
- .status-row-select{max-width:220px}
- #pager{justify-content:center!important}#pager>div{justify-content:center}
- #detailPanel{width:98vw;height:96dvh}#detailHead{gap:5px;padding:6px}#detailHead button{font-size:11px;padding:5px}
-}
-@media(max-width:520px){
- h1{font-size:15px;padding-right:123px}#userBar{max-width:88px}#userToggle{max-width:88px}#notifyBell{right:104px!important}
- .grid tbody tr{grid-template-columns:minmax(0,1fr);gap:1px;padding:6px 8px}
- .grid tbody td{grid-column:1/-1;grid-template-columns:85px minmax(0,1fr)}
- #sbState{gap:5px}#sbMsg{margin:0 3px!important}#btnViewRoute{padding:6px 7px}#capDate{font-size:12px}
- .scan-row #btnCheck{max-width:95px;white-space:normal;padding:6px;font-size:11px}
-}
-</style>
-
-<style id="center-bell-update-spinner">
-#notifyBell{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:15px!important}
-#notifyPanel{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:49px!important;max-width:calc(100vw - 24px)}
-#btnCapNhatDon{display:inline-flex;align-items:center;justify-content:center;gap:6px}
-#btnCapNhatDon:disabled{opacity:.75;cursor:wait}
-.update-spinner{display:none;width:14px;height:14px;flex:0 0 14px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:update-spin 1s linear infinite}
-#btnCapNhatDon[aria-busy="true"] .update-spinner{display:inline-block}
-@keyframes update-spin{to{transform:rotate(360deg)}}
-@media(max-width:900px){#notifyBell{top:12px!important}#notifyPanel{top:43px!important}}
-@media(max-width:520px){h1{padding-right:0;max-width:calc(50% - 19px);font-size:14px;overflow-wrap:anywhere}}
-/* Badge gắn trực tiếp lên góc phải biểu tượng chuông. */
-#notifyBell{position:fixed!important;overflow:visible!important;display:flex!important;align-items:center;justify-content:center;isolation:isolate}
-#notifyBell .bell-icon{display:block;font-size:20px;line-height:1}
-#notifyBell .bell-count{position:absolute;top:-2px;right:-3px;z-index:2;min-width:15px;height:15px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;line-height:1;border:1px solid #0f1830;box-shadow:0 1px 3px #0005;pointer-events:none}
-#notifyBell .bell-count[hidden]{display:none!important}
-#notifyBell::after{content:none!important}
-@media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}
-</style>
-<style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}</style>
-<style id="customer-map-popup">
-#customerMapDialog{box-sizing:border-box;width:min(1100px,96vw);height:90dvh;max-height:94dvh;max-width:96vw;margin:auto;padding:8px;background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;overflow:hidden;color-scheme:light}
-#customerMapDialog::backdrop{background:rgba(0,0,0,.68)}
-#customerMapDialog .map-wrap{display:flex;flex-direction:column;height:100%;gap:8px}
-#customerMapDialog .map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
-#customerMapTitle{margin:0;font-size:16px;overflow-wrap:anywhere;min-width:0}
-#closeCustomerMap{background:#fff;color:#222;border:1px solid #ccc;border-radius:8px;padding:8px 10px;flex-shrink:0;font-weight:400}
-#customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
-@media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}
-</style>
-<style id="mobile-date-time-fix">
-/* Ngày và giờ là một grid item, không tách sang cột nhãn. */
-@media(max-width:900px){
-  .grid tbody td[data-cell="ngay"] .date-time,
-  .grid tbody td[data-cell="ngay_xn"] .date-time{
-    display:inline-block; grid-column:2; white-space:nowrap;
-    min-width:0; font-variant-numeric:tabular-nums;
-  }
-}
-@media(min-width:521px) and (max-width:700px){
-  .grid tbody td[data-cell="ngay"],
-  .grid tbody td[data-cell="ngay_xn"]{grid-column:1/-1;}
-}
-</style>
-<style id="packing-selection-css">
-#orderTools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex-shrink:0}
-#orderTools button{width:auto;white-space:nowrap;padding:5px 8px;font-size:12px;border-radius:6px}
-#orderTools button:disabled{opacity:.5;cursor:not-allowed}
-#btnPacking{background:#166534;color:#fff;border-color:#23865e}
-#btnPacking[data-mode="cancel"]{background:#991b1b;color:#fff;border-color:#dc2626}
-#btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
-#btnPackingOnly[aria-pressed="true"]{background:#166534;color:#fff;border-color:#22c55e}
-#selectionCount{font-size:11px;color:var(--muted)}
-#orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
-#orderHeader[hidden]{display:none!important}
-.order-check,#selectPage,#selectPageMobile{width:16px;height:16px;margin:0;padding:0;accent-color:#2dd4bf;cursor:pointer;vertical-align:middle}
-.grid td[data-cell="chon"],.grid th.select-col{text-align:center}
-.packing-label{color:#22c55e;font-weight:700;font-size:11px}
-.grid tr.order-selected td{background:#102b38}
-.mobile-select-page{display:none}
-.grid th:nth-child(1){width:3%!important}
-.grid th:nth-child(2){width:4%!important}
-.grid th:nth-child(3){width:8%!important}
-.grid th:nth-child(4){width:8%!important}
-.grid th:nth-child(5){width:5%!important}
-.grid th:nth-child(6){width:9%!important}
-.grid th:nth-child(7){width:11%!important}
-.grid th:nth-child(8){width:7%!important}
-.grid th:nth-child(9){width:7%!important}
-.grid th:nth-child(10){width:12%!important}
-.grid th:nth-child(11){width:8%!important}
-.grid th:nth-child(12){width:6%!important}
-.grid th:nth-child(13){width:6%!important}
-.grid th:nth-child(14){width:6%!important}
-.grid th.col-stt,.grid td[data-cell="stt"]{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
-.grid td[data-cell="stt"]{color:var(--muted)}
-@media(max-width:900px){.grid tbody td[data-cell="stt"]{text-align:left!important}}
-
-@media(max-width:900px){
- #orderTools{gap:4px}#orderTools button{font-size:11px;padding:5px 6px}
- #orderHeader{gap:5px}.mobile-select-page{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--muted)}
- .grid tbody td[data-cell="chon"]{grid-column:1/-1;grid-template-columns:77px minmax(0,1fr);text-align:left!important}
- .grid tbody td[data-cell="don_hang"]{grid-column:1/-1}
- .grid tr.order-selected{border-color:#2dd4bf;background:#102b38}
- .grid tr.order-selected td{background:transparent}
-}
-@media(max-width:520px){.grid tbody td[data-cell="chon"]{grid-template-columns:85px minmax(0,1fr)} #orderTools button{font-size:10px;padding:5px 6px}}
-</style>
-<style id="packing-scan-css">
-#btnPackingScan{background:#166534;color:#fff;border-color:#23865e}
-#packingScanDialog{width:min(460px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;overflow:auto;margin:auto;padding:12px;background:var(--panel);color:var(--txt);border:1px solid #22345c;border-radius:12px;color-scheme:dark}
-#packingScanDialog::backdrop{background:#000a}
-#packingScanDialog .ps-head,#packingScanDialog .ps-form,#packingScanDialog .ps-tools{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
-#packingScanDialog .ps-head{justify-content:space-between}#packingScanDialog h2{font-size:16px;margin:0}
-#packingScanInput{flex:1;min-width:120px;font-size:16px;border:1px solid #2dd4bf}
-#packingReader{width:100%;overflow:hidden;border-radius:8px;background:#0b1426}
-#packingReader video{max-width:100%;object-fit:contain}
-#packingScanMsg{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
-#packingScanMsg[data-state="ok"]{color:#9FE870}#packingScanMsg[data-state="err"]{color:#ff9a9a}
-#packingScanDialog button:disabled{opacity:.5;cursor:not-allowed}
-</style>
-<style id="prep-button-visible">
-
-@media(max-width:520px){.scan-row{flex-wrap:wrap} .scan-row #scan{flex:1 1 100%} .scan-row #btnCheck{flex:1;max-width:none;white-space:nowrap}}
-</style>
-<style>
-#sbState{flex-shrink:0;margin-bottom:0}
-</style>
-<style id="search-update-layout">
-.search-update-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
-.search-update-row #q{flex:1 1 220px;width:auto;min-width:0}
-.search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
-.search-update-row #btnCapNhatDon{white-space:nowrap}
-#orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
-#orderTools #btnToggleHeader:hover{background:#fde047}
-@media(max-width:600px){
- .search-update-row #q{flex:1 1 100%;width:100%}
- .search-update-row .update-controls{flex:1 1 100%;margin-left:0;justify-content:flex-start}
- .search-update-row #btnCapNhatDon{flex:1 1 auto}
-}
-</style>
-<style id="copy-invoice-css">
-.invoice-code{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;vertical-align:middle}
-.invoice-code-text{min-width:0;overflow-wrap:anywhere}
-.copy-invoice{display:inline-flex;align-items:center;justify-content:center;flex:0 0 23px;width:23px;height:23px;padding:3px!important;background:transparent;color:var(--brand);border:0;border-radius:4px;cursor:pointer;line-height:1}
-.copy-invoice:hover,.copy-invoice:focus-visible{background:#20345e;outline:1px solid var(--brand)}
-.copy-invoice[data-copied="true"]{color:#2dd4bf;background:#103126}
-.copy-invoice svg{width:14px;height:14px;pointer-events:none}
-</style>
-<style id="refresh-success-css">
-/* Chỉ sáng khi đã tải và render thành công, không làm mờ dữ liệu đang xem. */
-.grid.refresh-success{border-color:#2dd4bf;box-shadow:0 0 0 1px rgba(45,212,191,.45),0 0 12px rgba(45,212,191,.28)}
-#sbMsg.refresh-success{color:#5ff3df!important;text-shadow:0 0 8px rgba(45,212,191,.65)}
-</style>
+  </style>
 </head>
 <body>
-<div id="slideBanner" class="slide-banner"></div>
-
-<button id="notifyBell" title="Thông báo" aria-label="Thông báo" aria-controls="notifyPanel" aria-expanded="false"><span class="bell-icon" aria-hidden="true">🔔</span><span id="notifyCount" class="bell-count" hidden aria-hidden="true">0</span></button>
-
-<div id="userBar" class="ub">
-  <button id="userToggle" class="ub-toggle" type="button">
-    <span class="ub-ico">👤</span>
-    <span id="userName"></span>
-  </button>
-
-  <div id="userMenu" class="ub-menu" hidden>
-    <button id="actLogout" class="ub-item" type="button">Đăng xuất</button>
-  </div>
-</div>
-
-<div id="notifyPanel" role="dialog" aria-hidden="true">
-  <div class="np-head">Thông báo <span id="rtStatus" role="status">Đang kết nối…</span></div>
-  <div class="np-body" id="notifyList">
-    <div class="np-empty">Chưa có thông báo.</div>
-  </div>
-</div>
-
 <div class="wrap">
   <div class="card">
     <h1>Kiểm tra đơn hàng</h1>
 
-    <div id="orderHeader">
-    <div class="scan-row">
-      <input id="scan" autocomplete="off" placeholder="Quét mã hóa đơn/mã vận đơn – Quét đã in" />
-      <button id="btnCheck" class="btn-action">Check đơn hàng</button>
-
-    </div>
-    <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
-
-    <div class="top search-update-row">
-      <input id="q" autocomplete="off" class="grow" placeholder="Nhập ma_hd / tên KH…" />
-      <span class="right-end update-controls">
-        <label for="capDate" class="inline-label">Ngày cập nhật:</label>
-        <input id="capDate" autocomplete="off" type="date" />
-        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
-      </span>
+    <div class="box">
+      <div class="kv"><div class="k">mã hóa đơn:</div><div class="v" id="v_mahd">—</div></div>
+      <div class="kv-inline">
+        <div class="k">tên khách hàng:</div>
+        <div class="v lower" id="v_tenkh">—</div>
+        <div class="k right">điện thoại:</div>
+        <div class="v lower" id="v_dthoai">—</div>
+      </div>
+      <div class="kv"><div class="k">địa chỉ:</div><div class="v lower" id="v_dc">—</div></div>
+      <div class="kv"><div class="k">tổng tiền hd:</div><div class="v" id="v_tong">—</div></div>
+      <div id="state" class="stat" style="margin-top:6px"><b class="ok">đang tải…</b></div>
     </div>
 
+    <div class="box">
+      <div class="row">
+        <div class="emp-group">
+          <input id="nvConfirm" list="nvList" class="grow" placeholder="— chọn / tìm nhân viên xác nhận —" />
+          <button id="btnConfirm" class="btn-green" disabled>Xác nhận</button>
+        </div>
+        <div class="emp-group">
+          <input id="nvShip" list="nvList" class="grow" placeholder="— chọn / tìm nhân viên giao hàng —" />
+          <button id="btnShip" class="btn-green" disabled>Giao hàng</button>
+        </div>
+        <datalist id="nvList"></datalist>
+      </div>
 
-    </div><!-- orderHeader -->
-    <div id="orderTools">
-      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
-      <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
-      <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
-      <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
-      <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
-      <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
-      <button id="btnPackingScan" type="button">Quét đóng hàng</button>
-      <span id="selectionCount" role="status">Đã chọn 0</span>
+      <div class="row" style="margin-top:10px">
+        <div class="scan-group">
+          <input id="scanMH" placeholder="Quét / nhập mã hàng (ma_h) rồi Enter…" />
+          <button type="button" id="btnPasteMH" class="clip-btn" title="Dán mã hàng" aria-label="Dán mã hàng"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M8 5H6a2 2 0 0 0-2 2v13a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V7a2 2 0 0 0-2-2h-2M8 12h8M8 16h8"/></svg></button>
+        </div>
+        <input id="searchMH" class="grow" placeholder="Tìm theo tên hàng…" />
+      </div>
+      <div class="hint" style="margin-top:6px">
+        • Có thể <b>gõ số</b> vào cột “kiểm hàng”. Vượt số lượng → đỏ, bằng số lượng → xanh ✓.
+      </div>
     </div>
-    <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
-      Supabase: <b id="sbMsg" class="muted" style="margin:0 8px;">đang tải…</b>
 
-
-
-      <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
-      <select id="filterTrangThai" autocomplete="off" title="Lọc theo mã trạng thái">
-        <option value="">Tất cả</option>
-      </select>
-
-      <label class="inline-label" for="filterNhanVien">NV bán:</label>
-      <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
-      <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
-      <select id="filterLoaiDon" autocomplete="off" title="Lọc đơn COD hoặc không COD">
-        <option value="">Tất cả</option>
-        <option value="cod">Đơn COD</option>
-        <option value="noncod">Đơn không COD</option>
-      </select>
-
-
-    </div>
     <div class="grid">
-      <table>
+      <table class="ct">
+        <colgroup>
+          <col class="w-ma"><col><col class="w-don"><col class="w-sl"><col class="w-k"><col class="w-tien">
+        </colgroup>
         <thead>
           <tr>
-            <th class="select-col"><input id="selectPage" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang" title="Chọn tất cả đơn trên trang"></th>
-            <th class="col-stt" scope="col">STT</th>
-            <th style="width:170px">mã hóa đơn</th>
-            <th class="col-ma-vd">Mã VD</th>
-            <th>Vị trí</th>
-            <th style="width:150px; text-align:center;">ngày</th>
-            <th style="width:220px">tên kh</th>
-            <th>nv_bán</th>
-            <th style="width:150px" class="right">tổng tiền</th>
-            <th class="col-trang-thai" style="width:200px;">trạng thái</th>
-            <th class="col-ngay-xn">ngày quét</th>
-            <th class="col-nv-xn">nv_quét</th>
-            <th class="col-nv-gl" style="text-transform:none;width:150px">LS giao hàng</th>
-            <th>Đơn hàng</th>
+            <th>mã hàng</th>
+            <th>tên hàng</th>
+            <th class="right">đơn giá</th>
+            <th class="right">số lượng</th>
+            <th class="right">kiểm hàng</th>
+            <th class="right">thành tiền</th>
           </tr>
         </thead>
-        <tbody id="tbody">
-          <tr><td colspan="14" class="empty">Chưa có dữ liệu.</td></tr>
-        </tbody>
+        <tbody id="ctBody">…</tbody>
+        <tfoot>
+          <tr>
+            <td></td><td class="right total-blue">tổng</td>
+            <td class="right total-blue"></td>
+            <td class="right total-blue" id="sumSL">—</td>
+            <td class="right total-blue" id="sumKiem">—</td>
+            <td class="right total-blue" id="sumTien">—</td>
+          </tr>
+        </tfoot>
       </table>
-
-      <div id="pager" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:10px">
-          <button id="pgPrev" class="btn-action">« Trước</button>
-          <button id="pgNext" class="btn-action">Sau »</button>
-        </div>
-
-        <div style="display:flex;align-items:center;gap:10px">
-          <label for="pgSize" class="inline-label">Dòng/trang:</label>
-          <select id="pgSize" autocomplete="off">
-            <option>50</option>
-            <option selected>100</option>
-            <option>200</option>
-          </select>
-          <span id="pgInfo" class="muted">Trang 1/1 — 0 bản ghi</span>
-        </div>
-      </div>
-
     </div>
+
   </div>
 </div>
 
-<dialog id="customerMapDialog" aria-labelledby="customerMapTitle">
-  <div class="map-wrap">
-    <div class="map-head"><h2 id="customerMapTitle">Xem vị trí</h2><button id="closeCustomerMap" type="button">Đóng ×</button></div>
-    <iframe id="customerMapFrame" title="Bản đồ khách hàng" src="about:blank" allow="geolocation"></iframe>
-  </div>
-</dialog>
-
-<div id="detailOverlay" aria-hidden="true">
-  <div id="detailPanel" role="dialog" aria-modal="true" aria-label="Chi tiết đơn giao hàng">
-    <div id="detailHead">
-      <div class="title">Chi tiết đơn giao hàng</div>
-      <div>
-        <button id="detailOpenNew" type="button">↗ Mở trang riêng</button>
-        <button id="detailClose" type="button">Đóng ✕</button>
-      </div>
-    </div>
-    <iframe id="detailFrame" src="" title="Chi tiết đơn"></iframe>
-  </div>
-</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
 <script>
-(function notifInit(){
-  const bell = document.getElementById('notifyBell');
-  const panel = document.getElementById('notifyPanel');
-  const list = document.getElementById('notifyList');
-  if (!bell || !panel) return;
+/* ===== CONFIG ===== */
+const CFG_CACHE_KEY='cod_cfg_cache_v2';
+const EMP_TABLE='kv_nhan_vien';
+const EMP_NAME_COL='ten_nv';
+// Mã trạng thái kiểm đơn nội bộ.
+const STATUS_CHECKED='16';
+let EMP_ID_COL=null;
 
-  bell.addEventListener('click', () => {
-    panel.style.display = panel.style.display === 'block' ? 'none' : 'block';
-    panel.setAttribute('aria-hidden', String(panel.style.display !== 'block'));
-    bell.setAttribute('aria-expanded', String(panel.style.display === 'block'));
+/* ===== Helpers ===== */
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function getParam(n){return new URLSearchParams(location.search).get(n)||''}
+function money(v){try{return Number(v).toLocaleString('vi-VN')}catch{return v??''}}
+function setSBState(ok,msg){
+  const el=document.getElementById('state');
+  el.textContent=String(msg || '');
+  el.style.color=ok?'var(--ok)':'var(--muted)';
+  el.setAttribute('role','status');
+}
+
+/* ===== Supabase client ===== */
+let _supa=null;
+async function getClient(){
+  if(_supa) return _supa;
+  const cfg=await loadConfig();
+  _supa=window.supabase.createClient(cfg.url,cfg.key);
+  return _supa;
+}
+
+/* ===== Tải INTERNAL KEY ===== */
+async function ensureInternalKeyLoaded() {
+  if (typeof window.getInternalKey === 'function') return window.getInternalKey() || '';
+  await new Promise((resolve)=> {
+    const s=document.createElement('script');
+    s.src='./js/internal_key.js';
+    s.onload=resolve;
+    s.onerror=resolve;
+    document.head.appendChild(s);
   });
+  return (typeof window.getInternalKey === 'function') ? (window.getInternalKey() || '') : '';
+}
 
-  document.addEventListener('click', (e) => {
-    if (panel.style.display !== 'block') return;
-    if (panel.contains(e.target) || bell.contains(e.target)) return;
-    panel.style.display = 'none';
-    panel.setAttribute('aria-hidden','true');
-    bell.setAttribute('aria-expanded','false');
-  });
-
-  if (list) {
-    list.innerHTML = `<div class="np-empty">Chưa có thông báo.</div>`;
-  }
-})();
-</script>
-
-<script>
-(function setApiBase(){
-  const q = new URLSearchParams(location.search);
-  const override = q.get('apiBase');
-
-  let base = override || (location.origin.startsWith('http') ? location.origin : '');
-  if (!override && /localhost|127\.0\.0\.1/.test(location.hostname)) {
-    if (!base || (location.port && location.port !== '3000')) {
-      base = 'http://localhost:3000';
+/* ===== load config ===== */
+async function loadConfig(){
+  try{
+    const INTERNAL_KEY = await ensureInternalKeyLoaded();
+    const r = await fetch('/api/getConfig', {
+      headers: { 'x-internal-key': INTERNAL_KEY || '' },
+      cache: 'no-store'
+    });
+    if (r.ok) {
+      const { url, anon } = await r.json();
+      if (url && anon) {
+        const cfg = { url, key: anon };
+        localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfg));
+        return cfg;
+      }
     }
-  }
+  }catch(_){}
 
-  window.API_BASE = base.replace(/\/+$/,'');
-})();
-</script>
-
-
-<!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script>
-/* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-const TABLE = 'don_hang'; // bảng ghi và Realtime
-const READ_VIEW = 'sql_kiem_tra_don_hang';
-const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin,don_dong_hang,don_hang';
-// Đọc tên nhân viên quét trực tiếp từ View mới.
-function getScannerName(row){
-  return String(row?.nv_quet ?? '').trim();
-}
-// ID nội bộ (text); không trùng các ID vận đơn KiotViet.
-const INTERNAL_STATUS = Object.freeze({CHECKED:'16', SHIPPING:'17', DELIVERED:'18', RETURNED:'19', CANCELLED:'20', PACKED:'21', PRINTED:'22'});
-// Chỉ chuyển các mã cũ có số 0 đứng trước; không đổi ID KiotViet 1–12, 15.
-const LEGACY_STATUS = Object.freeze({'01':'16','02':'17','03':'18','04':'19','05':'20','06':'21'});
-let STATUS_CATALOG = [];
-async function loadStatusCatalog(){
-  const {data,error}=await supa.from('giao_hang_trang_thai').select('id_trang_thai,trang_thai').order('id_trang_thai');
-  if(error) throw error;
-  STATUS_CATALOG = (data||[]).map(x=>[String(x.id_trang_thai),String(x.trang_thai)]).sort((a,b)=>Number(a[0])-Number(b[0]));
-}
-function statusId(value){
-  const code = String(value ?? '').trim();
-  if(!code) return null;
-  if(!STATUS_CATALOG.some(([id])=>id===code)) throw new Error('Không tìm thấy mã trạng thái: '+code);
-  return code;
-}
-function statusOptionLabel(id,name){
-  // Phân biệt hai nhóm khi tên giống nhau; giá trị option vẫn là ID chính xác.
-  const duplicate = STATUS_CATALOG.filter(([,label])=>vnFold(label)===vnFold(name)).length > 1;
-  return duplicate ? `${name} (${Number(id)>=16?'Nội bộ':'KiotViet'} - ${id})` : name;
-}
-function statusLabel(row){
-  const id = String(row?.id_trang_thai ?? '').trim();
-  return STATUS_CATALOG.find(([code]) => code === id)?.[1] || '';
-}
-// Tên + ID chính xác từ danh mục, kể cả trường hợp NULL/rỗng.
-function describeOrderStatus(value){
-  if(value===null) return 'Chưa có trạng thái (NULL)';
-  if(value===undefined) return 'Không rõ trạng thái';
-  const code=String(value).trim();
-  if(!code) return 'Trạng thái rỗng';
-  const label=STATUS_CATALOG.find(([id])=>id===code)?.[1];
-  return label ? `${label} (ID ${code})` : `ID ${code}`;
-}
-function notifyStatusResult(message, ok=true){
-  showSlideBanner((ok?'✅ ':'⚠️ ')+message, ok?'ok':'err');
-  window.alert(message);
-}
-// Áp dụng đúng quy tắc của nút Xác nhận khi chọn ID 16 ở bảng chính.
-function checkOrderEligibility(order, history){
-  if(String(order.ma_vd??'').trim()!==''){
-    if(!history?.length) return 'Đơn có mã vận đơn nhưng chưa có lịch sử giao hàng. Không được phép xác nhận kiểm đơn!';
-    const invalid=[...new Set(history.map(h=>h.id_trang_thai).filter(id=>!['1','7','8'].includes(String(id??'').trim())))];
-    if(invalid.length) return 'Không được phép xác nhận kiểm đơn!\nLịch sử có trạng thái ngoài 1, 7, 8:\n'+invalid.map(describeOrderStatus).join('\n');
-  }else if(order.id_trang_thai!==null){
-    return 'Không được phép xác nhận kiểm đơn!\nĐơn không có mã vận đơn đã có trạng thái: '+describeOrderStatus(order.id_trang_thai)+'.\nChỉ cho phép khi id_trang_thai là NULL.';
-  }
-  return '';
-}
-async function readOrderFromView(ma){
-  const {data,error}=await restrictStaff(supa.from(READ_VIEW).select(VIEW_COLS).eq('ma_hd',ma)).maybeSingle();
-  if(error) throw error;
-  return data;
-}
-
-let supa = null;
-
-// Cấu hình runtime lấy từ /api/getConfig
-let APP_CONFIG = {};
-
-// URL dự phòng đã xác nhận trên Vercel.
-// Nếu /api/getConfig có trả webhook/WEBHOOK_URL thì giá trị đó sẽ được ưu tiên.
-const FALLBACK_WEBHOOK_URL = 'https://n8n.clawbot.io.vn/webhook/hoadon';
-
-/* ================== PHÂN TRANG (OFFSET-BASED) ================== */
-let PAGE_SIZE = 100;     // mặc định, có thể đổi ở #pgSize
-let CURRENT_PAGE = 1;    // 1-based
-let TOTAL_COUNT = 0;     // tổng theo bộ lọc hiện tại
-
-function totalPages(){ return Math.max(1, Math.ceil(TOTAL_COUNT / PAGE_SIZE)); }
-function getPageRange(){
-  const from = (CURRENT_PAGE - 1) * PAGE_SIZE;
-  const to   = from + PAGE_SIZE - 1;
-  return { from, to };
-}
-function setTotalCount(n){
-  TOTAL_COUNT = Number(n) || 0;
-  if (CURRENT_PAGE > totalPages()) CURRENT_PAGE = totalPages();
-  updatePagerUI();
-}
-function resetToPage1(){
-  CURRENT_PAGE = 1;
-  updatePagerUI();
-}
-function updatePagerUI(){
-  const info = document.getElementById('pgInfo');
-  const prev = document.getElementById('pgPrev');
-  const next = document.getElementById('pgNext');
-  if(info) info.textContent = `Trang ${CURRENT_PAGE}/${totalPages()} — ${TOTAL_COUNT} bản ghi`;
-  if(prev) prev.disabled = (CURRENT_PAGE<=1);
-  if(next) next.disabled = (CURRENT_PAGE>=totalPages());
-  const sizeSel = document.getElementById('pgSize');
-  if(sizeSel && sizeSel.value !== String(PAGE_SIZE)) sizeSel.value = String(PAGE_SIZE);
-}
-function bindPager(){
-  document.getElementById('pgPrev')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE>1){ CURRENT_PAGE--; reload(); }
-  });
-  document.getElementById('pgNext')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE<totalPages()){ CURRENT_PAGE++; reload(); }
-  });
-  document.getElementById('pgSize')?.addEventListener('change', ()=>{
-    const v = parseInt(document.getElementById('pgSize').value,10) || 100;
-    PAGE_SIZE = v;
-    resetToPage1();
-    reload();
-  });
-  updatePagerUI();
-}
-
-/* ================== BẢO VỆ TRANG (KHÔNG DÙNG NV) ================== */
-if (typeof window.checkAccess === 'function') { try { window.checkAccess(); } catch(_) {} }
-const __ACCESS_OK__ = true;
-
-
-/* filter trạng thái theo don_hang.id_trang_thai */
-const STATUS_FILTER_KEY = 'dh_filter_status';
-let FILTER_STATUS = ''; // mã text, ví dụ '16'
-// Không lưu bộ lọc qua F5; chỉ xóa key bộ lọc cũ, không xóa phiên đăng nhập.
-function normStatus(s){ return (s==null ? '' : String(s).trim().toLowerCase()); }
-
-/* ================== TIỆN ÍCH UI ================== */
-function setState(ok, msg){
-  const msgEl = document.getElementById('sbMsg');
-  const host  = document.getElementById('sbState');
-  if (msgEl) { msgEl.textContent = msg || ''; msgEl.className = ok ? 'ok' : 'err'; }
-  else if (host) { host.innerHTML = `Supabase: <b class="${ok?'ok':'err'}">${esc(msg||'')}</b>`; }
-}
-function esc(s){ return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
-
-/* ===== Banner trượt từ trên (HTML: cần <div id="slideBanner" class="slide-banner"></div>) ===== */
-function showSlideBanner(msg, cls='ok'){
-  const el = document.getElementById('slideBanner');
-  if(!el) return;
-  el.textContent = msg;
-  el.className = 'slide-banner ' + cls;
-  el.classList.add('show');
-  clearTimeout(el._hideTimer);
-  el._hideTimer = setTimeout(()=> el.classList.remove('show'), 4000);
-}
-
-/* ===== Định dạng ngày/giờ AN TOÀN (local time) ===== */
-function parseToLocalDate(v){
-  if (!v) return null;
-  if (v instanceof Date && !isNaN(v)) return v;
-  const s = String(v).trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);              // yyyy-mm-dd
-  if (m) return new Date(+m[1], +m[2]-1, +m[3], 0, 0, 0);
-  m = s.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);          // dd-mm-yyyy hoặc dd/mm/yyyy
-  if (m) return new Date(+m[3], +m[2]-1, +m[1], 0, 0, 0);
-  const d = new Date(s);                                     // ISO có time/offset
-  return isNaN(d) ? null : d;
-}
-function fmtDateHTML(v){
-  const d = parseToLocalDate(v); if (!d) return '';
-  const p = n => String(n).padStart(2,'0');
-  const date = `${p(d.getDate())}-${p(d.getMonth()+1)}-${d.getFullYear()}`;
-  const time = `${p(d.getHours())}:${p(d.getMinutes())}`;
-  return `<span class="date-time">${date} <span class="t">${time}</span></span>`;
-}
-function toISOStart(str){
-  if(!str) return null; let y,m,d;
-  if(/^\d{2}-\d{2}-\d{4}$/.test(str)){[d,m,y]=str.split('-').map(Number);}
-  else if(/^\d{4}-\d{2}-\d{2}$/.test(str)){[y,m,d]=str.split('-').map(Number);}
-  else return null;
-  return new Date(y,m-1,d,0,0,0).toISOString();
-}
-function toISONextStart(str){
-  if(!str) return null; let y,m,d;
-  if(/^\d{2}-\d{2}-\d{4}$/.test(str)){[d,m,y]=str.split('-').map(Number);}
-  else if(/^\d{4}-\d{2}-\d{2}$/.test(str)){[y,m,d]=str.split('-').map(Number);}
-  else return null;
-  return new Date(y,m-1,d+1,0,0,0).toISOString();
-}
-function toYMD(str){
-  if (!str) return null;
-  const m = String(str).trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-  if (!m) return null;
-  const [, d, mo, y] = m;
-  const dd = +d, mm = +mo;
-  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
-  const p = n => String(n).padStart(2,'0');
-  return `${y}-${p(mm)}-${p(dd)}`;
-}
-function isoToVN(ymd){
-  if(!ymd) return '';
-  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if(!m) return ymd;
-  return `${m[3]}-${m[2]}-${m[1]}`;
-}
-
-/* ====== helper ngày ====== */
-function todayYMD() {
-  const d = new Date();
-  const p = n => String(n).padStart(2,'0');
-  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`;
-}
-function getCapDateISO(){
-  const el = document.getElementById('capDate');
-  if (!el) return todayYMD();
-
-  let v = (el.value || '').trim();
-
-  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
-
-  const m = v.match(/^(\d{2})[-\/](\d{2})[-\/](\d{4})$/);
-  if (m) {
-    const [, d, mo, y] = m;
-    const ymd = `${y}-${mo}-${d}`;
-    el.value = ymd; // đồng bộ lại input
-    return ymd;
-  }
-
-  const ymd = todayYMD();
-  el.value = ymd;
-  return ymd;
-}
-
-function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(()=>fn(...a),ms); }; }
-function setScanMsg(cls,text){
-  const el=document.getElementById('scanMsg');
-  if(!text){ el && (el.textContent=''); el && (el.className='state muted'); return; }
-  if(el){const b=document.createElement('b');b.className=cls;b.textContent=String(text);el.replaceChildren(b);el.className='state';}
-}
-
-function renderLocationCell(r){
-  let c=r?.thong_tin_checkin;
-  if(typeof c==='string'){try{c=JSON.parse(c);}catch{return '';}}
-  if(Array.isArray(c))c=c[0];
-  if(!c||typeof c!=='object')return '';
-  const num=(...vs)=>{for(const v of vs){if(v!=null&&String(v).trim()!==''&&Number.isFinite(Number(v)))return Number(v);}return null;};
-  const lat=num(c.lat,c.latitude,c.vi_do), lng=num(c.lng,c.lon,c.long,c.longitude,c.kinh_do);
-  if(lat===null||lng===null||Math.abs(lat)>90||Math.abs(lng)>180)return '';
-  const maKh=String(r?.ma_kh??'').trim();
-  if(!maKh)return '';
-  const href='./map_tuyen.html?'+new URLSearchParams({ids:maKh,no_logo:'1'}).toString();
-  return `<a class="location-link" href="${esc(href)}" data-ma-kh="${esc(maKh)}" data-ten-kh="${esc(r.ten_kh||'')}">Vị trí</a>`;
-}
-function renderHistoryCell(ma_hd){
-  const qs = new URLSearchParams({ma_hd: ma_hd || ''});
-  return `<a class="history-link" href="lich_su_giao_hang.html?${esc(qs.toString())}">Xem lịch sử GH</a>`;
-}
-
-/* Polyfill CSS.escape */
-if (!window.CSS || !CSS.escape) {
-  window.CSS = window.CSS || {};
-  CSS.escape = CSS.escape || function (s) { return String(s).replace(/[^a-zA-Z0-9_\-]/g, '\\$&'); };
-}
-
-/* ================== USER BAR ================== */
-function showUserBar(){
-  const bar = document.getElementById('userBar');
-  const nameEl = document.getElementById('userName');
-  const toggle = document.getElementById('userToggle');
-  const menu = document.getElementById('userMenu');
-  const actLogout = document.getElementById('actLogout');
-  if(!bar || !nameEl || !toggle || !menu || !actLogout) return;
-
-  // Luôn bật thanh
-  bar.style.display = 'block';
-
-  // Lấy tên NV: sessionStorage -> localStorage
-  let ctx = {};
-  try { ctx = JSON.parse(sessionStorage.getItem('nv_ctx') || '{}'); } catch {}
-  if(!ctx.ten_nv && !ctx.ma_nv){
-    try{
-      const nv = JSON.parse(localStorage.getItem('nv') || '{}');
-      ctx.ten_nv = nv.ten_nv; ctx.ma_nv = nv.ma_nv;
-    }catch{}
-  }
-
-  // Chỉ set TÊN vào #userName (để không bị 2 icon)
-  nameEl.textContent = (ctx.ten_nv || ctx.ma_nv || 'Chưa xác định');
-
-  // Toggle dropdown khi bấm vào tên
-  const hideMenu = ()=> menu.hidden = true;
-  const toggleMenu = ()=> menu.hidden = !menu.hidden;
-
-  toggle.addEventListener('click', (e)=>{ e.stopPropagation(); toggleMenu(); });
-
-  // Ẩn khi bấm ra ngoài hoặc nhấn ESC
-  document.addEventListener('click', (e)=>{ if(!bar.contains(e.target)) hideMenu(); });
-  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape') hideMenu(); });
-
-  // Đăng xuất
-  actLogout.addEventListener('click', ()=>{
-    try{
-      sessionStorage.removeItem('nv_ctx');
-      localStorage.removeItem('nv');
-      sessionStorage.removeItem('APP_ACCESS');
-    }catch{}
-    location.href = 'index.html';
-  });
-
-  // Ẩn #logout cũ nếu có
-  const oldBtn = document.getElementById('logout');
-  if (oldBtn) oldBtn.style.display = 'none';
-}
-
-/* ================== NHÂN VIÊN (chọn NV giao) ================== */
-let LAST_ACTIVE_TR=null;
-/* Bỏ dấu tiếng Việt để so khớp tên linh hoạt */
-function vnFold(s){
-  return String(s||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
-}
-
-/* ================== OVERLAY CHI TIẾT ================== */
-function bindOverlayControls(){
-  const ov=document.getElementById('detailOverlay'); const fr=document.getElementById('detailFrame');
-  document.getElementById('detailClose')?.addEventListener('click', closeOverlay);
-  document.getElementById('detailOpenNew')?.addEventListener('click', ()=>{ if(fr?.src) window.open(fr.src,'_blank'); });
-  ov?.addEventListener('click',e=>{ if(e.target.id==='detailOverlay') closeOverlay(); });
-  document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ const open=ov && getComputedStyle(ov).display!=='none'; if(open) closeOverlay(); }});
-}
-function openOverlay(url){
-  const heading = document.querySelector("#detailHead .title");
-  if(heading) heading.textContent = url.startsWith("lich_su_giao_hang.html?") ? "Lịch sử giao hàng" : "Chi tiết đơn giao hàng";
-  const ov=document.getElementById('detailOverlay'); const fr=document.getElementById('detailFrame');
-  if(!ov||!fr) return;
-  fr.removeAttribute('src'); fr.src=url; ov.style.display='flex';
-}
-function closeOverlay(){
-  const ov=document.getElementById('detailOverlay'); const fr=document.getElementById('detailFrame');
-  if(!ov||!fr) return; ov.style.display='none'; fr.removeAttribute('src');
-  const scan=document.getElementById('scan'); scan?.focus(); scan?.select?.();
-}
-window.closeOverlay=closeOverlay;
-document.getElementById('tbody')?.addEventListener('click', e => {
-  const link = e.target.closest('.history-link');
-  if (!link) return;
-  e.preventDefault();
-  e.stopPropagation();
-  openOverlay(link.getAttribute('href'));
-});
-
-// Copy mã hóa đơn, không chọn dòng, không quét và không ghi dữ liệu.
-async function copyInvoiceCode(code){
-  if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
-    try{ await navigator.clipboard.writeText(code); return; }catch(_){}
-  }
-  const active=document.activeElement;
-  const field=document.createElement('textarea');
-  field.value=code; field.readOnly=true;
-  field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:16px';
-  document.body.appendChild(field);
   try{
-    field.focus(); field.select(); field.setSelectionRange(0,field.value.length);
-    if(!document.execCommand('copy')) throw new Error('Không thể copy tự động.');
-  }finally{
-    field.remove();
-    if(active?.isConnected) active.focus({preventScroll:true});
+    const raw = localStorage.getItem(CFG_CACHE_KEY);
+    if (raw) return JSON.parse(raw);
+  }catch(_){}
+
+  const byJs = await new Promise(res=>{
+    let done=false;
+    const s=document.createElement('script');
+    s.src='cod_config.js';
+    s.onload=()=>{done=true;res(window.COD_CONFIG||null)};
+    s.onerror=()=>res(null);
+    setTimeout(()=>{if(!done)res(window.COD_CONFIG||null)},300);
+    document.head.appendChild(s);
+  });
+
+  if (byJs && byJs.url && (byJs.key || byJs.anon)) {
+    const cfg = { url: byJs.url, key: byJs.key || byJs.anon };
+    localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfg));
+    return cfg;
+  }
+
+  try{
+    const r=await fetch('cod_config.json',{cache:'no-store'});
+    if(r.ok){
+      const j=await r.json();
+      if (j.url && (j.key || j.anon)) {
+        const cfg = { url: j.url, key: j.key || j.anon };
+        localStorage.setItem(CFG_CACHE_KEY, JSON.stringify(cfg));
+        return cfg;
+      }
+    }
+  }catch(_){}
+
+  throw new Error('Không lấy được cấu hình Supabase từ /api/getConfig và không tìm thấy fallback.');
+}
+
+/* ===== Lấy nhân viên ===== */
+async function fillEmployees(){
+  const supa=await getClient();
+  const dl=document.getElementById('nvList');
+  const candidates=['id','id_nv','ma_nv'];
+  let data=null, idCol=null;
+
+  for(const col of candidates){
+    try{
+      const r=await supa.from(EMP_TABLE).select(`${col}, ${EMP_NAME_COL}`).order(EMP_NAME_COL,{ascending:true}).limit(2000);
+      if(!r.error && Array.isArray(r.data)){
+        data=r.data;
+        idCol=col;
+        break;
+      }
+    }catch(_){}
+  }
+
+  if(!data){
+    const r=await supa.from(EMP_TABLE).select(EMP_NAME_COL).order(EMP_NAME_COL,{ascending:true}).limit(2000);
+    data=r.data||[];
+    idCol=null;
+  }
+
+  EMP_ID_COL=idCol;
+  dl.innerHTML=(data||[]).map(r=>{
+    const name=(r?.[EMP_NAME_COL]??'').toString().trim();
+    const id=idCol ? (r?.[idCol]??'') : '';
+    const attrId=id ? ` data-id="${esc(id)}"` : '';
+    return `<option value="${esc(name)}"${attrId}></option>`;
+  }).join('');
+}
+
+function getEmpIdByName(name){
+  const dl=document.getElementById('nvList');
+  const opt=[...dl.options].find(o=>o.value===name);
+  return opt?.dataset?.id || '';
+}
+
+/* ===== Prefill NV xác nhận từ URL ===== */
+const NV_XN_FROM_PARENT=(getParam('nv_xn') || '').trim();
+function prefillNhanVienXacNhanFromParent(){
+  if(!NV_XN_FROM_PARENT) return;
+  const ip=document.getElementById('nvConfirm');
+  if(!ip) return;
+
+  ip.value=NV_XN_FROM_PARENT;
+  ip.dispatchEvent(new Event('input',{bubbles:true}));
+  ip.readOnly=true;
+  ip.removeAttribute('list');
+  ip.setAttribute('aria-readonly','true');
+  ip.classList.add('locked');
+  ip.title='Tên NV được gán từ tham số URL';
+}
+
+/* ===== UI phụ ===== */
+function setupScanFocus(){
+  const scan=document.getElementById('scanMH');
+  const add=()=>scan.classList.add('scan-focus');
+  const rm=()=>scan.classList.remove('scan-focus');
+  scan.addEventListener('focus',add);
+  scan.addEventListener('blur',rm);
+  setTimeout(()=>{
+    scan.focus();
+    add();
+  },0);
+}
+
+function updateButtonsState(){
+  const rows=[...document.querySelectorAll('#ctBody tr[data-ma]')];
+  const allMatch=rows.length>0 && rows.every(tr=>{
+    const qty=Number(tr.dataset.qty)||0;
+    const kiem=Number(tr.querySelector('.kiem-input').value)||0;
+    return kiem===qty;
+  });
+  document.getElementById('btnConfirm').disabled=IS_SUBMITTING||!allMatch;
+  document.getElementById('btnShip').disabled=IS_SUBMITTING||!allMatch;
+}
+
+function decorateRow(tr, qty, kiem){
+  tr.classList.remove('done','over');
+  const tick=tr.querySelector('.kiem-tick');
+
+  if(kiem>qty){
+    tr.classList.add('over');
+    tick.textContent='';
+  }else if(kiem===qty){
+    tr.classList.add('done');
+    tick.textContent='✓';
+  }else{
+    tick.textContent='';
   }
 }
-document.getElementById('tbody')?.addEventListener('click',async e=>{
-  const btn=e.target.closest?.('.copy-invoice');
-  if(!btn) return;
-  e.preventDefault(); e.stopImmediatePropagation();
-  const code=btn.dataset.copyMa;
-  if(!code) return;
+
+/* chỉ hiện tăng giảm khi giá trị > 0 */
+function updateSpinByValue(tr){
+  const inp = tr.querySelector('.kiem-input');
+  const v = Math.max(0, Number(inp?.value || 0));
+  const canEdit = v >= 1;
+
+  tr.classList.toggle('show-spin', canEdit);
+
+  if(inp){
+    inp.readOnly = !canEdit;
+    inp.tabIndex = canEdit ? 0 : -1;
+    inp.setAttribute('aria-readonly', String(!canEdit));
+    inp.title = canEdit ? '' : 'Dòng có kiểm hàng = 0 chỉ tăng bằng quét mã';
+  }
+}
+
+function bumpInputValue(inp, step=1){
+  const current=Math.max(0, Number(inp.value || 0));
+  inp.value=current + step;
+  inp.dispatchEvent(new Event('input',{bubbles:true}));
+}
+
+/* ===== Load header ===== */
+async function loadOrderInfo(){
+  const supa=await getClient();
+  const ma_hd=getParam('ma_hd').trim();
+  document.getElementById('v_mahd').textContent=ma_hd||'—';
+
+  if(!ma_hd){
+    setSBState(false,'thiếu ma_hd trên URL');
+    return;
+  }
+
   try{
-    await copyInvoiceCode(code);
-    btn.dataset.copied='true'; btn.title='Đã copy '+code;
-    showSlideBanner('✅ Đã copy: '+code,'ok');
-    setTimeout(()=>{delete btn.dataset.copied;btn.title='Copy mã hóa đơn';},1200);
-  }catch(err){showSlideBanner('❌ Không copy được mã: '+code,'err');}
-},true);
+    const {data,error}=await supa.from('don_hang')
+      .select('ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai')
+      .eq('ma_hd',ma_hd)
+      .maybeSingle();
 
-/* ================== SCAN / NÚT ================== */
-function bindScanAndButtons(){
-  const scan=document.getElementById('scan');
-  const btnCheck=document.getElementById('btnCheck');
-
-  if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn – Quét đã in';
-
-  scan?.focus();
-  btnCheck?.addEventListener('click', ()=>{ if(scan?.value.trim()) processScan(); else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn – Quét đã in');scan?.focus();} });
-
-  const processScan = ()=>{
-    let code=(scan?.value||'').trim();
-    if(!code){ setScanMsg('err','Vui lòng nhập/quet mã'); scan?.focus(); return; }
-    checkAndOpenByScan(code);
-    if(scan){ scan.value=''; scan.focus(); }
-  };
-  scan?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); processScan(); }});
-  scan?.addEventListener('input',()=>{ const v=scan.value; if(v && v.includes('\n')){ scan.value=v.replace(/\s+$/,''); processScan(); }});
-
-  const $q=document.getElementById('q');
-  if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload(); },300);
-
-
-  const selTT = document.getElementById('filterTrangThai');
-  selTT?.addEventListener('change', ()=>{
-    FILTER_STATUS = selTT.value;  // mã trạng thái dạng text
-    resetToPage1(); reload();
-  });
-
-  document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
-    if(!STAFF_PERMISSION_READY || !STAFF_IS_ADMIN){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
-    if (FILTER_NV === e.target.value) return;
-    FILTER_NV=e.target.value; resetToPage1(); reload();
-  });
-  document.getElementById('filterLoaiDon')?.addEventListener('change', e=>{
-    if (FILTER_LOAI_DON === e.target.value) return;
-    FILTER_LOAI_DON = e.target.value;
-    resetToPage1(); reload();
-  });
-  document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
-}
-
-/* ================== CHECK ================== */
-
-/* === Helper: lấy tên NV hiện tại (ưu tiên sessionStorage, fallback localStorage) === */
-function getCurrentNVName(){
-  try {
-    const s = JSON.parse(sessionStorage.getItem('nv_ctx') || '{}');
-    if (s && s.ten_nv) return String(s.ten_nv).trim();
-  } catch {}
-  try {
-    const nv = JSON.parse(localStorage.getItem('nv') || '{}');
-    if (nv && nv.ten_nv) return String(nv.ten_nv).trim();
-  } catch {}
-  return '';
-}
-
-/* === Helper: lấy mã NV hiện tại (ma_nv) === */
-function getCurrentNVID(){
-  try {
-    const s = JSON.parse(sessionStorage.getItem('nv_ctx') || '{}');
-    if (s && s.ma_nv) return String(s.ma_nv).trim();
-  } catch {}
-  try {
-    const nv = JSON.parse(localStorage.getItem('nv') || '{}');
-    if (nv && nv.ma_nv) return String(nv.ma_nv).trim();
-  } catch {}
-  return '';
-}
-
-// Luồng quét in đơn: độc lập với quyền sửa combo trạng thái thủ công.
-let printScanBusy=false;
-function printScanEligibility(order,kind){
-  const cur=order.id_trang_thai;
-  if(cur===INTERNAL_STATUS.PRINTED) return 'Đơn đang có trạng thái Đã in (22) nhưng chưa có lịch sử Đã in. Không được mở form xác nhận.';
-  const allowed=kind==='ma_hd' ? cur===null : ['1','7'].includes(String(cur??'').trim());
-  if(allowed) return '';
-  const required=kind==='ma_hd'?'Chỉ cho phép khi trạng thái là NULL.':'Chỉ cho phép trạng thái Chờ xử lý (1) hoặc Đang lấy hàng (7).';
-  return 'Không được cập nhật Đã in. Trạng thái hiện tại: '+describeOrderStatus(cur)+'. '+required;
-}
-async function savePrintedByScan(found,kind,scannedCode){
-  // Đọc lại bảng ghi chính để không dùng trạng thái đã cũ trong View.
-  const {data:order,error:readError}=await restrictStaff(supa.from(TABLE)
-    .select('id,ma_hd,ma_vd,id_trang_thai').eq('id',found.id).eq(kind,scannedCode)).single();
-  if(readError) throw readError;
-  if(!order) throw new Error('Không tìm thấy đơn hoặc mã đã thay đổi.');
-  const printed=statusId(INTERNAL_STATUS.PRINTED);
-  async function hasPrintedHistory(){
-    const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
-      .eq('ma_hd',order.ma_hd).eq('id_trang_thai',printed).limit(1);
     if(error) throw error;
-    return !!data?.length;
-  }
-  // Đơn hủy vẫn không được mở form xác nhận, kể cả đã in trước đó.
-  if(['6',INTERNAL_STATUS.CANCELLED].includes(String(order.id_trang_thai??'').trim()))
-    throw new Error('Đơn đã hủy. Không được mở form xác nhận.');
-  // Lịch sử 22 là điều kiện mở form; không phụ thuộc trạng thái hiện tại là 22.
-  if(await hasPrintedHistory()) return {ma_hd:order.ma_hd,duplicate:true,updated:false};
-  const reason=printScanEligibility(order,kind);
-  if(reason) throw new Error(reason);
-  const idNv=String(STAFF_OWN_ID??'').trim();
-  if(!idNv||!getCurrentNVID()) throw new Error('Không xác định được mã người quét. Vui lòng đăng nhập lại.');
-  const timestamp=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
-  // Điều kiện so sánh trạng thái cũ và mã quét ngăn ghi đè khi thiết bị khác vừa cập nhật.
-  let q=restrictStaff(supa.from(TABLE).update({id_trang_thai:printed})
-    .eq('id',order.id).eq(kind,scannedCode));
-  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
-  const {data:changed,error:updateError}=await q.select('ma_hd,id_trang_thai');
-  if(updateError) throw updateError;
-  if(changed?.length!==1||changed[0].id_trang_thai!==printed)
-    throw new Error('Đơn đã thay đổi hoặc chưa xác nhận được cập nhật. Kiểm tra lại trước khi quét tiếp.');
-  try{
-    const {error}=await supa.from('giao_hang').insert({ma_hd:order.ma_hd,id_trang_thai:printed,id_nhan_vien:idNv,ngay_trang_thai:timestamp});
-    if(error && !(error.code==='23505' && await hasPrintedHistory())) throw error;
-    if(!await hasPrintedHistory()) throw new Error('Không đọc được lịch sử trạng thái 22.');
-  }catch(e){
-    throw new Error('Đã cập nhật đơn thành Đã in (22), nhưng chưa xác nhận được lịch sử giao hàng. Kiểm tra Supabase, không quét lại để ghi trùng. '+(e.message||e));
-  }
-  return {ma_hd:order.ma_hd,duplicate:false,updated:true};
-}
-async function checkAndOpenByScan(code){
-  if(printScanBusy){showSlideBanner('Đang xử lý mã trước. Vui lòng đợi kết quả.','err');return;}
-  printScanBusy=true;
-  manualStatusSaving++;
-  let changed=false;
-  try{
-    setScanMsg('ok','Đang kiểm tra và lưu Đã in…');
-    const urlMatch=String(code).match(/[?&]ma_hd=([^&#]+)/i);
-    if(urlMatch) code=decodeURIComponent(urlMatch[1]);
-    code=String(code).trim();
-    if(!code) throw new Error('Thiếu mã cần quét.');
-    // Ưu tiên mã hóa đơn. Chỉ fallback nếu không có bản ghi, không fallback khi truy vấn lỗi.
-    let kind='ma_hd';
-    let result=await restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
-    if(result.error) throw result.error;
-    if(!result.data?.length&&!urlMatch){
-      kind='ma_vd';
-      result=await restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
-      if(result.error) throw result.error;
-    }
-    if(!result.data?.length) throw new Error('Không tìm thấy mã hoặc đơn không thuộc phạm vi được xem: '+code);
-    if(result.data.length!==1) throw new Error('Mã bị trùng nhiều đơn. Không cập nhật.');
-    const found=result.data[0];
-    const saved=await savePrintedByScan(found,kind,code);
-    changed=saved.updated;
-    // Lần quét ghi Đã in chỉ lưu trạng thái và kết thúc, không mở form.
-    if(saved.updated){
-      const message='Đã in: '+saved.ma_hd+' — lưu thành công.';
-      setScanMsg('ok',message);
-      showSlideBanner('✅ '+message,'ok');
+    if(!data){
+      setSBState(false,'không tìm thấy đơn');
       return;
     }
-    // Chỉ mở form ở lần quét mà lịch sử Đã in đã tồn tại từ trước.
-    if(!saved.duplicate) throw new Error('Chưa xác nhận được lịch sử Đã in.');
-    const qs=new URLSearchParams({ma_hd:saved.ma_hd});
-    const tenNV=getCurrentNVName();if(tenNV)qs.set('nv_xn',tenNV);
-    const message='Đã có lịch sử Đã in: '+saved.ma_hd+' — mở form xác nhận.';
-    setScanMsg('ok',message);
-    showSlideBanner('✅ '+message,'ok');
-    openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
-  }catch(err){
-    const message=String(err?.message||err);
-    showSlideBanner('❌ '+message,'err');
-    setScanMsg('err',message);
-  }finally{
-    printScanBusy=false;
-    manualStatusSaving=Math.max(0,manualStatusSaving-1);
-    // Realtime cũng sẽ tải lại; cập nhật ngay để không giữ dữ liệu cũ trên bảng.
-    if(changed) void reload({silent:true}).catch(e=>console.warn('Không tải lại được danh sách:',e));
+
+    document.getElementById('v_tenkh').textContent=data.ten_kh||'—';
+    document.getElementById('v_dthoai').textContent=data.dien_thoai||'—';
+    document.getElementById('v_dc').textContent=data.dia_chi||'—';
+    document.getElementById('v_tong').textContent=data.tong_tien!=null?money(data.tong_tien):'—';
+    setSBState(true,'sẵn sàng');
+    return true;
+  }catch(e){
+    setSBState(false,e.message||e);
   }
 }
 
-/* ================== WEBHOOK HELPER ================== */
-function getWebhookUrl(){
-  try {
-    // 1) Ưu tiên cấu hình server trả từ /api/getConfig
-    const fromApi = String(
-      APP_CONFIG?.webhook ||
-      APP_CONFIG?.WEBHOOK_URL ||
-      APP_CONFIG?.webhook_url ||
-      window.APP_WEBHOOK_URL ||
-      ''
-    ).trim();
-    if (fromApi) return fromApi.replace(/\/+$/, '');
+/* ===== Load chi tiết ===== */
+async function loadOrderLines(){
+  const supa=await getClient();
+  const ma_hd=getParam('ma_hd').trim();
+  const tb=document.getElementById('ctBody');
 
-    // 2) Dùng URL dự phòng đã xác nhận
-    if (FALLBACK_WEBHOOK_URL) return FALLBACK_WEBHOOK_URL.replace(/\/+$/, '');
+  if(!ma_hd){
+    tb.innerHTML='<tr><td colspan="6" class="muted">thiếu mã hóa đơn.</td></tr>';
+    return;
+  }
 
-    // 3) Fallback cuối cho cấu hình cũ
-    const legacy = String((window.getConfig && window.getConfig('webhook')) || '').trim();
-    return legacy.replace(/\/+$/, '');
-  } catch (e) {
-    console.error('[WEBHOOK] getWebhookUrl error:', e);
-    return FALLBACK_WEBHOOK_URL;
+  try{
+    const {data,error}=await supa
+      .from('don_hang_chitiet')
+      .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
+      .eq('ma_hd',ma_hd)
+      .order('ma_h',{ascending:true});
+
+    if(error) throw error;
+
+    if(!data || !data.length){
+      tb.innerHTML='<tr><td colspan="6" class="muted">không có chi tiết.</td></tr>';
+      return;
+    }
+
+    let sumQty=0, sumAmt=0, sumKiem=0;
+
+    tb.innerHTML=data.map(r=>{
+      const qty=Number(r.so_luong)||0;
+      const kiem=Number(r.so_luong_kiem)||0;
+      const amt=Number(r.thanh_tien)||0;
+
+      sumQty+=qty;
+      sumAmt+=amt;
+      sumKiem+=kiem;
+
+      return `
+        <tr data-ma="${esc(r.ma_h||'')}" data-qty="${qty}">
+          <td><span class="ma-copy-wrap"><span>${esc(r.ma_h||'')}</span><button type="button" class="clip-btn btn-copy-ma" title="Sao chép mã hàng" aria-label="Sao chép mã hàng"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button></span></td>
+          <td>${esc(r.ten_h||'')}</td>
+          <td class="right">${r.don_gia!=null?money(r.don_gia):''}</td>
+          <td class="right">${qty}</td>
+          <td class="right">
+            <div class="kiem-wrap">
+              <input class="kiem-input" type="number" min="0" inputmode="numeric" value="${kiem}" />
+              <span class="kiem-tick"></span>
+            </div>
+          </td>
+          <td class="right">${amt?money(amt):''}</td>
+        </tr>`;
+    }).join('');
+
+    document.getElementById('sumSL').textContent=sumQty;
+    document.getElementById('sumKiem').textContent=sumKiem;
+    document.getElementById('sumTien').textContent=money(sumAmt);
+
+    const rows=[...tb.querySelectorAll('tr[data-ma]')];
+
+    function recalc(){
+      let sK=0;
+
+      rows.forEach(tr=>{
+        const qty=Number(tr.dataset.qty)||0;
+        const inp=tr.querySelector('.kiem-input');
+        const v=Math.max(0, Number(inp.value || 0));
+
+        inp.value=v;
+        sK+=v;
+
+        decorateRow(tr, qty, v);
+        updateSpinByValue(tr);
+      });
+
+      document.getElementById('sumKiem').textContent=sK;
+      updateButtonsState();
+    }
+
+    rows.forEach(tr=>{
+      const qty=Number(tr.dataset.qty)||0;
+      const inp=tr.querySelector('.kiem-input');
+
+      decorateRow(tr, qty, Number(inp.value || 0));
+      updateSpinByValue(tr);
+
+      inp.addEventListener('input', recalc);
+
+      inp.addEventListener('keydown', (e)=>{
+        if(e.key === 'Enter'){
+          e.preventDefault();
+          const scan=document.getElementById('scanMH');
+          scan.value='';
+          scan.focus();
+        }
+      });
+    });
+
+    updateButtonsState();
+  }catch(e){
+    tb.innerHTML=`<tr><td colspan="6" class="muted">lỗi: ${esc(e.message||e)}</td></tr>`;
   }
 }
-/* ================== TRẠNG THÁI + NÚT "ĐÃ GIAO" ================== */
-function statusClass(val){
-  const s = String(val ?? '').trim();
 
-  if (['5','6',INTERNAL_STATUS.CANCELLED,INTERNAL_STATUS.RETURNED].includes(s)) return 'st-return';
-  if ([INTERNAL_STATUS.PACKED,INTERNAL_STATUS.CHECKED].includes(s)) return 'st-checked';
-  if (['2',INTERNAL_STATUS.SHIPPING].includes(s)) return 'st-shipping';
-  if (['3',INTERNAL_STATUS.DELIVERED].includes(s)) return 'st-success';
-
-  return 'st-empty';
+/* ===== Gom kiểm tra ===== */
+function collectStates(){
+  const rows=[...document.querySelectorAll('#ctBody tr[data-ma]')];
+  return rows.map(tr=>({
+    ma:tr.dataset.ma,
+    qty:Number(tr.dataset.qty)||0,
+    kiem:Number(tr.querySelector('.kiem-input').value)||0,
+    el:tr
+  }));
 }
 
-function canEditOrderStatus(){
-  return STAFF_PERMISSION_READY === true && STAFF_IS_ADMIN === true;
-}
-let manualStatusSaving = 0;
-
-function renderStatusCell(ma, val){
-  const editable = canEditOrderStatus();
-  const raw = (val || '').toString().trim();
-  const cls = statusClass(raw);
-
-  // Trong từng đơn KHÔNG có "Tất cả" vì "Tất cả" chỉ dùng cho bộ lọc phía trên.
-  // Dòng chưa có trạng thái sẽ hiện "—", bấm vào để chọn trạng thái.
-  const statuses = [['', '—'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
-
-  const options = statuses.map(([value, label]) => {
-    const selected = value === raw ? ' selected' : '';
-    return `<option value="${esc(value)}"${selected}>${esc(label)}</option>`;
-  }).join('');
-
-  return `
-    <select
-      class="status-row-select ${cls}"
-      data-ma="${esc(ma)}"
-      data-old-status="${esc(raw)}"
-      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin được cập nhật trạng thái'}"
-      ${editable?'':'disabled data-admin-locked="true"'}
-    >${options}</select>
-  `;
+function ensureAllMatched(states){
+  const bad=states.filter(s=>s.kiem!==s.qty);
+  const over=states.filter(s=>s.kiem>s.qty);
+  return {
+    badCount:bad.length,
+    overCount:over.length,
+    firstBadEl:bad[0]?.el
+  };
 }
 
-// UPDATE và INSERT trực tiếp vào table; không gọi RPC.
-async function saveStatusWithHistory(ma_hd, newStatus){
-  // Chặn thay đổi trạng thái thủ công, kể cả khi gọi trực tiếp hàm.
-  if(!canEditOrderStatus()) throw new Error('Chỉ Admin được cập nhật trạng thái thủ công.');
-  const ma_nv = getCurrentNVID();
-  if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
-  const code = statusId(newStatus);
-  const {data: employees,error: empError} = await supa.from('kv_nhan_vien')
-    .select('id_nv').eq('ma_nv',ma_nv).eq('hoat_dong',true).limit(2);
-  if(empError) throw empError;
-  if(employees?.length!==1 || employees[0].id_nv==null || !String(employees[0].id_nv).trim())
+/* ===== Ghi DB: sử dụng mã trạng thái và lịch sử quét ===== */
+function nowVNHistory(){
+  return new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
+}
+async function getLoggedEmployee(supa){
+  let ma='';
+  for(const [storage,key] of [[sessionStorage,'nv_ctx'],[localStorage,'nv']]){
+    try{ma=String(JSON.parse(storage.getItem(key)||'{}').ma_nv??'').trim();}catch(_){}
+    if(ma) break;
+  }
+  if(!ma) throw new Error('Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.');
+  const {data,error}=await supa.from(EMP_TABLE).select('id_nv,ten_nv')
+    .eq('ma_nv',ma).eq('hoat_dong',true).limit(2);
+  if(error) throw error;
+  if(data?.length!==1 || data[0].id_nv==null || String(data[0].id_nv).trim()==='')
     throw new Error('Không xác định được id_nv của nhân viên đăng nhập.');
-  const id_nv=String(employees[0].id_nv);
-  const {data: order,error: orderError}=await restrictStaff(supa.from('don_hang')
-    .select('id,id_trang_thai,ma_vd').eq('ma_hd',ma_hd)).single();
+  return {id:String(data[0].id_nv),name:String(data[0].ten_nv||'')};
+}
+function describeCheckStatus(value){
+  const code=value==null?'NULL':String(value).trim();
+  const names={'1':'Chờ xử lý','2':'Đang giao hàng','3':'Giao thành công','4':'Đang chuyển hoàn','5':'Đã chuyển hoàn','6':'Đã hủy','7':'Đang lấy hàng','8':'Chờ lấy lại','9':'Đã lấy hàng','10':'Chờ giao lại','11':'Chờ chuyển hàng','12':'Chờ chuyển hoàn lại','15':'Đã kiểm tra','16':'Đã kiểm đơn','17':'Đang giao hàng','18':'Giao thành công','19':'Đã chuyển hoàn','20':'Đã hủy','21':'Đã đóng hàng','22':'Đã in'};
+  return Object.hasOwn(names,code)?`${names[code]} (ID ${code})`:(code===''?'Giá trị rỗng':`ID ${code}`);
+}
+function rejectConfirmation(message){
+  alert(message);
+  throw new Error(message);
+}
+async function writeUpdates(states,nvConfirmName,nvShipName){
+  const supa=await getClient();
+  const ma_hd=getParam('ma_hd').trim();
+  const employee=await getLoggedEmployee(supa);
+  if(!ma_hd || !states.length || states.some(s=>s.qty!==s.kiem))
+    throw new Error('Thông tin kiểm hàng chưa hợp lệ.');
+  if(new Set(states.map(s=>s.ma)).size!==states.length)
+    throw new Error('Có mã hàng trùng trong chi tiết. Cần kiểm tra trước khi lưu.');
+  // Kiểm tra điều kiện nghiệp vụ trước khi ghi bất kỳ dữ liệu nào.
+  const {data:order,error:orderError}=await supa.from('don_hang')
+    .select('id,ma_vd,id_trang_thai').eq('ma_hd',ma_hd).single();
   if(orderError) throw orderError;
   if(!order) throw new Error('Không tìm thấy hóa đơn.');
-  if(code===INTERNAL_STATUS.CHECKED){
-    let allHistory=[];
-    if(String(order.ma_vd??'').trim()!==''){
-      const {data,error}=await supa.from('giao_hang').select('id_trang_thai').eq('ma_hd',ma_hd);
-      if(error) throw new Error('Không kiểm tra được lịch sử giao hàng: '+error.message);
-      allHistory=data||[];
-    }
-    const reason=checkOrderEligibility(order,allHistory);
-    if(reason) throw new Error(reason);
-  }
-  async function existsHistory(){
-    const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
-      .eq('ma_hd',ma_hd).eq('id_trang_thai',code).limit(1);
-    if(error) throw error;
-    return !!data?.length;
-  }
-  const duplicate=code!==null && await existsHistory();
-  const nowVN=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
-  const patch={id_trang_thai:code};
-  if(code===INTERNAL_STATUS.DELIVERED){
-    patch.ngay_giao_thanh_cong=nowVN.slice(0,10);
-    patch.nv_giao_hang=ma_nv;
-  }
-  let q=restrictStaff(supa.from('don_hang').update(patch).eq('id',order.id));
-  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
-  if(code===INTERNAL_STATUS.CHECKED){
-    q=order.ma_vd===null?q.is('ma_vd',null):q.eq('ma_vd',order.ma_vd);
-  }
-  const {data: updated,error: updateError}=await q.select('ma_hd,id_trang_thai');
-  if(updateError) throw updateError;
-  if(updated?.length!==1 || updated[0].id_trang_thai!==code) throw new Error('Đơn đã thay đổi hoặc chưa xác nhận được trạng thái mới. Kiểm tra quyền cập nhật.');
-  if(code===null || duplicate) return {updated:true,inserted:false,duplicate};
-  const {error: insertError}=await supa.from('giao_hang').insert({
-    ma_hd,id_trang_thai:code,id_nhan_vien:id_nv,ngay_trang_thai:nowVN
-  });
-  if(insertError){
-    if(insertError.code==='23505' && await existsHistory()) return {updated:true,inserted:false,duplicate:true};
-    throw new Error('Đã UPDATE don_hang nhưng chưa INSERT giao_hang: '+insertError.message);
-  }
-  if(!await existsHistory()) throw new Error('Đã UPDATE don_hang nhưng chưa đọc được bản ghi giao_hang. Kiểm tra RLS SELECT.');
-  return {updated:true,inserted:true,duplicate:false};
-}
-
-async function updateOrderStatusFromDropdown(selectEl){
-  if (!selectEl || !supa) return;
-
-  const ma_hd = String(selectEl.dataset.ma || '').trim();
-  const oldStatus = String(selectEl.dataset.oldStatus || '').trim();
-  const newStatus = String(selectEl.value || '').trim();
-
-  if(!canEditOrderStatus()){
-    selectEl.value = oldStatus;
-    selectEl.disabled = true;
-    selectEl.dataset.adminLocked = 'true';
-    selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-    selectEl.classList.add(statusClass(oldStatus));
-    showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err');
-    return;
-  }
-
-  if (!ma_hd){
-    notifyStatusResult('Thiếu mã hóa đơn.',false);
-    selectEl.value = oldStatus;
-    return;
-  }
-
-  // Đổi màu ngay khi người dùng chọn
-  selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-  selectEl.classList.add(statusClass(newStatus));
-
-  selectEl.disabled = true;
-  manualStatusSaving++;
-
-  try{
-    const result = await saveStatusWithHistory(ma_hd, newStatus);
-
-    selectEl.dataset.oldStatus = newStatus;
-
-    // Đồng bộ lại toàn bộ dòng theo record mới từ DB
-    if (typeof window.updateRowFromRecord === 'function') {
-      const viewRow = await readOrderFromView(ma_hd);
-      if(viewRow) window.updateRowFromRecord(viewRow); else await reload();
-    } else {
-      await reload();
-    }
-
-    const confirmed = await readOrderFromView(ma_hd);
-    if (!confirmed || String(confirmed.id_trang_thai ?? '').trim() !== newStatus) {
-      notifyStatusResult(`Đơn ${ma_hd}: chưa xác nhận được trạng thái mới từ dữ liệu.`, false);
-    } else {
-      const detail=result.duplicate?'Lịch sử đã tồn tại, không thêm trùng.':result.inserted?'Đã lưu lịch sử giao hàng.':'Không thêm lịch sử khi bỏ trạng thái.';
-      notifyStatusResult(`Cập nhật thành công!\nMã hóa đơn: ${ma_hd}\nTrạng thái mới: ${describeOrderStatus(confirmed.id_trang_thai)}\n${detail}`);
-    }
-    await reload();
-  }catch(e){
-    // Nếu lỗi, đọc lại dữ liệu thật (có thể giao dịch đã hoàn tất nhưng mất kết nối).
-    try { await reload(); } catch (_) {}
-    selectEl.value = selectEl.dataset.oldStatus || oldStatus;
-    selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-    selectEl.classList.add(statusClass(selectEl.value));
-
-    notifyStatusResult(`Đơn ${ma_hd}: không hoàn tất cập nhật ${describeOrderStatus(newStatus||null)}.\n${e.message||e}`,false);
-  }finally{
-    manualStatusSaving = Math.max(0, manualStatusSaving - 1);
-    selectEl.disabled = !canEditOrderStatus();
-  }
-}
-
-/**
- * Đánh dấu đơn "Giao thành công"
- * - cập nhật DB
- * - cập nhật ngay UI (không reload) qua updateRowFromRecord
- * - ẩn nút "Đã giao"
- */
-async function markDaGiao(ma_hd, btnEl){
-  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err'); return; }
-  if (!supa){ showSlideBanner('❌ Supabase chưa khởi tạo', 'err'); return; }
-  const nv_id = getCurrentNVID();
-  if (!nv_id){ showSlideBanner('⚠️ Thiếu mã NV đăng nhập (ma_nv)', 'err'); return; }
-  if (!ma_hd){ showSlideBanner('❌ Thiếu mã hóa đơn', 'err'); return; }
-
-  const oldTxt = btnEl?.textContent;
-  if (btnEl){ btnEl.disabled = true; btnEl.textContent = 'Đang cập nhật…'; }
-
-  try{
-    const result = await saveStatusWithHistory(ma_hd, INTERNAL_STATUS.DELIVERED);
-
-    if (typeof window.updateRowFromRecord === 'function') {
-      const viewRow = await readOrderFromView(ma_hd);
-      if(viewRow) window.updateRowFromRecord(viewRow); else await reload();
-    } else {
-      await reload();
-    }
-    if (btnEl){ btnEl.style.display = 'none'; }
-
-    const confirmed = await readOrderFromView(ma_hd);
-    if (String(confirmed?.id_trang_thai ?? '') !== INTERNAL_STATUS.DELIVERED) {
-      notifyStatusResult(`Đơn ${ma_hd}: chưa xác nhận được trạng thái giao thành công từ don_hang.`,false);
-      return;
-    }
-    notifyStatusResult(`Cập nhật thành công!\nMã hóa đơn: ${ma_hd}\nTrạng thái mới: ${describeOrderStatus(confirmed.id_trang_thai)}\n${result.duplicate?'Lịch sử đã tồn tại, không thêm trùng.':'Đã lưu lịch sử giao hàng.'}`);
-    try{
-      if (typeof pushNotify === 'function'){
-        pushNotify(`✅ Đơn ${ma_hd} → Giao thành công • NV: ${nv_id}`);
+  const hasMaVD=String(order.ma_vd??'').trim()!=='';
+  if(hasMaVD){
+    // Sắp xếp toàn bộ lịch sử theo ngày giờ từ cũ nhất đến mới nhất.
+    const {data:allHistory,error:allowedError,count:historyCount}=await supa.from('giao_hang')
+      .select('id_trang_thai,ngay_trang_thai',{count:'exact'}).eq('ma_hd',ma_hd)
+      .order('ngay_trang_thai',{ascending:true,nullsFirst:false});
+    if(allowedError) rejectConfirmation('Không kiểm tra được lịch sử giao hàng: '+allowedError.message);
+    const allowedStatuses=['NULL','1','7','8','22'];
+    if(!Array.isArray(allHistory)) rejectConfirmation('Không đọc được dữ liệu lịch sử giao hàng. Vui lòng thử lại!');
+    if(historyCount!==allHistory.length) rejectConfirmation('Chưa đọc đủ lịch sử giao hàng. Vui lòng kiểm tra lại!');
+    if(allHistory.length===0){
+      // Chưa có lịch sử: kiểm tra trạng thái hiện tại của đơn hàng.
+      const currentStatus=order.id_trang_thai===null?'NULL':String(order.id_trang_thai).trim();
+      if(!allowedStatuses.includes(currentStatus)){
+        rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn chưa có lịch sử giao hàng và đang có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép NULL, 1, 7, 8, 22.');
       }
-    }catch{}
-  }catch(e){
-    notifyStatusResult(`Đơn ${ma_hd}: không hoàn tất cập nhật Giao thành công.\n${e.message||e}`,false);
-    if (btnEl){ btnEl.disabled = false; btnEl.textContent = oldTxt || 'Đã giao'; }
-  }
-}
-
-/* ================== BẢNG & HÀNH ĐỘNG ================== */
-function bindTableActions(){
-  const tb = document.getElementById('tbody');
-
-  tb?.addEventListener('change', async (e)=>{
-    // ===== Đổi trạng thái ngay trong từng dòng =====
-    const statusSel = e.target.closest?.('.status-row-select');
-    if (statusSel){
-      await updateOrderStatusFromDropdown(statusSel);
-      return;
-    }
-
-  });
-
-  tb?.addEventListener('click', (e)=>{
-    const tr=e.target.closest?.('tr[data-ma]'); if(!tr) return;
-    if(LAST_ACTIVE_TR) LAST_ACTIVE_TR.classList.remove('active-row');
-    tr.classList.add('active-row'); LAST_ACTIVE_TR=tr;
-  });
-
-  // ====== Click nút "Đã giao" ======
-  tb?.addEventListener('click', async (e)=>{
-    const doneBtn = e.target.closest?.('.btn-da-giao');
-    if (doneBtn){
-      const tr = doneBtn.closest('tr[data-ma]');
-      if(!tr){ showSlideBanner('❌ Không xác định được dòng', 'err'); return; }
-      const ma = (tr.getAttribute('data-ma') || '').trim();
-      if (!ma){ showSlideBanner('❌ Thiếu mã hóa đơn', 'err'); return; }
-      await markDaGiao(ma, doneBtn);
-      return;
-    }
-
-  });
-}
-
-/* ================== CHỌN ĐƠN / ĐÓNG HÀNG / BẢN ĐỒ ================== */
-const selectedOrders = new Set();
-const selectedPacking = new Map();
-function packingMode(ids, states){
-  if(!ids.length) return 'none';
-  if(ids.some(id=>!states.has(id))) return 'unknown';
-  const packed=ids.filter(id=>states.get(id)===true).length;
-  return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
-}
-let selectedOnly = false, packingOnly = false, selectionBusy = false;
-const selectionEl = id => document.getElementById(id);
-const orderKey = value => String(value ?? '');
-function visibleChecks(){return [...document.querySelectorAll('#tbody .order-check')].filter(c=>c.value);}
-function refreshSelectionUI(){
-  const checks=visibleChecks();
-  for(const c of checks){
-    c.checked=selectedOrders.has(c.value); c.disabled=selectionBusy||!c.value;
-    c.closest('tr')?.classList.toggle('order-selected',c.checked);
-  }
-  const count=checks.filter(c=>c.checked).length;
-  for(const id of ['selectPage','selectPageMobile']){
-    const c=selectionEl(id);c.checked=checks.length>0&&count===checks.length;
-    c.indeterminate=count>0&&count<checks.length;c.disabled=selectionBusy||!checks.length;
-  }
-  selectionEl('btnSelectedOnly').textContent=selectedOnly?`Tất cả đơn (${selectedOrders.size} đã chọn)`:`Lọc đã chọn (${selectedOrders.size})`;
-  selectionEl('btnSelectedOnly').setAttribute('aria-pressed',String(selectedOnly));
-  selectionEl('btnSelectedOnly').disabled=selectionBusy;
-  const filterPacking=selectionEl('btnPackingOnly');
-  filterPacking.textContent=packingOnly?'Bỏ lọc đóng hàng':'Lọc đơn đóng hàng';
-  filterPacking.setAttribute('aria-pressed',String(packingOnly));
-  filterPacking.disabled=selectionBusy;
-  selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
-  const packingBtn=selectionEl('btnPacking');
-  for(const c of checks){if(c.checked)selectedPacking.set(c.value,c.dataset.packed==='true');}
-  for(const ma of selectedPacking.keys()){if(!selectedOrders.has(ma))selectedPacking.delete(ma);}
-  const mode=packingMode([...selectedOrders],selectedPacking);
-  packingBtn.dataset.mode=mode;
-  packingBtn.disabled=selectionBusy||mode==='none'||mode==='mixed'||mode==='unknown';
-  if(!selectionBusy)packingBtn.textContent=mode==='cancel'?'Hủy đóng hàng':mode==='mixed'?'Chọn cùng loại đơn':mode==='unknown'?'Chưa rõ trạng thái':'Chuyển đóng hàng';
-  packingBtn.title=mode==='mixed'?'Vui lòng chỉ chọn đơn đã đóng hàng hoặc đơn chưa đóng hàng.':'';
-  selectionEl('selectionCount').textContent=`Đã chọn ${selectedOrders.size} đơn`;
-}
-function changeSelection(){refreshSelectionUI();if(selectedOnly){resetToPage1();reload();}}
-function renderPacking(r){return r?.don_dong_hang===true?'<span class="packing-label">Đơn đóng hàng</span>':'';}
-function batchesOf(arr,size=100){const out=[];for(let i=0;i<arr.length;i+=size)out.push(arr.slice(i,i+size));return out;}
-async function openSelectedRoute(){
-  if(selectionBusy||!supa||!selectedOrders.size)return;
-  selectionBusy=true;refreshSelectionUI();
-  try{
-    const orders=[];
-    for(const batch of batchesOf([...selectedOrders])){
-      const {data,error}=await restrictStaff(supa.from(READ_VIEW).select('ma_hd,ma_kh,ten_kh,thong_tin_checkin').in('ma_hd',batch));
-      if(error)throw error;orders.push(...(data||[]));
-    }
-    const byInvoice=new Map(orders.map(r=>[orderKey(r.ma_hd),r]));
-    const invalid=[];const codes=new Set();
-    for(const ma of selectedOrders){
-      const r=byInvoice.get(ma);
-      if(!r||!renderLocationCell(r)){invalid.push(ma+(r?.ten_kh?' — '+r.ten_kh:''));continue;}
-      codes.add(String(r.ma_kh).trim());
-    }
-    // Kiểm tra cả nguồn dữ liệu mà map_tuyen.html sử dụng (khách hoạt động).
-    if(!invalid.length){
-      const valid=new Set();
-      for(const batch of batchesOf([...codes])){
-        const {data,error}=await supa.from('sql_nv_checkin_khach_hang').select('ma_kh,lat,lng').eq('con_hoat_dong',true).not('lat','is',null).not('lng','is',null).in('ma_kh',batch);
-        if(error)throw error;
-        for(const r of data||[]){const lat=Number(r.lat),lng=Number(r.lng);if(Number.isFinite(lat)&&Number.isFinite(lng)&&lat>=7&&lat<=25&&lng>=100&&lng<=112)valid.add(String(r.ma_kh).trim());}
-      }
-      for(const ma of selectedOrders){const r=byInvoice.get(ma);if(!valid.has(String(r.ma_kh).trim()))invalid.push(ma+' — '+(r.ten_kh||''));}
-    }
-    if(invalid.length){alert('Hóa đơn chưa có vị trí hợp lệ trên bản đồ:\n'+invalid.join('\n')+'\n\nVui lòng bổ sung vị trí hoặc bỏ chọn các hóa đơn này.');return;}
-    const url=new URL('./map_tuyen.html',location.href);
-    url.searchParams.set('ids',[...codes].join(','));url.searchParams.set('no_logo','1');
-    const dialog=selectionEl('customerMapDialog');
-    selectionEl('customerMapTitle').textContent=`Bản đồ tuyến: ${selectedOrders.size} đơn / ${codes.size} khách`;
-    selectionEl('customerMapFrame').src=url.href;
-    if(!dialog.open)dialog.showModal();
-  }catch(e){alert('Không mở được bản đồ tuyến: '+(e.message||e));}
-  finally{selectionBusy=false;refreshSelectionUI();}
-}
-async function transferPacking(){
-  if(selectionBusy||!supa||!selectedOrders.size)return;
-  const ids=[...selectedOrders];
-  const mode=packingMode(ids,selectedPacking);
-  if(mode!=='cancel'&&mode!=='transfer')return;
-  const target=mode==='transfer';
-  const action=target?'Chuyển đóng hàng':'Hủy đóng hàng';
-  selectionBusy=true;refreshSelectionUI();
-  const btn=selectionEl('btnPacking');btn.textContent='Đang kiểm tra…';
-  const confirmed=new Set();let failure='';
-  try{
-    // Đọc lại trạng thái hiện tại trước khi cập nhật để tránh thao tác nhầm.
-    const fresh=new Map();
-    for(const batch of batchesOf(ids)){
-      const {data,error}=await restrictStaff(supa.from(TABLE).select('ma_hd,don_dong_hang').in('ma_hd',batch));
-      if(error)throw error;
-      for(const r of data||[])fresh.set(orderKey(r.ma_hd),r.don_dong_hang===true);
-    }
-    for(const [ma,packed] of fresh){
-      selectedPacking.set(ma,packed);
-      for(const c of visibleChecks())if(c.value===ma)c.dataset.packed=String(packed);
-    }
-    if(packingMode(ids,fresh)!==mode){alert('Trạng thái đơn đã thay đổi hoặc không đọc được. Vui lòng kiểm tra lại các đơn đã chọn.');return;}
-    if(!confirm(`${action} cho ${ids.length} hóa đơn đã chọn?`))return;
-    btn.textContent=target?'Đang chuyển…':'Đang hủy…';
-    for(const batch of batchesOf(ids)){
-      let query=restrictStaff(supa.from(TABLE).update({don_dong_hang:target}).in('ma_hd',batch));
-      query=target?query.or('don_dong_hang.eq.false,don_dong_hang.is.null'):query.eq('don_dong_hang',true);
-      const {data,error}=await query.select('ma_hd,don_dong_hang');
-      if(error)throw error;
-      for(const r of data||[])if(r.don_dong_hang===target)confirmed.add(orderKey(r.ma_hd));
-    }
-  }catch(e){failure=String(e.message||e);}
-  finally{
-    for(const ma of confirmed){selectedOrders.delete(ma);selectedPacking.delete(ma);}
-    if(!selectedOrders.size)selectedOnly=false;
-    selectionBusy=false;refreshSelectionUI();resetToPage1();await reload();
-  }
-  const missing=ids.filter(ma=>!confirmed.has(ma));
-  if(missing.length){alert(`Đã xác nhận ${confirmed.size}/${ids.length} đơn. Chưa xác nhận: ${missing.join(', ')}.\n${failure||'Kiểm tra quyền cập nhật (RLS) hoặc trạng thái đơn đã thay đổi.'}\nCác đơn chưa xác nhận vẫn được tích chọn.`);}
-  else showSlideBanner(`✅ ${target?'Đã chuyển':'Đã hủy đóng hàng cho'} ${confirmed.size} đơn`,'ok');
-}
-function bindViewRouteButton(){
-  const tb=selectionEl('tbody');
-  tb.addEventListener('change',e=>{
-    const c=e.target.closest('.order-check');if(!c||selectionBusy)return;
-    if(c.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);changeSelection();
-  });
-  for(const id of ['selectPage','selectPageMobile'])selectionEl(id).addEventListener('change',e=>{
-    if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
-  });
-  selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
-  selectionEl('btnPackingOnly').addEventListener('click',()=>{packingOnly=!packingOnly;resetToPage1();refreshSelectionUI();reload();});
-  selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
-  selectionEl('btnPacking').addEventListener('click',transferPacking);
-  selectionEl('btnToggleHeader').addEventListener('click',()=>{
-    const header=selectionEl('orderHeader'),button=selectionEl('btnToggleHeader');
-    header.hidden=!header.hidden;button.textContent=header.hidden?'Mở rộng ▾':'Thu nhỏ ▴';button.setAttribute('aria-expanded',String(!header.hidden));
-  });
-  refreshSelectionUI();
-}
-
-/* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
-let invoiceUpdateBusy = false;
-async function onCapNhatDon(){
-  if(invoiceUpdateBusy) return;
-  if(!supa || !STAFF_PERMISSION_READY){showSlideBanner('Chưa xác định quyền nhân viên','err');return;}
-  const ymd = getCapDateISO();
-  const btn = document.getElementById('btnCapNhatDon');
-  const label = document.getElementById('updateButtonLabel');
-  invoiceUpdateBusy = true;
-  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
-  if(label) label.textContent='Đang cập nhật…';
-  setState(true,'đang cập nhật…');
-  let webhookCompleted = false;
-  try{
-    const webhookUrl = getWebhookUrl();
-    if(!webhookUrl) throw new Error('Thiếu webhook');
-    // Giống form tính doanh số: chờ phản hồi HTTP và đọc nội dung Text.
-    // n8n phải phản hồi tại cuối nhánh Done, không phản hồi ngay khi nhận request.
-    const res = await fetch(webhookUrl, {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'capnhathoadon',ngay_cap_nhat:ymd})
-    });
-    const responseText = (await res.text()).trim();
-    if(!res.ok) throw new Error(`HTTP ${res.status}: ${responseText || 'Webhook trả lỗi'}`);
-    let result;
-    try { result = JSON.parse(responseText); } catch {}
-    if(Array.isArray(result) && result.length===1) result=result[0];
-    const status = String(result?.status || '').toLowerCase();
-    const message = typeof result?.message==='string' ? result.message.trim() : responseText;
-    // Không nhầm phản hồi tiếp nhận yêu cầu với kết quả hoàn tất.
-    if(res.status===202 || result?.success===false ||
-       ['error','failed','running','pending','accepted','started','processing','queued'].includes(status) ||
-       /workflow (?:was |has been )?started|workflow is running|đang xử lý|đang cập nhật|đã tiếp nhận/i.test(message)){
-      throw new Error(message || 'Webhook chưa xác nhận hoàn tất');
-    }
-    webhookCompleted = true;
-    const completionMessage = message || 'Đã cập nhật xong ' + ymd;
-    const notification = /^✅/.test(completionMessage) ? completionMessage : '✅ ' + completionMessage;
-    window.pushNotify?.(notification);
-    // Chờ tải lại bảng, giữ nguyên bộ lọc và phân trang.
-    await reload();
-    const deadline = Date.now()+30000;
-    while(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' && Date.now()<deadline){
-      await new Promise(resolve=>setTimeout(resolve,100));
-    }
-    if(document.getElementById('tbody')?.getAttribute('aria-busy')==='true' ||
-       document.getElementById('sbMsg')?.classList.contains('err')){
-      throw new Error('Chưa tải lại được bảng dữ liệu');
-    }
-    setState(true,'sẵn sàng');
-    showRefreshSuccess(reloadVersion);
-    showSlideBanner(notification,'ok');
-  }catch(e){
-    const msg = e.message || String(e);
-    const warning = webhookCompleted ? 'n8n đã phản hồi hoàn tất, nhưng tải bảng lỗi: '+msg :
-      'Lỗi hoặc chưa xác nhận cập nhật: '+msg+'. Kiểm tra Executions trước khi gửi lại.';
-    setState(false,warning);
-    window.pushNotify?.('⚠️ '+warning);
-    showSlideBanner(warning,'err');
-  }finally{
-    // Luôn trả nút về trạng thái bình thường khi request kết thúc.
-    // Không tự gửi lại webhook nếu lỗi.
-    invoiceUpdateBusy=false;
-    if(btn){btn.disabled=false;btn.setAttribute('aria-busy','false');}
-    if(label) label.textContent='⚡ Cập nhật đơn hàng';
-  }
-}
-
-/* ============ DROPDOWN TRẠNG THÁI: render và áp dụng ============ */
-function renderStatusFilterOptions(statusList){
-  const sel = document.getElementById('filterTrangThai');
-  if (!sel) return;
-
-  // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
-  const fixedStatuses = [['', 'Tất cả'], ['delivery_pending', 'Chưa giao thành công'], ['delivery_success', 'Đã giao thành công'], ...STATUS_CATALOG.filter(([id])=>/^\d+$/.test(id)&&Number(id)>0).map(([id,name])=>[id,statusOptionLabel(id,name)])];
-
-  // Giữ lựa chọn trong phiên trang hiện tại, không phục hồi từ localStorage.
-  if (!fixedStatuses.some(([id]) => id === FILTER_STATUS)) FILTER_STATUS = ''; 
-
-  sel.innerHTML = fixedStatuses
-    .map(([value, label]) =>
-      `<option value="${esc(value)}"${value === FILTER_STATUS ? ' selected' : ''}>${esc(label)}</option>`
-    )
-    .join('');
-}
-
-async function fetchDistinctStatuses(qtxt, from, to){
-  let q = restrictStaff(supa.from(READ_VIEW).select('id_trang_thai'));
-  if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
-  const { data } = await q;
-  const set = new Set((data||[]).map(r => statusLabel(r).trim()).filter(Boolean));
-  return [...set];
-}
-
-/* ================== TẢI DỮ LIỆU & RENDER ================== */
-let FILTER_NV = '';
-let FILTER_LOAI_DON = '';
-let STAFF_PERMISSION_READY = false;
-let STAFF_IS_ADMIN = false;
-let STAFF_OWN_ID = '';
-let STAFF_OWN_NAME = '';
-
-// Quyền Admin toàn hệ thống: cùng nguồn với main.html và trang doanh số.
-async function initStaffPermission(loginUser){
-  const sel=document.getElementById('filterNhanVien');
-  sel.disabled=true;
-  STAFF_PERMISSION_READY=false;
-  STAFF_IS_ADMIN=false;
-  STAFF_OWN_ID=''; FILTER_NV='';
-  const maNv=String(loginUser?.ma_nv ?? getCurrentNVID()).trim();
-  if(!maNv) throw new Error('Không xác định được mã nhân viên đăng nhập.');
-  const {data:staff,error:staffError}=await supa.from('kv_nhan_vien')
-    .select('ma_nv,id_nv,ten_nv').eq('ma_nv',maNv).eq('hoat_dong',true).limit(2);
-  if(staffError) throw staffError;
-  if(staff?.length!==1) throw new Error('Không xác định được duy nhất một nhân viên đang hoạt động.');
-  STAFF_OWN_ID=String(staff[0].id_nv ?? '').trim();
-  STAFF_OWN_NAME=String(staff[0].ten_nv || loginUser?.ten_nv || maNv).trim();
-  try{
-    const {data:permissions,error}=await supa.from('sql_phan_quyen_nhan_vien')
-      .select('ma_nv,id_chucnang,duong_dan,duoc_xem')
-      .eq('ma_nv',maNv).eq('id_chucnang','admin').eq('duong_dan','main.html');
-    if(error) throw error;
-    STAFF_IS_ADMIN=permissions?.length===1 && permissions[0].duoc_xem===true;
-  }catch(error){console.warn('Không đọc được quyền Admin; chỉ xem dữ liệu cá nhân.',error);}
-  if(!STAFF_IS_ADMIN && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
-  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
-  STAFF_PERMISSION_READY=true;
-}
-// Luôn áp dụng quyền nhân viên, kể cả khi chọn tất cả, đơn đã chọn,
-// lọc đóng hàng, phân trang, tải lại và thao tác trên đơn.
-function restrictStaff(query){
-  if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
-  return STAFF_IS_ADMIN?query:query.eq('id_nv',STAFF_OWN_ID);
-}
-function effectiveSellerId(){return STAFF_IS_ADMIN?FILTER_NV:STAFF_OWN_ID;}
-function applyListFilters(query, searchText){
-  query=restrictStaff(query);
-  if(packingOnly) query=query.eq('don_dong_hang',true);
-  if(selectedOnly) query=query.in('ma_hd',[...selectedOrders]);
-  if(searchText){
-    const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
-    if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
-  }
-  // Luôn chỉ hiển thị đơn có ID trạng thái dương (TEXT), kể cả khi chọn Tất cả.
-  // Chỉ áp dụng cho danh sách; không áp dụng cho quét tìm đơn chưa in.
-  query=query.in('id_trang_thai',positiveStatusIds());
-  if(FILTER_STATUS && !isDeliveryFilter(FILTER_STATUS)) query=query.eq('id_trang_thai',FILTER_STATUS);
-  if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
-  return applyOrderTypeFilter(query,FILTER_LOAI_DON);
-}
-// Nhóm trạng thái giao hàng: kiểm tra trạng thái hiện tại VÀ toàn bộ lịch sử.
-const DELIVERY_SUCCESS_IDS = ['3','18'];
-function isDeliveryFilter(value){return value==='delivery_pending'||value==='delivery_success';}
-function positiveStatusIds(){
-  // id_trang_thai là TEXT: không dùng gt('0') vì sẽ so sánh theo chuỗi.
-  // Danh mục thật + các mã cũ còn tồn tại trong dữ liệu (01–06).
-  return [...new Set([...STATUS_CATALOG.map(([id])=>id), ...Object.keys(LEGACY_STATUS)])]
-    .filter(id=>/^\d+$/.test(id)&&Number(id)>0);
-}
-function matchesDeliveryGroup(row, history, mode){
-  const code=String(row.id_trang_thai??'').trim();
-  if(!/^\d+$/.test(code)||Number(code)<=0) return false;
-  const success=DELIVERY_SUCCESS_IDS.includes(code)||history.has(String(row.ma_hd??''));
-  return mode==='delivery_success'?success:!success;
-}
-async function readDeliveredHistory(signal){
-  const delivered=new Set(), size=500;
-  for(let offset=0;;offset+=size){
-    let q=restrictStaff(supa.from('sql_don_hang_lich_sugiao_hang').select('ma_hd'));
-    if(STAFF_IS_ADMIN && effectiveSellerId()!=='') q=q.eq('id_nv',effectiveSellerId());
-    const {data,error}=await q.in('id_trang_thai',DELIVERY_SUCCESS_IDS)
-      .order('ma_hd',{ascending:true}).range(offset,offset+size-1).abortSignal(signal);
-    if(error) throw error;
-    for(const row of data||[]) if(row.ma_hd) delivered.add(String(row.ma_hd));
-    if((data||[]).length<size) break;
-  }
-  return delivered;
-}
-function applyDeliveryHistoryFilter(query,mode,history){
-  // Chỉ đưa mã hóa đơn thật từ DB vào cú pháp PostgREST; escape dấu đặc biệt.
-  const ids=[...history].map(id=>JSON.stringify(id)).join(',');
-  const success='('+DELIVERY_SUCCESS_IDS.join(',')+')';
-  if(mode==='delivery_pending'){
-    query=query.not('id_trang_thai','in',success);
-    return ids?query.or(`ma_hd.is.null,ma_hd.not.in.(${ids})`):query;
-  }
-  return ids?query.or(`id_trang_thai.in.${success},ma_hd.in.(${ids})`):query.in('id_trang_thai',DELIVERY_SUCCESS_IDS);
-}
-async function fetchDeliveryPage(searchText,mode,history,range,signal){
-  // Truy vấn trực tiếp trước phân trang; nếu lịch sử quá dài, tránh URL quá lớn
-  // bằng cách đọc các trang chỉ gồm khóa/trạng thái, rồi tải chi tiết trang cần xem.
-  const historyLength=[...history].reduce((n,id)=>n+encodeURIComponent(JSON.stringify(id)).length+3,0);
-  if(historyLength<=4000){
-    let q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
-    q=applyDeliveryHistoryFilter(q,mode,history).order('ngay',{ascending:false}).order('id',{ascending:false});
-    return await q.range(range.from,range.to).abortSignal(signal).throwOnError();
-  }
-  let count=0; const pageIds=[],size=500;
-  for(let offset=0;;offset+=size){
-    const q=applyListFilters(supa.from(READ_VIEW).select('id,ma_hd,id_trang_thai'),searchText);
-    const {data,error}=await q.order('ngay',{ascending:false}).order('id',{ascending:false})
-      .range(offset,offset+size-1).abortSignal(signal);
-    if(error) throw error;
-    for(const row of data||[]){
-      if(!matchesDeliveryGroup(row,history,mode)) continue;
-      if(count>=range.from&&count<=range.to) pageIds.push(row.id);
-      count++;
-    }
-    if((data||[]).length<size) break;
-  }
-  if(!pageIds.length) return {data:[],count};
-  const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS),searchText);
-  const {data,error}=await q.in('id',pageIds).order('ngay',{ascending:false}).order('id',{ascending:false}).abortSignal(signal);
-  if(error) throw error;
-  return {data:(data||[]).filter(row=>matchesDeliveryGroup(row,history,mode)),count};
-}
-// Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
-function applyOrderTypeFilter(query, type){
-  if(type==='cod') return query.not('ma_vd','is',null).neq('ma_vd','');
-  if(type==='noncod') return query.or('ma_vd.is.null,ma_vd.eq.');
-  return query;
-}
-const SELLER_NAMES = new Map();
-function sellerName(r){
-  const id = String(r.id_nv ?? '').trim();
-  return id ? (SELLER_NAMES.get(id) || id) : '—';
-}
-async function loadSellerOptions(){
-  const sel = document.getElementById('filterNhanVien');
-  sel.disabled=true;
-  SELLER_NAMES.clear();
-  if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
-  if(!STAFF_IS_ADMIN){
-    SELLER_NAMES.set(STAFF_OWN_ID,STAFF_OWN_NAME);
-    sel.replaceChildren(new Option(STAFF_OWN_NAME,STAFF_OWN_ID));
-    FILTER_NV=STAFF_OWN_ID; sel.value=STAFF_OWN_ID;
-    sel.title='Chỉ được xem đơn hàng của nhân viên đăng nhập';
-    return;
-  }
-  sel.replaceChildren(new Option('Tất cả nhân viên',''));
-  try {
-    const size = 500;
-    for(let offset=0;;offset+=size){
-      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv').not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
-      if(error) throw error;
-      for(const r of data||[]){
-        const id=String(r.id_nv??'').trim();
-        if(id && !SELLER_NAMES.has(id)) SELLER_NAMES.set(id,String(r.ten_nv??'').trim()||id);
-      }
-      if((data||[]).length<size) break;
-    }
-    const entries=[...SELLER_NAMES].sort((a,b)=>a[1].localeCompare(b[1],'vi')||a[0].localeCompare(b[0]));
-    const counts=new Map();
-    for(const [,name] of entries) counts.set(name,(counts.get(name)||0)+1);
-    for(const [id,name] of entries) sel.add(new Option(counts.get(name)>1 ? `${name} (${id})` : name,id));
-    sel.disabled=false;
-  }catch(e){
-    sel.options[0].textContent='Không tải được nhân viên';
-    console.error('Lỗi tải nhân viên:',e);
-  }
-}
-let reloadVersion = 0;
-let reloadController = null;
-let refreshSuccessTimer = null;
-function clearRefreshSuccess(){
-  clearTimeout(refreshSuccessTimer);
-  refreshSuccessTimer=null;
-  document.querySelector('.grid')?.classList.remove('refresh-success');
-  document.getElementById('sbMsg')?.classList.remove('refresh-success');
-}
-function showRefreshSuccess(version){
-  if(version!==reloadVersion) return;
-  clearRefreshSuccess();
-  document.querySelector('.grid')?.classList.add('refresh-success');
-  document.getElementById('sbMsg')?.classList.add('refresh-success');
-  refreshSuccessTimer=setTimeout(clearRefreshSuccess,1000);
-}
-async function reload({silent=false}={}){
-  const version = ++reloadVersion;
-  clearRefreshSuccess();
-  reloadController?.abort();
-  const controller = new AbortController();
-  reloadController = controller;
-  const tb=document.getElementById('tbody');
-  if(!supa || !STAFF_PERMISSION_READY){ if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>'; return; }
-
-  const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
-
-  // Realtime giữ nguyên trạng thái hiển thị trong khi tải dữ liệu ngầm.
-  if(!silent) setState(true, "đang lọc…");
-  if(tb){
-    tb.setAttribute("aria-busy", "true");
-    tb.inert = true;
-    if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="14" class="empty">Đang tải…</td></tr>';
-  }
-
-  if(selectedOnly && !selectedOrders.size){
-    if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
-    setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
-  }
-  const { from: rFrom, to: rTo } = getPageRange();
-  const mode=FILTER_STATUS;
-  let data, count;
-  try{
-    let res;
-    if(isDeliveryFilter(mode)){
-      const history=await readDeliveredHistory(controller.signal);
-      if(version!==reloadVersion) return;
-      res=await fetchDeliveryPage(qtxt,mode,history,{from:rFrom,to:rTo},controller.signal);
     }else{
-      const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),qtxt)
-        .order('ngay',{ascending:false}).order('id',{ascending:false});
-      res=await q.range(rFrom,rTo).abortSignal(controller.signal).throwOnError();
+      const statusOf=h=>h.id_trang_thai==null?'NULL':String(h.id_trang_thai).trim();
+      const first=allHistory[0];
+      const later=allHistory.slice(1);
+      // Chỉ bỏ qua đúng một trạng thái 6 nếu chính nó có ngày giờ nhỏ nhất,
+      // không trùng thời điểm với dòng khác và có trạng thái 1/7/8 sau đó.
+      // Không bỏ qua nếu thiếu ngày giờ hoặc xuất hiện bất kỳ trạng thái cấm nào khác.
+      const ignoreFirstCancelled=
+        statusOf(first)==='6' &&
+        Boolean(first.ngay_trang_thai) &&
+        later.every(h=>Boolean(h.ngay_trang_thai) && h.ngay_trang_thai!==first.ngay_trang_thai && allowedStatuses.includes(statusOf(h))) &&
+        later.some(h=>['1','7','8'].includes(statusOf(h)));
+      const historyToCheck=ignoreFirstCancelled?later:allHistory;
+      const invalid=[...new Set(historyToCheck.map(statusOf).filter(id=>!allowedStatuses.includes(id)))];
+      if(invalid.length) rejectConfirmation('Không được phép xác nhận kiểm đơn! Lịch sử giao hàng có trạng thái không hợp lệ: '+invalid.map(describeCheckStatus).join(', ')+'. Chỉ bỏ qua ID 6 nếu có ngày giờ nhỏ nhất và có trạng thái 1, 7 hoặc 8 sau đó; các trạng thái còn lại phải hợp lệ.');
     }
-    if (version !== reloadVersion) return;
-    data  = res.data || [];
-    count = res.count ?? 0;
-    setTotalCount(count);
-    if (rFrom >= count && count > 0) return reload({silent});
-    setState(true,'sẵn sàng');
-  }catch(err){
-    if (version !== reloadVersion) return;
-    setState(false,'lỗi');
-    if(tb) tb.innerHTML=`<tr><td colspan="14" class="empty">Lỗi: ${esc(err.message||err)}</td></tr>`;
-    refreshSelectionUI();
-    return;
-  } finally {
-    if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
+  }else if(order.id_trang_thai!==null && !['1','22'].includes(String(order.id_trang_thai).trim())){
+    // Đơn không có mã vận đơn được kiểm khi trạng thái là NULL, 1 hoặc 22 (Đã in).
+    rejectConfirmation('Không được phép xác nhận kiểm đơn! Đơn không có mã vận đơn đã có trạng thái: '+describeCheckStatus(order.id_trang_thai)+'. Chỉ cho phép khi id_trang_thai là NULL, 1 hoặc 22.');
   }
-
-  if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Không có dữ liệu.</td></tr>';
-    refreshSelectionUI();
-    showRefreshSuccess(version);
-    return;
-  }
-
-  if (tb) tb.innerHTML = data.map((r,index)=>{
-    const maRaw = r.ma_hd || '';
-    const ma = esc(maRaw);
-
-    return `
-      <tr data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}"
-          data-xacnhan="${esc(getScannerName(r))}"
-          data-dong="${esc(r.nv_dong_hang||'')}"
-          data-prepdate="${esc(r.ngay_chuan_bi_don||'')}"
-          data-dongdate="${esc(r.ngay_dong_hang||'')}"
-          data-giaothanhcong="${esc(r.ngay_giao_thanh_cong||'')}"
-          data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
-          data-diachi="${esc(r.dia_chi || r.diachi || '')}">
-        <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
-        <td data-cell="stt" data-label="STT">${rFrom + index + 1}</td>
-        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code"><span class="invoice-code-text">${ma}</span>${maRaw?`<button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}</span></td>
-        <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
-        <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
-        <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
-        <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
-        <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
-        <td data-cell="tong_tien" data-label="Tổng tiền" class="right">${r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : ''}</td>
-        <td data-cell="trang_thai" data-label="Trạng thái">${renderStatusCell(maRaw, r.id_trang_thai)}</td>
-
-        <td data-cell="ngay_xn" data-label="Ngày quét" class="col-ngay-xn" style="min-width:180px;white-space:nowrap">
-          ${fmtDateHTML(r.ngay_trang_thai)}
-        </td>
-
-        <td data-cell="nv_quet" data-label="NV quét" class="col-nv-xn">${esc(getScannerName(r))}</td>
-
-        <td class="col-nv-gl" data-cell="lich_su_giao_hang" data-label="Lịch sử GH" style="text-align:center">
-          ${renderHistoryCell(maRaw)}
-        </td>
-        <td data-cell="don_hang" data-label="Đơn hàng">${renderPacking(r)}</td>
-      </tr>`;
-  }).join('');
-  refreshSelectionUI();
-  showRefreshSuccess(version);
-}
-
-/* ================== KHỞI TẠO ================== */
-// Chỉ chạy một lần lúc khởi tạo trang (F5/mở lại), sau khi đã xác định quyền.
-function resetFiltersOnPageLoad(){
-  try{localStorage.removeItem(STATUS_FILTER_KEY);}catch{}
-  FILTER_STATUS='';
-  FILTER_LOAI_DON='';
-  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
-  selectedOnly=false;
-  packingOnly=false;
-  selectedOrders.clear();
-  selectedPacking.clear();
-  PAGE_SIZE=100;
-  CURRENT_PAGE=1;
-  TOTAL_COUNT=0;
-  for(const id of ['q','scan','filterTrangThai','filterLoaiDon']){
-    const el=document.getElementById(id);if(el)el.value='';
-  }
-  const seller=document.getElementById('filterNhanVien');
-  if(seller){seller.value=FILTER_NV;if(!STAFF_IS_ADMIN)seller.disabled=true;}
-  const date=document.getElementById('capDate');if(date)date.value=todayYMD();
-  const header=document.getElementById('orderHeader');if(header)header.hidden=false;
-  const toggle=document.getElementById('btnToggleHeader');
-  if(toggle){toggle.textContent='Thu nhỏ ▴';toggle.setAttribute('aria-expanded','true');}
-  refreshSelectionUI();
-  updatePagerUI();
-}
-
-async function init(loginUser){
-  if (!__ACCESS_OK__) return;
-  try{
-
-    if (!window.supabase || !window.supabase.createClient) {
-      setState(false, 'Thiếu supabase-js (chưa load script @supabase/supabase-js@2 trước file app)');
-      console.error('[INIT] supabase-js not found');
-      return;
-    }
-
-    const INTERNAL_KEY = (typeof window.getInternalKey==='function') ? window.getInternalKey() : '';
-    const base = (window.API_BASE || '').replace(/\/+$/,'');
-    const cfgUrl = base ? `${base}/api/getConfig` : '/api/getConfig';
-    const r = await fetch(cfgUrl, { headers: { 'x-internal-key': INTERNAL_KEY } });
-    if(!r.ok){
-      setState(false, `Không lấy được config (${r.status})`);
-      console.error('[INIT] getConfig failed', r.status, await r.text().catch(()=>'')); 
-      return;
-    }
-    const cfg = await r.json().catch(()=> ({}));
-
-    // Lưu toàn bộ config runtime để các chức năng khác (đặc biệt webhook) dùng chung.
-    APP_CONFIG = (cfg && typeof cfg === 'object') ? cfg : {};
-    window.APP_CONFIG = APP_CONFIG;
-    window.APP_WEBHOOK_URL = String(
-      APP_CONFIG.webhook ||
-      APP_CONFIG.WEBHOOK_URL ||
-      APP_CONFIG.webhook_url ||
-      ''
-    ).trim();
-
-    console.log('[INIT] webhook runtime =', getWebhookUrl());
-
-    const { url, anon } = APP_CONFIG;
-    if(!url || !anon){
-      setState(false, 'Thiếu url/anon trong config');
-      console.error('[INIT] Invalid config', cfg);
-      return;
-    }
-    supa = window.supabase.createClient(url, anon);
-    window.supa = supa;
-    setState(true,'sẵn sàng');
-  }catch(e){
-    setState(false, esc(e.message||e));
-    console.error('[INIT] exception', e);
-    return;
-  }
-
-  // Tiêm CSS cho nút "Đã giao"
-  (function injectDoneBtnCSS(){
-    if (document.getElementById('btnDaGiaoStyle')) return;
-    const style = document.createElement('style');
-    style.id = 'btnDaGiaoStyle';
-    style.textContent = `
-      .btn-da-giao{
-        background:#10b981; color:#fff; border:none;
-        padding:6px 10px; border-radius:8px; font-weight:600; cursor:pointer;
-      }
-      .btn-da-giao:disabled{ opacity:.6; cursor:default; }
-    `;
-    document.head.appendChild(style);
-  })();
-
-  await initStaffPermission(loginUser);
-  await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
-  resetFiltersOnPageLoad();
-  renderStatusFilterOptions();
-
-  showUserBar();
-  bindPager();
-    
-  bindScanAndButtons(); bindOverlayControls();
-  bindTableActions();
-  bindViewRouteButton();
-
-   
-  window.startOrderRealtime?.();
-  await reload();
-}
-// init() sẽ được gọi sau khi checkLogin() thành công trong HTML.
-
-/* ========== SUPABASE REALTIME + THÔNG BÁO CHUÔNG ========== */
-(function(){
-  if (window.__DON_HANG_RT__) return;
-  window.__DON_HANG_RT__ = true;
-
-  (function injectNotifyStyles(){
-    if (document.getElementById('notifyPatch')) return;
-    const css = `
-      #notifyPanel{
-        background:#ffffff !important; color:#111827 !important;
-        border:1px solid #e5e7eb !important; border-radius:12px !important;
-        box-shadow:0 12px 28px rgba(0,0,0,.18) !important;
-        width:300px !important;
-      }
-      #notifyPanel .np-head{
-        background:#f9fafb !important; color:#111827 !important;
-        border-bottom:1px solid #e5e7eb !important;
-        font-weight:700; letter-spacing:.2px;
-      }
-      #notifyPanel .np-body{ max-height:55vh !important; }
-      #notifyPanel .np-item{
-        padding:10px 12px !important; border-bottom:1px dashed #e5e7eb !important;
-        display:flex; flex-direction:column; gap:4px;
-      }
-      #notifyPanel .np-item:last-child{ border-bottom:none !important; }
-      #notifyPanel .np-item time{ color:#6b7280 !important; font-size:12px !important; }
-      #notifyPanel .np-empty{ color:#6b7280 !important; }
-      #rtStatus{font-size:10px;font-weight:600;float:right;line-height:20px;}
-    `;
-    const style = document.createElement('style');
-    style.id = 'notifyPatch'; style.textContent = css;
-    document.head.appendChild(style);
-  })();
-
-  let NOTIFY_COUNT = 0;
-  function setBellCount(n){
-    NOTIFY_COUNT = Math.max(0, Math.min(99, Number(n)||0));
-    const bell = document.getElementById('notifyBell');
-    if (bell) {
-      bell.setAttribute('data-count', String(NOTIFY_COUNT));
-      bell.setAttribute('aria-label', NOTIFY_COUNT ? `Thông báo: ${NOTIFY_COUNT} chưa đọc` : 'Thông báo');
-    }
-    const badge = document.getElementById('notifyCount');
-    if (badge) { badge.textContent = String(NOTIFY_COUNT); badge.hidden = NOTIFY_COUNT === 0; }
-  }
-  function bumpBell(n=1){ setBellCount(NOTIFY_COUNT + n); }
-
-  (function bindBellReset(){
-    const bell = document.getElementById('notifyBell');
-    bell?.addEventListener('click', ()=> setBellCount(0));
-  })();
-
-  (function initCountFromDOM(){
-    const list = document.getElementById('notifyList');
-    if (!list) return;
-    const init = list.querySelectorAll('.np-item').length;
-    setBellCount(init);
-  })();
-
-  function pushNotify(text){
-    const list = document.getElementById('notifyList');
-    if(!list) return;
-    const empty = list.querySelector('.np-empty'); if (empty) empty.remove();
-    const item = document.createElement('div');
-    item.className = 'np-item';
-    const now = new Date().toLocaleString('vi-VN');
-    const content = document.createElement('span');
-    content.textContent = String(text);
-    const time = document.createElement('time');
-    time.textContent = now;
-    item.append(content, time);
-    if (list.firstChild) list.insertBefore(item, list.firstChild);
-    else list.appendChild(item);
-    const items = list.querySelectorAll('.np-item');
-    if (items.length > 100) list.removeChild(items[items.length-1]);
-    if (document.getElementById('notifyPanel')?.style.display !== 'block') bumpBell(1);
-  }
-  window.pushNotify = window.pushNotify || pushNotify;
-
-  function updateRowFromRecord(r){
-    if(!r || !r.ma_hd || !STAFF_PERMISSION_READY || (!STAFF_IS_ADMIN && String(r.id_nv ?? '').trim()!==STAFF_OWN_ID)) return false;
-    const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
-    if(!tr) return false;
-
-    tr.dataset.xacnhan          = getScannerName(r);
-    tr.dataset.dong             = (r.nv_dong_hang || '').trim();
-    tr.dataset.prepdate         = r.ngay_chuan_bi_don || '';
-    tr.dataset.dongdate         = r.ngay_dong_hang || '';
-    tr.dataset.giaothanhcong    = r.ngay_giao_thanh_cong || '';
-    tr.dataset.nv_giaohang      = r.nv_giao_hang || '';
-
-    const cMaVD = tr.querySelector('[data-cell="ma_vd"]');
-    if(cMaVD) cMaVD.textContent = r.ma_vd ?? '';
-    const cLocation = tr.querySelector('[data-cell="vi_tri"]');
-    if(cLocation) cLocation.innerHTML=renderLocationCell(r);
-    const cPacking=tr.querySelector('[data-cell="don_hang"]');
-    if(cPacking) cPacking.innerHTML=renderPacking(r);
-    const packingCheck=tr.querySelector('.order-check');
-    if(packingCheck)packingCheck.dataset.packed=String(r.don_dong_hang===true);
-    refreshSelectionUI();
-    const cNgay    = tr.querySelector('[data-cell="ngay"]');
-    const cTen     = tr.querySelector('[data-cell="ten_kh"]');
-    const cTien    = tr.querySelector('[data-cell="tong_tien"]');
-    const cTT      = tr.querySelector('[data-cell="trang_thai"]');
-    const cNgayXN  = tr.querySelector('[data-cell="ngay_xn"]');
-    const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
-
-    if (cNgay)    cNgay.innerHTML    = fmtDateHTML(r.ngay);
-    if (cTen)     cTen.textContent   = (r.ten_kh||'');
-    if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
-    if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, r.id_trang_thai);
-    if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_trang_thai);
-    if (cNVXN)    cNVXN.textContent  = getScannerName(r);
-    const cSeller=tr.querySelector('[data-cell="nv_ban"]');
-    if(cSeller) cSeller.textContent=sellerName(r);
-
-    // Ẩn nút "Đã giao" nếu trạng thái đã giao xong
-    const delivered = (()=> {
-      const s = vnFold(statusLabel(r) || '');
-      return s.includes(vnFold('thành công')) || s.includes(vnFold('đã giao')) || s.includes('done');
-    })();
-    if (delivered){
-      tr.querySelectorAll('.btn-da-giao').forEach(b=> b.style.display='none');
-    }
-
-    return true;
-  }
-
-  // Cho các handler bên ngoài init() gọi được hàm cập nhật dòng.
-  window.updateRowFromRecord = updateRowFromRecord;
-
-  // Gom các sự kiện liên tiếp, không hủy truy vấn đang tải vì Realtime.
-  let pendingRefresh = false, refreshTimer = null, stopped = false;
-  function scheduleRefresh(){
-    if (stopped) return;
-    pendingRefresh = true;
-    if (refreshTimer !== null) return;
-    refreshTimer = setTimeout(flushRefresh, 450);
-  }
-  async function flushRefresh(){
-    refreshTimer = null;
-    if (stopped || !pendingRefresh) return;
-    if (invoiceUpdateBusy || document.getElementById('tbody')?.getAttribute('aria-busy') === 'true' ||
-        manualStatusSaving > 0) {
-      refreshTimer = setTimeout(flushRefresh, 350); return;
-    }
-    pendingRefresh = false;
-    await reload({silent:true});
-  }
-  function setRealtimeState(status){
-    const el = document.getElementById('rtStatus');
-    if (!el) return;
-    el.textContent = status === 'SUBSCRIBED' ? '● Realtime online' : '● Đang mất kết nối';
-    el.style.color = status === 'SUBSCRIBED' ? '#15803d' : '#b45309';
-  }
-
-  function setupRealtime(){
-    if (!supa || stopped || window.__DON_HANG_RT_CH__) return;
-    const eventNames = {INSERT:'Thêm mới', UPDATE:'Cập nhật', DELETE:'Xóa'};
-    function onChange(payload){
-      const type = payload.eventType;
-      if (!eventNames[type] || !STAFF_PERMISSION_READY) return;
-      if(!STAFF_IS_ADMIN && (payload.table!==TABLE || type==='DELETE' || String(payload.new?.id_nv ?? '').trim()!==STAFF_OWN_ID)){
-        scheduleRefresh(); return;
-      }
-      // DELETE chỉ có thể chứa khóa chính; không công bố dữ liệu bản ghi cũ.
-      const ma = type === 'DELETE' ? '' : String(payload.new?.ma_hd || '').trim();
-      const subject = payload.table === 'giao_hang' ? 'lịch sử giao hàng' : 'đơn hàng';
-      const icon = type === 'INSERT' ? '➕' : type === 'DELETE' ? '🗑️' : '🔄';
-      // Không mở alert khi n8n/nhân viên khác cập nhật liên tục; hiển thị trong chuông.
-      const hasStatus=type!=='DELETE' && payload.new && Object.prototype.hasOwnProperty.call(payload.new,'id_trang_thai');
-      const statusText=hasStatus ? ` — ${describeOrderStatus(payload.new.id_trang_thai)}` : '';
-      pushNotify(`${icon} ${eventNames[type]} ${subject}${ma ? ' ' + ma : ''}${statusText}`);
-      scheduleRefresh();
-    }
-    const ch = supa.channel('rt-don_hang')
-      .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, onChange)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'giao_hang' }, onChange);
-    window.__DON_HANG_RT_CH__ = ch;
-    ch.subscribe((status, error) => {
-      if (stopped) return;
-      setRealtimeState(status);
-      if (status === 'SUBSCRIBED') scheduleRefresh();
-      if (error) console.warn('Realtime:', status, error);
+  // Kiểm tra đúng lịch sử 16, không dùng trạng thái giao hàng mới nhất.
+  const {data:history,error:historyError}=await supa.from('giao_hang')
+    .select('ma_hd').eq('ma_hd',ma_hd).eq('id_trang_thai',STATUS_CHECKED).limit(1);
+  if(historyError) throw historyError;
+  const lineResults=await Promise.all(states.map(s=>
+    supa.from('don_hang_chitiet').update({so_luong_kiem:s.kiem})
+      .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
+  ));
+  for(const r of lineResults){if(r.error) throw r.error; if(r.data?.length!==1) throw new Error('Không xác nhận được cập nhật đúng một dòng hàng.');}
+  const upd={id_trang_thai:STATUS_CHECKED};
+  // Giữ chức năng phân công giao hàng riêng, nếu đã chọn nhân viên.
+  if(nvShipName) upd.nv_giao_hang=nvShipName;
+  let updateOrder=supa.from('don_hang').update(upd).eq('id',order.id);
+  // Không ghi đè nếu trạng thái hoặc mã vận đơn thay đổi trong lúc xác nhận.
+  updateOrder=order.id_trang_thai===null?updateOrder.is('id_trang_thai',null):updateOrder.eq('id_trang_thai',order.id_trang_thai);
+  updateOrder=order.ma_vd===null?updateOrder.is('ma_vd',null):updateOrder.eq('ma_vd',order.ma_vd);
+  const {data,error}=await updateOrder.select('ma_hd,id_trang_thai');
+  if(error) throw error;
+  if(data?.length!==1 || String(data[0].id_trang_thai)!==STATUS_CHECKED) throw new Error('Chưa xác nhận được cập nhật trạng thái 16. Đơn đã thay đổi hoặc không có quyền cập nhật.');
+  // Ghi lịch sử mã 16 nếu chưa có, kể cả đơn lưu dở ở mã 01.
+  if(!history?.length){
+    const {error:logError}=await supa.from('giao_hang').insert({
+      ma_hd,id_trang_thai:STATUS_CHECKED,ngay_trang_thai:nowVNHistory(),id_nhan_vien:employee.id
     });
+    if(logError && logError.code!=='23505'){
+      console.error('[giao_hang INSERT]',logError);
+      throw new Error('Đã lưu trạng thái đơn nhưng chưa lưu lịch sử kiểm đơn. '+(logError.code==='42501'?'Kiểm tra RLS cho mã 16.':(logError.message||'Vui lòng kiểm tra lại và thử xác nhận.')));
+    }
   }
-  window.startOrderRealtime = setupRealtime;
-  // Đồng bộ bù khi quay lại tab hoặc kết nối mạng được khôi phục.
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden && window.__DON_HANG_RT_CH__) scheduleRefresh();
-  });
-  window.addEventListener('online', () => {
-    if (window.__DON_HANG_RT_CH__) scheduleRefresh();
-  });
+  // Kiểm chứng lịch sử đã tồn tại trước khi báo thành công.
+  const {data:verified,error:verifyError}=await supa.from('giao_hang')
+    .select('ma_hd,id_trang_thai').eq('ma_hd',ma_hd).eq('id_trang_thai',STATUS_CHECKED).limit(1);
+  if(verifyError) throw verifyError;
+  if(!verified?.length) throw new Error('Chưa đọc được lịch sử kiểm đơn. Kiểm tra quyền SELECT của giao_hang.');
+  return employee;
+}
 
-  window.addEventListener('capnhat-don-hang', ()=>{
-    onCapNhatDon();
-  });
+/* ===== Đóng form ===== */
+function closeChildForm(){
+  try { window.onbeforeunload = null; } catch(_){}
+  try{ window.close(); }catch(_){}
+  try{ window.open('','_self'); window.close(); }catch(_){}
+  try{ location.replace('about:blank'); }catch(_){}
+}
 
-  window.addEventListener('beforeunload', ()=>{
-    stopped = true;
-    clearTimeout(refreshTimer);
-    try { if (window.__DON_HANG_RT_CH__) supa.removeChannel(window.__DON_HANG_RT_CH__); } catch {}
-  });
-})();
+/* ===== Webhook ngầm ===== */
+function callWebhookSilent(params){
+  const base='https://dhsybbqoe.datadex.vn/webhook/xac-nhan-don-hang';
+  const url = `${base}?` + new URLSearchParams(params).toString();
 
-/* ================== NHẬN TÍN HIỆU TỪ FORM CON ================== */
-window.addEventListener('message', async (ev) => {
-  const msg = (ev && ev.data) || {};
-  if(ev.origin !== location.origin || ev.source !== document.getElementById('detailFrame')?.contentWindow) return;
-  if(msg.type === 'don-updated' && ['confirm','ship'].includes(msg.action) && msg.ma_hd && supa){
-    const ma=String(msg.ma_hd).trim();
+  try{
+    fetch(url,{method:'GET',mode:'no-cors',keepalive:true}).catch(()=>{});
+  }catch(_){}
+}
+
+/* ===== Bind UI ===== */
+let IS_SUBMITTING = false;
+let SHIP_REQUESTED = false;
+
+/* ===== Clipboard ===== */
+async function copyMaHang(code){
+  if(navigator.clipboard && window.isSecureContext){
+    try{await navigator.clipboard.writeText(code);return;}catch(_){}
+  }
+  // Fallback cho trình duyệt không hỗ trợ Clipboard API.
+  const el=document.createElement('textarea');
+  el.value=code;
+  el.setAttribute('readonly','');
+  el.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+  const previous=document.activeElement;
+  document.body.appendChild(el);
+  try{
+    el.focus();el.select();el.setSelectionRange(0,el.value.length);
+    if(!document.execCommand('copy')) throw new Error('Không sao chép được mã hàng.');
+  }finally{
+    el.remove();
+    previous?.focus?.({preventScroll:true});
+  }
+}
+
+function bindItemsUI(){
+  const scan=document.getElementById('scanMH');
+  const search=document.getElementById('searchMH');
+
+  // Sao chép đúng mã của dòng được bấm, không thay đổi số lượng kiểm.
+  document.getElementById('ctBody').addEventListener('click',async e=>{
+    const btn=e.target.closest('.btn-copy-ma');
+    if(!btn) return;
+    const code=btn.closest('tr[data-ma]')?.dataset.ma||'';
+    if(!code) return;
     try{
-      const {data,error}=await restrictStaff(supa.from('don_hang').select('id_trang_thai').eq('ma_hd',ma)).single();
-      if(error) throw error;
-      if(data?.id_trang_thai!==INTERNAL_STATUS.CHECKED){
-        notifyStatusResult(`Đơn ${ma}: trạng thái hiện tại là ${describeOrderStatus(data?.id_trang_thai)}. Chưa xác nhận được trạng thái 16.`,false);
-        return;
-      }
-      notifyStatusResult(`Xác nhận kiểm đơn thành công!\nMã hóa đơn: ${ma}\nTrạng thái: ${describeOrderStatus(data.id_trang_thai)}`);
-    }catch(e){notifyStatusResult(`Đơn ${ma}: chưa đọc lại được trạng thái sau xác nhận.\n${e.message||e}`,false);}
-  }else if(msg.type === 'close-overlay'){
-    closeOverlay();
-    reload();
-  }
-});
-</script>
+      await copyMaHang(code);
+      btn.classList.add('copied');
+      setSBState(true,`Đã sao chép mã hàng: ${code}`);
+      setTimeout(()=>btn.classList.remove('copied'),900);
+    }catch(_){setSBState(false,'Không sao chép được. Vui lòng sao chép mã hàng thủ công.');}
+  });
 
-<script>
-(async function protectedInit(){
-  let daXacThuc = false;
-
-  try {
-    if (typeof window.checkLogin !== 'function') {
-      throw new Error('Không tìm thấy check_login.js');
+  // Dán vào ô quét; giữ nguyên quy trình nhấn Enter để cộng kiểm hàng.
+  document.getElementById('btnPasteMH').addEventListener('click',async ()=>{
+    try{
+      if(!navigator.clipboard?.readText || !window.isSecureContext) throw new Error('Clipboard không khả dụng');
+      const code=(await navigator.clipboard.readText()).trim();
+      if(!code){setSBState(false,'Bộ nhớ tạm đang trống.');scan.focus();return;}
+      scan.value=code;
+      scan.focus({preventScroll:true});
+      scan.setSelectionRange(code.length,code.length);
+      setSBState(true,'Đã dán mã hàng. Nhấn Enter để kiểm hàng.');
+    }catch(_){
+      scan.focus({preventScroll:true});scan.select();
+      setSBState(false,'Trình duyệt không cho đọc bộ nhớ tạm. Hãy nhấn Ctrl+V hoặc giữ ô quét rồi chọn Dán.');
     }
+  });
 
-    const loginOk = await window.checkLogin();
-    if (!loginOk) return;
+  scan.addEventListener('keydown',e=>{
+    if(e.key!=='Enter') return;
+    e.preventDefault();
 
-    daXacThuc = true;
+    const code=(scan.value||'').trim();
+    if(!code) return;
 
-    console.log(
-      '[CHECK_DON] LOGIN OK:',
-      loginOk.ma_nv,
-      loginOk.ten_nv || ''
-    );
-
-    document.body.classList.add('ready');
-
-    if (typeof init !== 'function') {
-      throw new Error('Không tìm thấy hàm init()');
-    }
-
-    await init(loginOk);
-
-  } catch (error) {
-    console.error('[CHECK_DON] INIT ERROR:', error);
-
-    if (!daXacThuc) {
-      if (typeof window.logoutCheck === 'function') {
-        window.logoutCheck(
-          error?.message || 'Không kiểm tra được đăng nhập'
-        );
-      } else {
-        location.replace('./login.html');
-      }
+    const tr=document.querySelector(`#ctBody tr[data-ma="${CSS.escape(code)}"]`);
+    if(!tr){
+      setSBState(false,`không tìm thấy mã hàng: ${esc(code)}`);
+      scan.value='';
+      scan.focus();
       return;
     }
 
-    document.body.classList.add('ready');
+    const inp=tr.querySelector('.kiem-input');
+    bumpInputValue(inp, 1);
 
-    const sbMsg = document.getElementById('sbMsg');
-    if (sbMsg) {
-      sbMsg.textContent =
-        'Lỗi khởi tạo: ' + (error?.message || error);
-      sbMsg.className = 'err';
-    }
-  }
-})();
-</script>
+    scan.value='';
 
+    requestAnimationFrame(()=>{
+      scan.focus({preventScroll:true});
+      scan.select?.();
+    });
 
-<script>
-(function bindCustomerMap(){
-  const dialog=document.getElementById('customerMapDialog');
-  const frame=document.getElementById('customerMapFrame');
-  const title=document.getElementById('customerMapTitle');
-  document.getElementById('tbody').addEventListener('click',e=>{
-    const link=e.target.closest('.location-link');
-    if(!link)return;
-    e.preventDefault();e.stopImmediatePropagation();
-    const maKh=String(link.dataset.maKh||'').trim();
-    if(!maKh)return;
-    const url=new URL('./map_tuyen.html',location.href);
-    url.searchParams.set('ids',maKh);
-    url.searchParams.set('no_logo','1');
-    title.textContent='Vị trí: '+(link.dataset.tenKh||'Khách hàng')+' ('+maKh+')';
-    frame.src=url.href;
-    if(!dialog.open)dialog.showModal();
-  },true);
-  document.getElementById('closeCustomerMap').addEventListener('click',()=>dialog.close());
-  dialog.addEventListener('close',()=>{frame.src='about:blank';});
-})();
-</script>
-<dialog id="packingScanDialog" aria-labelledby="packingScanTitle">
-  <div class="ps-head"><h2 id="packingScanTitle">Quét đóng hàng</h2><button id="packingScanClose" class="btn-action" type="button">Đóng ×</button></div>
-  <form id="packingScanForm" class="ps-form"><input id="packingScanInput" placeholder="Quét hoặc nhập mã hóa đơn" autocomplete="off" enterkeyhint="go" aria-label="Mã hóa đơn hoặc mã vận đơn"><button id="packingScanSubmit" type="submit">Xác nhận</button></form>
-  <div class="ps-tools"><button id="packingCameraStart" class="btn-action" type="button">Bật camera</button><button id="packingCameraStop" class="btn-action" type="button" disabled>Tắt camera</button><span id="packingScanCount" class="muted">Đã đóng: 0</span></div>
-  <div id="packingReader"></div>
-  <p id="packingCameraMsg" class="muted" role="status">Cho phép camera để quét QR.</p>
-  <p id="packingScanMsg" role="status" aria-live="polite">Sẵn sàng quét mã.</p>
-</dialog>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-<script>
-(function bindPackingScanner(){
-  const el=id=>document.getElementById(id);
-  const dialog=el('packingScanDialog'), input=el('packingScanInput');
-  let reader=null, running=false, cameraBusy=false, busy=false, count=0, lastCameraCode='', lastCameraAt=0;
-  const say=(text,state='')=>{el('packingScanMsg').textContent=text;el('packingScanMsg').dataset.state=state;};
-  const cameraSay=text=>{el('packingCameraMsg').textContent=text;};
-  // Mở khóa âm thanh từ thao tác người dùng (Safari/iPhone, Chrome).
-  let packingAudio=null;
-  function unlockPackingAudio(){
-    try{
-      const Audio=window.AudioContext||window.webkitAudioContext;
-      if(!Audio)return;
-      if(!packingAudio||packingAudio.state==='closed')packingAudio=new Audio();
-      if(packingAudio.state!=='running')void packingAudio.resume().catch(()=>{});
-    }catch(e){console.warn('Không mở được âm thanh:',e);}
-  }
-  async function packingSuccessBeep(){
-    try{
-      if(!packingAudio)return;
-      if(packingAudio.state!=='running')await packingAudio.resume();
-      const ctx=packingAudio,t=ctx.currentTime;
-      // Hai tiếng bíp rõ, âm lượng tối đa của tín hiệu, không chồng âm.
-      for(const offset of [0,0.45]){
-        const start=t+offset;
-        const osc=ctx.createOscillator(),gain=ctx.createGain();
-        osc.type='square';osc.frequency.setValueAtTime(2500,start);
-        gain.gain.setValueAtTime(0,start);
-        gain.gain.linearRampToValueAtTime(1,start+0.008);
-        gain.gain.setValueAtTime(1,start+0.33);
-        gain.gain.linearRampToValueAtTime(0,start+0.35);
-        osc.connect(gain);gain.connect(ctx.destination);
-        osc.onended=()=>{osc.disconnect();gain.disconnect();};
-        osc.start(start);osc.stop(start+0.35);
-      }
-    }catch(e){console.warn('Không phát được tiếng bíp:',e);}
-  }
-
-  function controls(){
-    el('packingCameraStart').disabled=cameraBusy||running;
-    el('packingCameraStop').disabled=cameraBusy||!running;
-    el('packingScanSubmit').disabled=busy;
-    el('packingScanClose').disabled=busy||cameraBusy;
-  }
-  function normalizeCode(raw){
-    let code=String(raw||'').trim();
-    const match=code.match(/[?&]ma_hd=([^&#]+)/i);
-    if(match)code=decodeURIComponent(match[1]).trim();
-    return code;
-  }
-  async function submit(raw,fromCamera=false){
-    if(busy||!dialog.open||!supa)return;
-    let code;
-    try{code=normalizeCode(raw);}catch{say('Mã QR không hợp lệ.','err');return;}
-    if(!code){say('Vui lòng nhập mã hóa đơn.','err');return;}
-    if(fromCamera){
-      const now=Date.now();
-      if(code===lastCameraCode&&now-lastCameraAt<5000)return;
-      lastCameraCode=code;lastCameraAt=now;
-    }
-    busy=true;controls();say('Đang kiểm tra '+code+'…');
-    try{
-      let result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code)).limit(2);
-      if(result.error)throw result.error;
-      if(!result.data?.length){
-        result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code)).limit(2);
-        if(result.error)throw result.error;
-      }
-      if(!result.data?.length)throw new Error('Không tìm thấy hóa đơn: '+code);
-      if(result.data.length!==1)throw new Error('Mã trùng nhiều hóa đơn. Vui lòng nhập đúng mã hóa đơn.');
-      const row=result.data[0];
-      if(row.don_dong_hang===true){say('Đơn '+row.ma_hd+' đã đóng hàng trước đó.','ok');return;}
-      const {data,error}=await restrictStaff(supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id)).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
-      if(error)throw error;
-      if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
-      void packingSuccessBeep(); // Chỉ kêu sau khi Supabase xác nhận cập nhật true.
-      count++;el('packingScanCount').textContent='Đã đóng: '+count;
-      say('✓ '+row.ma_hd+' — Đã đóng hàng','ok');
-      selectedPacking.set(String(row.ma_hd),true);
-      await reload();
-    }catch(e){say(e.message||String(e),'err');}
-    finally{busy=false;controls();if(dialog.open&&!fromCamera){input.value='';input.focus();}}
-  }
-  async function startCamera(){
-    if(cameraBusy||running||!dialog.open)return;
-    cameraBusy=true;controls();
-    try{
-      if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw new Error('Camera cần HTTPS và trình duyệt hỗ trợ.');
-      if(!window.Html5Qrcode)throw new Error('Chưa tải được thư viện QR. Bấm Bật camera để thử lại.');
-      reader=new Html5Qrcode('packingReader',{formatsToSupport:[Html5QrcodeSupportedFormats.QR_CODE,Html5QrcodeSupportedFormats.CODE_128,Html5QrcodeSupportedFormats.CODE_39,Html5QrcodeSupportedFormats.EAN_13],verbose:false});
-      await reader.start({facingMode:'environment'},{fps:10,qrbox:(w,h)=>{const size=Math.floor(Math.min(w,h)*0.75);return {width:size,height:size};}},decoded=>{void submit(decoded,true);},()=>{});
-      running=true;cameraSay('Camera đang quét — đưa mã QR vào khung.');
-    }catch(e){cameraSay('Không bật được camera: '+(e.message||e)+'. Bạn vẫn có thể nhập mã bằng tay.');try{reader?.clear();}catch{}reader=null;}
-    finally{cameraBusy=false;controls();}
-  }
-  async function stopCamera(){
-    if(cameraBusy||!running)return;
-    cameraBusy=true;controls();
-    try{await reader.stop();running=false;reader.clear();reader=null;cameraSay('Camera đã tắt.');}
-    catch(e){cameraSay('Không tắt được camera: '+(e.message||e));}
-    finally{cameraBusy=false;controls();}
-  }
-
-  el('btnPackingScan').addEventListener('click',()=>{
-    if(!supa){alert('Supabase chưa sẵn sàng.');return;}
-    if(selectionBusy)return;
-    unlockPackingAudio();
-    count=0;lastCameraCode='';lastCameraAt=0;input.value='';el('packingScanCount').textContent='Đã đóng: 0';say('Sẵn sàng quét mã.');
-    dialog.showModal();input.focus();void startCamera();
+    setSBState(true,`đã cộng kiểm hàng cho mã: ${esc(code)}`);
   });
-  el('packingScanForm').addEventListener('submit',e=>{e.preventDefault();unlockPackingAudio();void submit(input.value);});
-  el('packingCameraStart').addEventListener('click',()=>{unlockPackingAudio();void startCamera();});
-  el('packingCameraStop').addEventListener('click',stopCamera);
-  async function close(){if(busy||cameraBusy)return;await stopCamera();if(!running)dialog.close();}
-  el('packingScanClose').addEventListener('click',close);
-  dialog.addEventListener('cancel',e=>{e.preventDefault();void close();});
-  window.addEventListener('pagehide',()=>{if(running&&!cameraBusy)void stopCamera();});
-  controls();
-})();
+
+  search.addEventListener('input',()=>{
+    const kw=(search.value||'').trim().toLowerCase();
+    const rows=[...document.querySelectorAll('#ctBody tr[data-ma]')];
+
+    rows.forEach(tr=>{
+      const text=(tr.children[1]?.textContent || '').toLowerCase();
+      const matched=!kw || text.includes(kw);
+      tr.style.display=matched?'':'none';
+    });
+  });
+
+  document.getElementById('btnConfirm').addEventListener('click', async ()=>{
+    if (IS_SUBMITTING) return;
+    IS_SUBMITTING = true;
+
+    const nvConfirm=(document.getElementById('nvConfirm').value||'').trim();
+    const nvShip=SHIP_REQUESTED ? (document.getElementById('nvShip').value||'').trim() : '';
+    SHIP_REQUESTED=false;
+
+    if(!nvConfirm){
+      setSBState(false,'vui lòng chọn nhân viên xác nhận');
+      document.getElementById('nvConfirm').focus();
+      IS_SUBMITTING=false;
+      return;
+    }
+
+    const states=collectStates();
+    if(!states.length){
+      setSBState(false,'không có dòng chi tiết để xác nhận');
+      IS_SUBMITTING=false;
+      return;
+    }
+
+    const {badCount,overCount,firstBadEl}=ensureAllMatched(states);
+    if(badCount){
+      const msg=overCount
+        ? `còn ${badCount} dòng chưa khớp (có ${overCount} dòng vượt quá). kiểm tra lại nhé.`
+        : `còn ${badCount} dòng chưa khớp. kiểm tra lại nhé.`;
+
+      setSBState(false,msg);
+      firstBadEl?.scrollIntoView({behavior:'smooth',block:'center'});
+      IS_SUBMITTING=false;
+      return;
+    }
+
+    updateButtonsState();
+    try{
+      const employee=await writeUpdates(states,nvConfirm,nvShip||null);
+
+      const params={
+        ma_hd:getParam('ma_hd').trim(),
+        id_xac_nhan:getEmpIdByName(employee.name||nvConfirm),
+        ten_xac_nhan:employee.name||nvConfirm,
+        id_giao_hang:getEmpIdByName(nvShip),
+        ten_giao_hang:nvShip
+      };
+      callWebhookSilent(params);
+
+      try {
+        const target = window.opener || window.parent;
+        if (target && target !== window) {
+          // Chỉ yêu cầu form cha đóng form, không gửi sự kiện thông báo thành công.
+          target.postMessage({ type: 'close-overlay' }, location.origin);
+        }
+      } catch (_) {}
+
+      setTimeout(()=>{ try{ closeChildForm(); }catch(_){} }, 80);
+    }catch(err){
+      console.error('[CHECK_DON]',err);
+      setSBState(false,err instanceof Error ? err.message : 'Chưa hoàn tất xác nhận. Kiểm tra quyền hoặc kết nối dữ liệu.');
+    }finally{
+      IS_SUBMITTING = false;
+      updateButtonsState();
+    }
+  });
+
+  document.getElementById('btnShip').addEventListener('click', ()=>{
+    const nvShip=(document.getElementById('nvShip').value||'').trim();
+    if(!nvShip){
+      setSBState(false,'vui lòng chọn nhân viên giao hàng');
+      document.getElementById('nvShip').focus();
+      return;
+    }
+
+    const nvConfirm=(document.getElementById('nvConfirm').value||'').trim();
+    if(!nvConfirm){
+      setSBState(false,'vui lòng chọn nhân viên xác nhận');
+      document.getElementById('nvConfirm').focus();
+      return;
+    }
+
+    SHIP_REQUESTED=true;
+    document.getElementById('btnConfirm').click();
+    SHIP_REQUESTED=false;
+  });
+}
+
+/* ===== Init ===== */
+document.addEventListener('DOMContentLoaded', async ()=>{
+  if(!await loadOrderInfo()) return;
+  await fillEmployees();
+  try {
+    const employee=await getLoggedEmployee(await getClient());
+    const ip=document.getElementById('nvConfirm');
+    ip.value=employee.name;
+    ip.readOnly=true;
+    ip.removeAttribute('list');
+    ip.classList.add('locked');
+  } catch(e) {setSBState(false,e.message||e);return;}
+  bindItemsUI();
+  setupScanFocus();
+  await loadOrderLines();
+});
 </script>
 </body>
 </html>
-
-
-
 
 
