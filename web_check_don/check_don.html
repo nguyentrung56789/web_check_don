@@ -1,6 +1,5 @@
 
 
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1993,7 +1992,7 @@ function renderStatusFilterOptions(statusList){
   if (!sel) return;
 
   // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
-  const fixedStatuses = [['', 'Tất cả'], ['delivery_pending', 'Chưa giao thành công'], ['delivery_success', 'Đã giao thành công'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
+  const fixedStatuses = [['', 'Tất cả'], ['delivery_pending', 'Chưa giao thành công'], ['delivery_success', 'Đã giao thành công'], ...STATUS_CATALOG.filter(([id])=>/^\d+$/.test(id)&&Number(id)>0).map(([id,name])=>[id,statusOptionLabel(id,name)])];
 
   // Giữ lựa chọn trong phiên trang hiện tại, không phục hồi từ localStorage.
   if (!fixedStatuses.some(([id]) => id === FILTER_STATUS)) FILTER_STATUS = ''; 
@@ -2062,8 +2061,10 @@ function applyListFilters(query, searchText){
     const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
     if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
   }
-  if(isDeliveryFilter(FILTER_STATUS)) query=query.in('id_trang_thai',positiveStatusIds());
-  else if(FILTER_STATUS) query=query.eq('id_trang_thai',FILTER_STATUS);
+  // Luôn chỉ hiển thị đơn có ID trạng thái dương (TEXT), kể cả khi chọn Tất cả.
+  // Chỉ áp dụng cho danh sách; không áp dụng cho quét tìm đơn chưa in.
+  query=query.in('id_trang_thai',positiveStatusIds());
+  if(FILTER_STATUS && !isDeliveryFilter(FILTER_STATUS)) query=query.eq('id_trang_thai',FILTER_STATUS);
   if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
   return applyOrderTypeFilter(query,FILTER_LOAI_DON);
 }
