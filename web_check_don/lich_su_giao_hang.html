@@ -174,9 +174,29 @@ Tải toàn bộ code TXT⁠
 
 Lưu ý: Tôi kiểm tra Supabase thấy bảng giao_hang chưa có RLS cho phép DELETE. Vì vậy, bản code này đã có giao diện và logic xóa nhưng cần bổ sung cơ chế cấp quyền xóa an toàn cho Admin ở phía máy chủ thì mới xóa được thực tế. Tôi chưa thay đổi RLS.
 lich_su_giao_hang_admin_xoa.txtTài liệu
+sao code bị như này
+Lỗi này là do nội dung hội thoại ChatGPT đã bị dán lẫn vào mã HTML.
+
+Nhìn ảnh anh gửi, trình duyệt đang hiển thị cả phần giải thích của tôi và hai giao diện Lịch sử giao hàng. Điều này cho thấy file có thể chứa hai khối HTML cùng với văn bản thừa ở giữa.
+
+Không phải lỗi dữ liệu Supabase.
+
+Tôi đã kiểm tra và tạo lại file code sạch, đồng thời chỉnh bảng để hạn chế thanh cuộn ngang.
+
+Tải code Lịch sử giao hàng đã sửa⁠
+
+Anh làm như sau:
+1. Mở file HTML lịch sử giao hàng đang sử dụng.
+2. Nhấn Ctrl + A để chọn toàn bộ code cũ.
+3. Xóa hết và dán toàn bộ nội dung file TXT mới.
+4. Lưu lại, triển khai và nhấn Ctrl + F5.
+File mới chỉ chứa một khối HTML, đã kiểm tra cú pháp JavaScript thành công. Vẫn giữ chức năng hiện link Xóa riêng cho Admin.
+
+Lưu ý: Quyền DELETE trên Supabase vẫn chưa được thiết lập nên chưa thể xóa lịch sử thực tế.
+lich_su_giao_hang_admin_xoa_code_sach.txtTài liệu
 Đầu rakiem_tra_don_hang.htmlHTML   kiem_tra_don_hang.txtTài liệu   kiem_tra_don_hang_copy_paste.txtTài liệu   kiem_tra_don_hang_khong_thong_bao.txtTài liệu   kiem_tra_don_hang_cho_phep_null.txtTài liệu   kiem_tra_don_hang_hoan_thien.txtTài liệu
-Hiện thêm 44
-      lich su giao hang admin xoa
+Hiện thêm 45
+      lich su giao hang admin xoa code sach
  Thoát chế độ xem mở rộng
 <!DOCTYPE html>
 <html lang="vi">
@@ -201,7 +221,7 @@ h1{font-size:18px;line-height:1.35;margin:0}
 button{font:inherit;border:1px solid #223a5c;background:#13244a;color:var(--txt);border-radius:7px;padding:6px 10px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0}
 button:disabled{opacity:.6;cursor:wait}
 .grid{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;border:1px solid #22345c;border-radius:9px;background:#0b1426}
-table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;max-width:100%;table-layout:fixed}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px dashed var(--line);vertical-align:middle;overflow-wrap:anywhere}
 th{position:sticky;top:0;z-index:1;background:var(--head-bg);color:var(--head-txt);border-bottom:1px solid var(--head-border);font-size:12px}
 th:nth-child(1){width:36%}th:nth-child(2){width:40%}th:nth-child(3){width:24%}
@@ -218,7 +238,7 @@ tbody tr:last-child td{border-bottom:0}
 .status.st-success{color:#9FE870}
 @media(hover:hover) and (min-width:601px){tbody tr:hover td{background:#0e1731}}
 button:not(:disabled):hover{filter:brightness(1.12)}
-.datetime{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap;font-variant-numeric:tabular-nums}
+.datetime{display:inline-flex;align-items:baseline;gap:.35em;flex-wrap:wrap;max-width:100%;font-variant-numeric:tabular-nums}
 .time{color:#fbbf24;font-weight:700}
 #msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.error{color:#ff9a9a}
 @media(max-width:600px){
