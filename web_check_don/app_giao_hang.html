@@ -2,6 +2,11 @@
 
 
 
+nếu như vậy nó sẽ nặng hơn nếu quét đúng ko
+
+
+
+
 
 
 
@@ -39,6 +44,21 @@
   
 
   <link rel="stylesheet" href="./css/app_giao_hang.css" />
+  <style>
+    /* Chỉ thu nhỏ nội dung chữ trong danh sách, không ảnh hưởng camera/chi tiết. */
+    #ordersList .order .row1 > *,
+    #ordersList .order .row2 > *,
+    #ordersList .order .row3 > *,
+    #ordersList .order .row4 > * { zoom: .9; }
+    #ordersList .order .row1 { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+    #ordersList .order .row1 .hd-link,
+    #ordersList .order .row1 .badge { flex-shrink:0; }
+    #ordersList .order .row1 .order-scan-meta {
+      flex:1 1 auto; min-width:0; color:#475569; text-align:center;
+      font-size:12px; line-height:1.25; overflow-wrap:anywhere;
+    }
+    #ordersList .order .row1 .badge { margin-left:auto; }
+  </style>
 </head>
 
 <body>
@@ -630,7 +650,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-15-pack-duplicate-red-auto-camera-contact-fallback-google-maps';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-noncod-scan-meta-90';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1683,14 +1703,15 @@ async function loadOrders(){
   if(ordersList)ordersList.innerHTML='';
   const f=safeTrim(statusFilter?.value);
   const offset=(CURRENT_PAGE-1)*PAGE_SIZE;
-  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit:PAGE_SIZE,offset};
+  // Đơn nội bộ: không có mã vận đơn. Lọc trước phân trang và count.
+  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit:PAGE_SIZE,offset,or:'(ma_vd.is.null,ma_vd.eq."")'};
   if(f) params.id_trang_thai=`eq.${f}`;
   try{
     await loadStatusCatalog();
     const {rows,total}=await sbSelectWithCount(
       ORDERS_READ_VIEW,
       params,
-      'id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin'
+      'id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin,nv_quet,ngay_trang_thai'
     );
     if(seq!==ordersLoadSeq)return;
     let valid=new Map(),mapError=null;
@@ -1715,6 +1736,18 @@ async function loadOrders(){
     showSlide('LỖI TẢI DANH SÁCH ĐƠN HÀNG: '+(e.message||e),'err');
   }
 }
+// ngay_trang_thai là timestamp không múi giờ, đang lưu theo giờ VN.
+function orderScanDate(value){
+  const v=safeTrim(value);
+  const m=v.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?$/);
+  if(m)return {short:`${m[4]}:${m[5]} ${m[3]}/${m[2]}`,full:`${m[4]}:${m[5]} ${m[3]}/${m[2]}/${m[1]}`};
+  return {short:v,full:v};
+}
+function orderScanMeta(r){
+  const name=safeTrim(r.nv_quet),date=orderScanDate(r.ngay_trang_thai);
+  const text=[name,date.short].filter(Boolean).join(' · ');
+  return text?`<span class="order-scan-meta" title="${escapeOrderText([name,date.full].filter(Boolean).join(' · '))}">${escapeOrderText(text)}</span>`:'';
+}
 function renderOrders(rows,valid=new Map(),contacts=new Map()){
   if(!ordersList)return;
   ordersList.innerHTML='';
@@ -1730,6 +1763,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
     div.innerHTML=`
       <div class="row1">
         <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
+        ${orderScanMeta(r)}
         <span class="badge">${escapeOrderText(st)}</span>
       </div>
       <div class="row2">
@@ -1845,6 +1879,8 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
 
 
 
