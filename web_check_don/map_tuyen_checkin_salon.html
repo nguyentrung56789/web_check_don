@@ -1,13 +1,4 @@
 
-
-
-
-
-
-
-
-
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -221,6 +212,13 @@
     .gps-arrow .arrow-shape { display:none; }
     .gps-arrow.has-heading .arrow-shape { display:block; }
     .gps-arrow.has-heading .dot-shape { display:none; }
+  
+    #employeeLocationShare{position:fixed;left:10px;bottom:24px;z-index:2000;max-width:calc(100% - 20px);display:flex;align-items:center;gap:7px;padding:6px 8px;background:#fff;border:1px solid #d1d5db;border-radius:9px;box-shadow:0 2px 8px #0002;color:#334155;font:12px system-ui}
+    #employeeLocationShare button{border:1px solid #2563eb;border-radius:6px;background:#eff6ff;color:#1d4ed8;padding:6px 8px;font:600 12px system-ui;white-space:nowrap;cursor:pointer}
+    #employeeLocationShare button[aria-pressed="true"]{background:#dcfce7;border-color:#16a34a;color:#166534}
+    #employeeLocationShare button:disabled{opacity:.65;cursor:wait}
+    #employeeLocationState{overflow-wrap:anywhere;min-width:0}
+    #employeeLocationState[data-error="true"]{color:#b91c1c}
   </style>
 </head>
 
@@ -267,6 +265,12 @@
 <button id="gpsBtn">📍</button>
 <button id="btnAddLocation" type="button" disabled>＋ Thêm vị trí</button>
 <div id="map"></div>
+
+<div id="employeeLocationShare">
+  <button id="employeeLocationToggle" type="button" aria-pressed="false">Bật gửi vị trí</button>
+  <span id="employeeLocationState" role="status" aria-live="polite">Gửi GPS mỗi 5 giây khi mở bản đồ</span>
+</div>
+
 
 <template id="customerFormTemplate"><main><header><span id="title">Form khách hàng</span><button id="close" type="button">✕</button></header><form id="form">
 <div class="row"><div class="field"><label for="ma_kh">Mã KH</label><input id="ma_kh" readonly></div><div class="field"><label for="dien_thoai">Điện thoại</label><input id="dien_thoai" type="tel"></div></div>
@@ -1049,7 +1053,123 @@ $('form').onsubmit=async e=>{
       compassStarted = true;
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
+
+  // Gửi vị trí công việc: chỉ khi nhân viên chủ động bật, trang đang hiển thị
+  // và Supabase Auth đã xác thực đúng id_nv. Không dùng ma_nv từ ô lọc.
+  const locationToggle = document.getElementById("employeeLocationToggle");
+  const locationState = document.getElementById("employeeLocationState");
+  let locationSharing = false, locationStarting = false, locationTimer = null;
+  let locationGeneration = 0, locationBusy = false, locationEmployeeId = "";
+  let locationLastGPS = null, locationAbort = null, locationFailures = 0;
+  function locationMessage(text, error = false){
+    locationState.textContent = text;
+    locationState.dataset.error = String(error);
+  }
+  function syncLocationButton(){
+    locationToggle.disabled = locationStarting;
+    locationToggle.textContent = locationSharing ? "Dừng gửi vị trí" : "Bật gửi vị trí";
+    locationToggle.setAttribute("aria-pressed", String(locationSharing));
+  }
+  function stopLocationSharing(message = "Đã dừng gửi vị trí.", error = false){
+    locationGeneration++;
+    locationSharing = false; locationStarting = false; locationEmployeeId = "";
+    clearInterval(locationTimer); locationTimer = null;
+    locationAbort?.abort(); locationAbort = null;
+    syncLocationButton(); locationMessage(message, error);
+  }
+  function freshLocation(){
+    if (locationLastGPS && Date.now() - locationLastGPS.timestamp <= 4000)
+      return Promise.resolve(locationLastGPS);
+    return new Promise((resolve,reject)=>{
+      navigator.geolocation.getCurrentPosition(resolve,reject,
+        {enableHighAccuracy:true,timeout:4500,maximumAge:0});
+    });
+  }
+  async function sendEmployeeLocation(){
+    if (!locationSharing || locationBusy || document.visibilityState !== "visible") return;
+    const generation = locationGeneration;
+    locationBusy = true;
+    try {
+      const position = await freshLocation();
+      if (!locationSharing || generation !== locationGeneration || document.visibilityState !== "visible") return;
+      const {latitude,longitude} = position.coords;
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude)>90 || Math.abs(longitude)>180 ||
+          !Number.isFinite(position.timestamp) || Date.now()-position.timestamp>15000)
+        throw new Error("Chưa có tọa độ GPS mới, hợp lệ.");
+      const controller = new AbortController();
+      locationAbort = controller;
+      const timeout = setTimeout(()=>controller.abort(),10000);
+      let result;
+      try {
+        // INSERT mỗi lần lấy vị trí. ngay_gio do database tự ghi bằng now().
+        // Không yêu cầu trả lại bản ghi, vì ứng dụng không có quyền SELECT vị trí.
+        result = await supabase.from("lay_vi_tri_nhan_vien").insert({
+          id_nv: locationEmployeeId, kinh_do: longitude, vi_do: latitude
+        }).abortSignal(controller.signal);
+      } finally {
+        clearTimeout(timeout);
+        if (locationAbort === controller) locationAbort = null;
+      }
+      if (!locationSharing || generation !== locationGeneration) return;
+      if (result.error) throw result.error;
+      locationFailures = 0;
+      locationMessage("Đã gửi GPS " + new Date().toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh"}));
+    } catch (err) {
+      if (!locationSharing || generation !== locationGeneration) return;
+      const msg = err?.message || String(err);
+      if (err?.code === 1 || err?.code === "42501" || err?.code === "PGRST301" ||
+          err?.code === "PGRST303" || ++locationFailures >= 3) {
+        stopLocationSharing("Đã dừng gửi GPS: " + msg, true);
+      } else locationMessage("Chưa gửi được GPS: " + msg, true);
+    } finally { locationBusy = false; }
+  }
+  locationToggle.addEventListener("click", async ()=>{
+    if (locationSharing) { stopLocationSharing(); return; }
+    if (locationStarting) return;
+    if (!navigator.geolocation || !window.isSecureContext){
+      locationMessage("Cần HTTPS và quyền GPS.", true); return;
+    }
+    const generation = ++locationGeneration;
+    locationStarting = true; syncLocationButton();
+    locationMessage("Đang kiểm tra quyền gửi vị trí…");
+    try {
+      const {data:authData,error:authError} = await supabase.auth.getUser();
+      if (generation !== locationGeneration) return;
+      const id = String(authData?.user?.app_metadata?.id_nv ?? "").trim();
+      if (authError || !id) throw new Error("Cần đăng nhập Supabase Auth và liên kết id_nv.");
+      const {data:employees,error:staffError} = await supabase.from("kv_nhan_vien")
+        .select("id_nv").eq("ma_nv",currentMaNV).eq("hoat_dong",true).limit(2);
+      if (generation !== locationGeneration) return;
+      if (staffError) throw staffError;
+      if (employees?.length !== 1 || String(employees[0].id_nv ?? "").trim() !== id)
+        throw new Error("Tài khoản GPS không khớp nhân viên đang đăng nhập.");
+      if (document.visibilityState !== "visible") throw new Error("Hãy mở lại bản đồ để bật gửi GPS.");
+      locationEmployeeId = id;
+      locationFailures = 0; locationSharing = true;
+      locationMessage("Đang gửi GPS mỗi 5 giây…");
+      void sendEmployeeLocation();
+      locationTimer = setInterval(sendEmployeeLocation, 5000);
+    } catch (err) {
+      if (generation === locationGeneration)
+        stopLocationSharing(err?.message || String(err), true);
+    } finally {
+      if (generation === locationGeneration) { locationStarting = false; syncLocationButton(); }
+    }
+  });
+  // Không ghi vị trí khi chuyển sang nền hoặc đóng trang; bật lại khi cần.
+  document.addEventListener("visibilitychange",()=>{
+    if (document.visibilityState !== "visible" && (locationSharing || locationStarting))
+      stopLocationSharing("Đã dừng gửi GPS khi rời bản đồ.");
+  });
+  window.addEventListener("pagehide",()=>stopLocationSharing());
+  supabase.auth.onAuthStateChange((event)=>{
+    if (event === "SIGNED_OUT" && (locationSharing || locationStarting))
+      stopLocationSharing("Đã đăng xuất, dừng gửi GPS.");
+  });
+
   function showGPS(pos){
+    locationLastGPS = pos;
     const c = pos.coords;
     lastLat = c.latitude; lastLng = c.longitude;
     const latlng = [lastLat,lastLng];
@@ -1369,8 +1489,6 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
-
-
 
 
 
