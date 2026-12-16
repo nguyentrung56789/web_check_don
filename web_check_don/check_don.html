@@ -1362,7 +1362,7 @@ function getCurrentNVID(){
 let printScanBusy=false;
 function printScanEligibility(order,kind){
   const cur=order.id_trang_thai;
-  if(cur===INTERNAL_STATUS.PRINTED) return 'Đơn đã in rồi (ID 22).';
+  if(cur===INTERNAL_STATUS.PRINTED) return 'Đơn đang có trạng thái Đã in (22) nhưng chưa có lịch sử Đã in. Không được mở form xác nhận.';
   const allowed=kind==='ma_hd' ? cur===null : ['1','7'].includes(String(cur??'').trim());
   if(allowed) return '';
   const required=kind==='ma_hd'?'Chỉ cho phép khi trạng thái là NULL.':'Chỉ cho phép trạng thái Chờ xử lý (1) hoặc Đang lấy hàng (7).';
@@ -1374,18 +1374,22 @@ async function savePrintedByScan(found,kind,scannedCode){
     .select('id,ma_hd,ma_vd,id_trang_thai').eq('id',found.id).eq(kind,scannedCode)).single();
   if(readError) throw readError;
   if(!order) throw new Error('Không tìm thấy đơn hoặc mã đã thay đổi.');
-  const reason=printScanEligibility(order,kind);
-  if(reason) throw new Error(reason);
   const printed=statusId(INTERNAL_STATUS.PRINTED);
-  const idNv=String(STAFF_OWN_ID??'').trim();
-  if(!idNv||!getCurrentNVID()) throw new Error('Không xác định được mã người quét. Vui lòng đăng nhập lại.');
   async function hasPrintedHistory(){
     const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
       .eq('ma_hd',order.ma_hd).eq('id_trang_thai',printed).limit(1);
     if(error) throw error;
     return !!data?.length;
   }
-  const duplicate=await hasPrintedHistory();
+  // Đơn hủy vẫn không được mở form xác nhận, kể cả đã in trước đó.
+  if(['6',INTERNAL_STATUS.CANCELLED].includes(String(order.id_trang_thai??'').trim()))
+    throw new Error('Đơn đã hủy. Không được mở form xác nhận.');
+  // Lịch sử 22 là điều kiện mở form; không phụ thuộc trạng thái hiện tại là 22.
+  if(await hasPrintedHistory()) return {ma_hd:order.ma_hd,duplicate:true,updated:false};
+  const reason=printScanEligibility(order,kind);
+  if(reason) throw new Error(reason);
+  const idNv=String(STAFF_OWN_ID??'').trim();
+  if(!idNv||!getCurrentNVID()) throw new Error('Không xác định được mã người quét. Vui lòng đăng nhập lại.');
   const timestamp=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
   // Điều kiện so sánh trạng thái cũ và mã quét ngăn ghi đè khi thiết bị khác vừa cập nhật.
   let q=restrictStaff(supa.from(TABLE).update({id_trang_thai:printed})
@@ -1396,15 +1400,13 @@ async function savePrintedByScan(found,kind,scannedCode){
   if(changed?.length!==1||changed[0].id_trang_thai!==printed)
     throw new Error('Đơn đã thay đổi hoặc chưa xác nhận được cập nhật. Kiểm tra lại trước khi quét tiếp.');
   try{
-    if(!duplicate){
-      const {error}=await supa.from('giao_hang').insert({ma_hd:order.ma_hd,id_trang_thai:printed,id_nhan_vien:idNv,ngay_trang_thai:timestamp});
-      if(error && !(error.code==='23505' && await hasPrintedHistory())) throw error;
-    }
+    const {error}=await supa.from('giao_hang').insert({ma_hd:order.ma_hd,id_trang_thai:printed,id_nhan_vien:idNv,ngay_trang_thai:timestamp});
+    if(error && !(error.code==='23505' && await hasPrintedHistory())) throw error;
     if(!await hasPrintedHistory()) throw new Error('Không đọc được lịch sử trạng thái 22.');
   }catch(e){
     throw new Error('Đã cập nhật đơn thành Đã in (22), nhưng chưa xác nhận được lịch sử giao hàng. Kiểm tra Supabase, không quét lại để ghi trùng. '+(e.message||e));
   }
-  return {ma_hd:order.ma_hd,duplicate};
+  return {ma_hd:order.ma_hd,duplicate:false,updated:true};
 }
 async function checkAndOpenByScan(code){
   if(printScanBusy){showSlideBanner('Đang xử lý mã trước. Vui lòng đợi kết quả.','err');return;}
@@ -1430,10 +1432,10 @@ async function checkAndOpenByScan(code){
     if(result.data.length!==1) throw new Error('Mã bị trùng nhiều đơn. Không cập nhật.');
     const found=result.data[0];
     const saved=await savePrintedByScan(found,kind,code);
-    changed=true;
+    changed=saved.updated;
     const qs=new URLSearchParams({ma_hd:saved.ma_hd});
     const tenNV=getCurrentNVName();if(tenNV)qs.set('nv_xn',tenNV);
-    const message='Đã in: '+saved.ma_hd+(saved.duplicate?' — lịch sử 22 đã tồn tại.':'');
+    const message=saved.duplicate?'Đã có lịch sử Đã in: '+saved.ma_hd+' — mở form xác nhận.':'Đã in: '+saved.ma_hd+' — mở form xác nhận.';
     setScanMsg('ok',message);
     showSlideBanner('✅ '+message,'ok');
     openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
