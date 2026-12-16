@@ -1,5 +1,9 @@
 
 
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1365,7 +1369,7 @@ function bindScanAndButtons(){
   });
 
   document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
-    if(!STAFF_PERMISSION_READY || !STAFF_IS_ADMIN){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
+    if(!STAFF_PERMISSION_READY || !STAFF_CAN_MANAGE_ORDERS){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
     if (FILTER_NV === e.target.value) return;
     FILTER_NV=e.target.value; resetToPage1(); reload();
   });
@@ -1548,7 +1552,7 @@ function statusClass(val){
 }
 
 function canEditOrderStatus(){
-  return STAFF_PERMISSION_READY === true && STAFF_IS_ADMIN === true;
+  return STAFF_PERMISSION_READY === true && STAFF_CAN_MANAGE_ORDERS === true;
 }
 let manualStatusSaving = 0;
 
@@ -1571,7 +1575,7 @@ function renderStatusCell(ma, val){
       class="status-row-select ${cls}"
       data-ma="${esc(ma)}"
       data-old-status="${esc(raw)}"
-      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin được cập nhật trạng thái'}"
+      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin hoặc Thu ngân được cập nhật trạng thái'}"
       ${editable?'':'disabled data-admin-locked="true"'}
     >${options}</select>
   `;
@@ -1580,7 +1584,7 @@ function renderStatusCell(ma, val){
 // UPDATE và INSERT trực tiếp vào table; không gọi RPC.
 async function saveStatusWithHistory(ma_hd, newStatus){
   // Chặn thay đổi trạng thái thủ công, kể cả khi gọi trực tiếp hàm.
-  if(!canEditOrderStatus()) throw new Error('Chỉ Admin được cập nhật trạng thái thủ công.');
+  if(!canEditOrderStatus()) throw new Error('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.');
   const ma_nv = getCurrentNVID();
   if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
   const code = statusId(newStatus);
@@ -1650,7 +1654,7 @@ async function updateOrderStatusFromDropdown(selectEl){
     selectEl.dataset.adminLocked = 'true';
     selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
     selectEl.classList.add(statusClass(oldStatus));
-    showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err');
+    showSlideBanner('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.', 'err');
     return;
   }
 
@@ -1709,7 +1713,7 @@ async function updateOrderStatusFromDropdown(selectEl){
  * - ẩn nút "Đã giao"
  */
 async function markDaGiao(ma_hd, btnEl){
-  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err'); return; }
+  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.', 'err'); return; }
   if (!supa){ showSlideBanner('❌ Supabase chưa khởi tạo', 'err'); return; }
   const nv_id = getCurrentNVID();
   if (!nv_id){ showSlideBanner('⚠️ Thiếu mã NV đăng nhập (ma_nv)', 'err'); return; }
@@ -2023,16 +2027,16 @@ let FILTER_NV = '';
 let FILTER_NV_QUET = '';
 let FILTER_LOAI_DON = '';
 let STAFF_PERMISSION_READY = false;
-let STAFF_IS_ADMIN = false;
+let STAFF_CAN_MANAGE_ORDERS = false;
 let STAFF_OWN_ID = '';
 let STAFF_OWN_NAME = '';
 
-// Quyền Admin toàn hệ thống: cùng nguồn với main.html và trang doanh số.
+// Quyền quản lý riêng trang kiểm tra đơn: Admin hoặc Thu ngân có quyền checkdon.
 async function initStaffPermission(loginUser){
   const sel=document.getElementById('filterNhanVien');
   sel.disabled=true;
   STAFF_PERMISSION_READY=false;
-  STAFF_IS_ADMIN=false;
+  STAFF_CAN_MANAGE_ORDERS=false;
   STAFF_OWN_ID=''; FILTER_NV='';
   const maNv=String(loginUser?.ma_nv ?? getCurrentNVID()).trim();
   if(!maNv) throw new Error('Không xác định được mã nhân viên đăng nhập.');
@@ -2044,22 +2048,27 @@ async function initStaffPermission(loginUser){
   STAFF_OWN_NAME=String(staff[0].ten_nv || loginUser?.ten_nv || maNv).trim();
   try{
     const {data:permissions,error}=await supa.from('sql_phan_quyen_nhan_vien')
-      .select('ma_nv,id_chucnang,duong_dan,duoc_xem')
-      .eq('ma_nv',maNv).eq('id_chucnang','admin').eq('duong_dan','main.html');
+      .select('ma_nv,id_chucnang,duong_dan,duoc_xem,duoc_sua,ten_vai_tro')
+      .eq('ma_nv',maNv).in('id_chucnang',['admin','checkdon']);
     if(error) throw error;
-    STAFF_IS_ADMIN=permissions?.length===1 && permissions[0].duoc_xem===true;
-  }catch(error){console.warn('Không đọc được quyền Admin; chỉ xem dữ liệu cá nhân.',error);}
-  if(!STAFF_IS_ADMIN && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
-  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
+    const rows=permissions||[];
+    const adminRows=rows.filter(p=>p.id_chucnang==='admin' && p.duong_dan==='main.html');
+    const cashierRows=rows.filter(p=>p.id_chucnang==='checkdon' && p.duong_dan==='kiemtradonhang.html');
+    const isAdmin=adminRows.length===1 && adminRows[0].duoc_xem===true;
+    const isCashier=cashierRows.length===1 && vnFold(cashierRows[0].ten_vai_tro)==='thu ngan' && cashierRows[0].duoc_xem===true && cashierRows[0].duoc_sua===true;
+    STAFF_CAN_MANAGE_ORDERS=isAdmin || isCashier;
+  }catch(error){console.warn('Không đọc được quyền Admin/Thu ngân; chỉ xem dữ liệu cá nhân.',error);}
+  if(!STAFF_CAN_MANAGE_ORDERS && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
+  FILTER_NV=STAFF_CAN_MANAGE_ORDERS?'':STAFF_OWN_ID;
   STAFF_PERMISSION_READY=true;
 }
 // Luôn áp dụng quyền nhân viên, kể cả khi chọn tất cả, đơn đã chọn,
 // lọc đóng hàng, phân trang, tải lại và thao tác trên đơn.
 function restrictStaff(query){
   if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
-  return STAFF_IS_ADMIN?query:query.eq('id_nv',STAFF_OWN_ID);
+  return STAFF_CAN_MANAGE_ORDERS?query:query.eq('id_nv',STAFF_OWN_ID);
 }
-function effectiveSellerId(){return STAFF_IS_ADMIN?FILTER_NV:STAFF_OWN_ID;}
+function effectiveSellerId(){return STAFF_CAN_MANAGE_ORDERS?FILTER_NV:STAFF_OWN_ID;}
 function applyListFilters(query, searchText){
   query=restrictStaff(query);
   if(packingOnly) query=query.eq('don_dong_hang',true);
@@ -2072,7 +2081,7 @@ function applyListFilters(query, searchText){
   // Chỉ áp dụng cho danh sách; không áp dụng cho quét tìm đơn chưa in.
   query=query.in('id_trang_thai',positiveStatusIds());
   if(FILTER_STATUS && !isDeliveryFilter(FILTER_STATUS)) query=query.eq('id_trang_thai',FILTER_STATUS);
-  if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
+  if(STAFF_CAN_MANAGE_ORDERS && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
   if(FILTER_NV_QUET!=='') query=query.eq('id_nhan_vien',FILTER_NV_QUET);
   return applyOrderTypeFilter(query,FILTER_LOAI_DON);
 }
@@ -2095,7 +2104,7 @@ async function readDeliveredHistory(signal){
   const delivered=new Set(), size=500;
   for(let offset=0;;offset+=size){
     let q=restrictStaff(supa.from('sql_don_hang_lich_sugiao_hang').select('ma_hd'));
-    if(STAFF_IS_ADMIN && effectiveSellerId()!=='') q=q.eq('id_nv',effectiveSellerId());
+    if(STAFF_CAN_MANAGE_ORDERS && effectiveSellerId()!=='') q=q.eq('id_nv',effectiveSellerId());
     const {data,error}=await q.in('id_trang_thai',DELIVERY_SUCCESS_IDS)
       .order('ma_hd',{ascending:true}).range(offset,offset+size-1).abortSignal(signal);
     if(error) throw error;
@@ -2158,7 +2167,7 @@ async function loadSellerOptions(){
   sel.disabled=true;
   SELLER_NAMES.clear();
   if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
-  if(!STAFF_IS_ADMIN){
+  if(!STAFF_CAN_MANAGE_ORDERS){
     SELLER_NAMES.set(STAFF_OWN_ID,STAFF_OWN_NAME);
     sel.replaceChildren(new Option(STAFF_OWN_NAME,STAFF_OWN_ID));
     FILTER_NV=STAFF_OWN_ID; sel.value=STAFF_OWN_ID;
@@ -2194,8 +2203,8 @@ async function loadScannerOptions(){
   sel.replaceChildren(new Option('Tất cả NV quét',''));
   if(!STAFF_PERMISSION_READY) return;
   try{
-    const names=new Map(STAFF_IS_ADMIN?SELLER_NAMES:[]);
-    if(!STAFF_IS_ADMIN || !names.size){
+    const names=new Map(STAFF_CAN_MANAGE_ORDERS?SELLER_NAMES:[]);
+    if(!STAFF_CAN_MANAGE_ORDERS || !names.size){
       const size=500;
       for(let offset=0;;offset+=size){
         const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv')
@@ -2342,7 +2351,7 @@ function resetFiltersOnPageLoad(){
   FILTER_STATUS='';
   FILTER_LOAI_DON='';
   FILTER_NV_QUET='';
-  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
+  FILTER_NV=STAFF_CAN_MANAGE_ORDERS?'':STAFF_OWN_ID;
   selectedOnly=false;
   packingOnly=false;
   selectedOrders.clear();
@@ -2354,7 +2363,7 @@ function resetFiltersOnPageLoad(){
     const el=document.getElementById(id);if(el)el.value='';
   }
   const seller=document.getElementById('filterNhanVien');
-  if(seller){seller.value=FILTER_NV;if(!STAFF_IS_ADMIN)seller.disabled=true;}
+  if(seller){seller.value=FILTER_NV;if(!STAFF_CAN_MANAGE_ORDERS)seller.disabled=true;}
   const date=document.getElementById('capDate');if(date)date.value=todayYMD();
   const header=document.getElementById('orderHeader');if(header)header.hidden=false;
   const toggle=document.getElementById('btnToggleHeader');
@@ -2525,7 +2534,7 @@ async function init(loginUser){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(!r || !r.ma_hd || !STAFF_PERMISSION_READY || (!STAFF_IS_ADMIN && String(r.id_nv ?? '').trim()!==STAFF_OWN_ID)) return false;
+    if(!r || !r.ma_hd || !STAFF_PERMISSION_READY || (!STAFF_CAN_MANAGE_ORDERS && String(r.id_nv ?? '').trim()!==STAFF_OWN_ID)) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;
 
@@ -2607,7 +2616,7 @@ async function init(loginUser){
     function onChange(payload){
       const type = payload.eventType;
       if (!eventNames[type] || !STAFF_PERMISSION_READY) return;
-      if(!STAFF_IS_ADMIN && (payload.table!==TABLE || type==='DELETE' || String(payload.new?.id_nv ?? '').trim()!==STAFF_OWN_ID)){
+      if(!STAFF_CAN_MANAGE_ORDERS && (payload.table!==TABLE || type==='DELETE' || String(payload.new?.id_nv ?? '').trim()!==STAFF_OWN_ID)){
         scheduleRefresh(); return;
       }
       // DELETE chỉ có thể chứa khóa chính; không công bố dữ liệu bản ghi cũ.
