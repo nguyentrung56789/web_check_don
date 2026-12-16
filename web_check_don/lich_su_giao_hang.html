@@ -1,4 +1,9 @@
 
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -22,14 +27,10 @@ h1{font-size:18px;line-height:1.35;margin:0}
 button{font:inherit;border:1px solid #223a5c;background:#13244a;color:var(--txt);border-radius:7px;padding:6px 10px;cursor:pointer;font-weight:600;white-space:nowrap;flex-shrink:0}
 button:disabled{opacity:.6;cursor:wait}
 .grid{flex:1 1 auto;min-height:0;min-width:0;overflow:auto;border:1px solid #22345c;border-radius:9px;background:#0b1426}
-table{border-collapse:separate;border-spacing:0;width:100%;min-width:0;max-width:100%;table-layout:fixed}
+table{border-collapse:separate;border-spacing:0;width:100%;table-layout:fixed}
 th,td{text-align:left;padding:9px 10px;border-bottom:1px dashed var(--line);vertical-align:middle;overflow-wrap:anywhere}
 th{position:sticky;top:0;z-index:1;background:var(--head-bg);color:var(--head-txt);border-bottom:1px solid var(--head-border);font-size:12px}
 th:nth-child(1){width:36%}th:nth-child(2){width:40%}th:nth-child(3){width:24%}
-table.admin-delete th:nth-child(1){width:32%}table.admin-delete th:nth-child(2){width:37%}table.admin-delete th:nth-child(3){width:23%}table.admin-delete th:nth-child(4){width:8%;text-align:right}
-td.delete-cell{text-align:right}
-.delete-link{background:none;border:0;padding:3px 0;color:#ff9a9a;text-decoration:underline;font-weight:600;cursor:pointer;border-radius:0}
-.delete-link:hover{color:#ff6b6b}.delete-link:focus-visible{outline:2px solid var(--err);outline-offset:3px}
 tbody tr:last-child td{border-bottom:0}
 .status{font-weight:700;color:#c9d5ef}
 .status.st-empty{color:#c9d5ef}
@@ -39,7 +40,7 @@ tbody tr:last-child td{border-bottom:0}
 .status.st-success{color:#9FE870}
 @media(hover:hover) and (min-width:601px){tbody tr:hover td{background:#0e1731}}
 button:not(:disabled):hover{filter:brightness(1.12)}
-.datetime{display:inline-flex;align-items:baseline;gap:.35em;flex-wrap:wrap;max-width:100%;font-variant-numeric:tabular-nums}
+.datetime{display:inline-flex;align-items:baseline;gap:.35em;white-space:nowrap;font-variant-numeric:tabular-nums}
 .time{color:#fbbf24;font-weight:700}
 #msg{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px}.error{color:#ff9a9a}
 @media(max-width:600px){
@@ -54,7 +55,6 @@ button:not(:disabled):hover{filter:brightness(1.12)}
   tbody tr{display:grid;gap:4px;margin:5px;padding:7px 8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
   tbody td{display:grid;grid-template-columns:76px minmax(0,1fr);align-items:baseline;gap:5px;width:auto;padding:2px 0;border:0;font-size:12px}
   tbody td::before{content:attr(data-label);color:var(--muted);font-size:11px;font-weight:400}
-  tbody td.delete-cell{display:flex;justify-content:flex-end}tbody td.delete-cell::before{content:none}
   .cell-value{min-width:0;overflow-wrap:anywhere}
   .datetime{gap:4px;font-size:12px}
   #msg{font-size:11px}
@@ -69,7 +69,7 @@ button:not(:disabled):hover{filter:brightness(1.12)}
 <main class="card">
 <h1>Lịch sử giao hàng</h1>
 <div class="bar"><div>Mã hóa đơn: <strong id="ma"></strong></div><button id="reload" type="button" disabled>⟳ Tải lại</button></div>
-<div class="grid"><table id="historyTable"><thead><tr id="historyHead"><th scope="col">Trạng thái</th><th scope="col">Ngày</th><th scope="col">NV quét</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="grid"><table><thead><tr><th scope="col">Trạng thái</th><th scope="col">Ngày</th><th scope="col">NV quét</th></tr></thead><tbody id="rows"></tbody></table></div>
 <p id="msg" class="muted" role="status">Đang kiểm tra đăng nhập…</p>
 </main>
 <script>
@@ -78,16 +78,15 @@ const ma = (new URLSearchParams(location.search).get('ma_hd') || '').trim();
 const $ = id => document.getElementById(id);
 $('ma').textContent = ma || '—';
 let client;
-let isAdmin=false;
-let busy=false;
 function message(text, error=false){$('msg').textContent=text;$('msg').className=error?'error':'muted';}
 function formatDate(value){
   if(!value) return '—';
   const d=new Date(value); if(Number.isNaN(d.getTime())) return String(value);
   const parts=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(d);
   const get=k=>parts.find(p=>p.type===k)?.value||'';
-  return get('day')+'-'+get('month')+'-'+get('year')+' '+get('hour')+':'+get('minute')+':'+get('second');
+  return `${get('day')}-${get('month')}-${get('year')} ${get('hour')}:${get('minute')}:${get('second')}`;
 }
+// Mỗi ô có duy nhất một khối nội dung, tránh giờ rơi xuống cột nhãn trên điện thoại.
 function cell(tr,value,label,cls){
   const td=document.createElement('td');td.dataset.label=label;
   const span=document.createElement('span');span.className='cell-value'+(cls?' '+cls:'');
@@ -115,59 +114,9 @@ function statusClass(value){
   if(label==='giao thanh cong') return 'st-success';
   return 'st-empty';
 }
-// Kiểm tra riêng quyền admin, không dùng quyền quản lý đơn chung với Thu ngân.
-function getCurrentMaNV(){
-  for(const [storage,key] of [[sessionStorage,'nv_ctx'],[localStorage,'nv']]){
-    try{const code=String(JSON.parse(storage.getItem(key)||'{}').ma_nv??'').trim();if(code)return code;}catch{}
-  }
-  return '';
-}
-async function checkAdmin(){
-  const code=getCurrentMaNV();if(!code)return false;
-  const {data:staff,error:staffError}=await client.from('kv_nhan_vien').select('ma_nv').eq('ma_nv',code).eq('hoat_dong',true).limit(2);
-  if(staffError)throw staffError;
-  if(staff?.length!==1)return false;
-  const {data,error}=await client.from('sql_phan_quyen_nhan_vien').select('duoc_xem').eq('ma_nv',code).eq('id_chucnang','admin').eq('duong_dan','main.html').limit(2);
-  if(error)throw error;
-  return data?.length===1&&data[0].duoc_xem===true;
-}
-function renderAdminColumn(){
-  $('historyTable').classList.toggle('admin-delete',isAdmin);
-  $('deleteHead')?.remove();
-  if(isAdmin){const th=document.createElement('th');th.id='deleteHead';th.scope='col';th.textContent='';$('historyHead').append(th);}
-}
-function deleteCell(tr,r,status){
-  const td=document.createElement('td');td.className='delete-cell';
-  const btn=document.createElement('button');btn.type='button';btn.className='delete-link';btn.textContent='Xóa';
-  btn.setAttribute('aria-label','Xóa lịch sử '+status);
-  btn.addEventListener('click',()=>deleteHistory(r,status));
-  td.append(btn);tr.append(td);
-}
-function lockButtons(locked){$('reload').disabled=locked;document.querySelectorAll('.delete-link').forEach(b=>b.disabled=locked);}
-async function deleteHistory(r,status){
-  if(busy||!isAdmin)return;
-  const id=String(r.id_trang_thai??'').trim();
-  if(!id||r.ma_hd!==ma){message('Không xác định được bản ghi cần xóa.',true);return;}
-  if(!window.confirm('Xóa lịch sử "'+status+'" (ID '+id+') của hóa đơn '+ma+'?\nChỉ xóa dòng lịch sử, không đổi trạng thái hiện tại của đơn hàng.'))return;
-  busy=true;lockButtons(true);
-  let deleted=false;
+async function load(){
+  $('reload').disabled=true;$('rows').replaceChildren();message('Đang tải lịch sử…');
   try{
-    if(!await checkAdmin()){isAdmin=false;renderAdminColumn();document.querySelectorAll('.delete-cell').forEach(e=>e.remove());throw new Error('Không có quyền Admin.');}
-    // RLS vẫn có hiệu lực. Không mở quyền DELETE cho anon và không dùng service_role ở trình duyệt.
-    const {data,error}=await client.from('giao_hang').delete().eq('ma_hd',ma).eq('id_trang_thai',id).select('ma_hd,id_trang_thai');
-    if(error)throw error;
-    if(data?.length!==1||data[0].ma_hd!==ma||String(data[0].id_trang_thai)!==id)throw new Error('Chưa xóa được bản ghi. Kiểm tra quyền DELETE (RLS) hoặc bản ghi đã thay đổi.');
-    deleted=true;
-  }catch(e){message('Không xóa được lịch sử: '+(e.message||e),true);}
-  finally{busy=false;lockButtons(false);}
-  if(deleted)await load('Đã xóa lịch sử '+status+'.');
-}
-async function load(successPrefix=''){
-  if(busy)return;
-  busy=true;lockButtons(true);$('rows').replaceChildren();message('Đang tải lịch sử…');
-  try{
-    try{isAdmin=await checkAdmin();}catch(e){isAdmin=false;console.warn('Không kiểm tra được quyền Admin',e);}
-    renderAdminColumn();
     const {data,error}=await client.from('sql_lich_su_giao_hang').select('*').eq('ma_hd',ma).order('ngay_trang_thai',{ascending:false,nullsFirst:false});
     if(error)throw error;
     for(const r of data||[]){
@@ -176,18 +125,17 @@ async function load(successPrefix=''){
       cell(tr,status,'Trạng thái','status '+statusClass(status));
       dateCell(tr,r.ngay_trang_thai);
       cell(tr,r.nv_quet||r.ten_nv||r['nv_quét'],'NV quét');
-      if(isAdmin)deleteCell(tr,r,status);
       $('rows').append(tr);
     }
-    const summary=data?.length?(data.length+' bản ghi'):'Chưa có lịch sử giao hàng cho hóa đơn này.';
-    message(successPrefix?successPrefix+' '+summary:summary);
-  }catch(e){message((successPrefix?successPrefix+' ':'')+'Không tải được lịch sử: '+(e.message||e),true);}finally{busy=false;lockButtons(false);}
+    message(data?.length?`${data.length} bản ghi`:'Chưa có lịch sử giao hàng cho hóa đơn này.');
+  }catch(e){message('Không tải được lịch sử: '+(e.message||e),true);}finally{$('reload').disabled=false;}
 }
 (async()=>{
   try{
     if(!ma)throw new Error('Thiếu mã hóa đơn (ma_hd).');
     if(typeof window.checkLogin!=='function')throw new Error('Không tìm thấy check_login.js.');
     if(!await window.checkLogin())return;
+    // Dùng client của trang kiểm đơn nếu mở cùng nguồn trong popup.
     if(window.parent!==window){try{client=window.parent.supa;}catch{}}
     if(!client){
       const q=new URLSearchParams(location.search);
@@ -198,12 +146,9 @@ async function load(successPrefix=''){
       const {url,anon}=await response.json();if(!url||!anon)throw new Error('Thiếu url/anon trong cấu hình.');
       client=window.supabase.createClient(url,anon);
     }
-    $('reload').addEventListener('click',()=>load());await load();
+    $('reload').addEventListener('click',load);await load();
   }catch(e){message(e.message||String(e),true);}
 })();
 </script>
 </body>
 </html>
-
-
-
