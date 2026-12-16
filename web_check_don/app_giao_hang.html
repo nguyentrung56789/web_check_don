@@ -1,5 +1,6 @@
 
 
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -31,33 +32,47 @@
     #ordersList .order .row2 > *,
     #ordersList .order .row3 > *,
     #ordersList .order .row4 > * { zoom: .9; }
-    /* Ghép ngày hóa đơn với mã HĐ, người quét với trạng thái. */
+    /* Một hàng gọn: hóa đơn bên trái, người quét/trạng thái ở giữa, tiền bên phải. */
+    #ordersList { container-type:inline-size; }
     #ordersList .order .row1 {
-      display:flex; align-items:center; justify-content:space-between;
-      column-gap:10px; row-gap:4px; flex-wrap:wrap;
+      display:grid; grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);
+      align-items:center; gap:6px; margin-bottom:3px;
     }
     #ordersList .order .order-invoice-group,
     #ordersList .order .order-status-group {
       display:flex; align-items:center; gap:5px; min-width:0; max-width:100%;
     }
-    #ordersList .order .order-invoice-group { flex:0 1 auto; }
-    #ordersList .order .order-status-group { flex:0 1 auto; margin-left:auto; justify-content:flex-end; }
+    #ordersList .order .order-invoice-group { justify-content:flex-start; }
+    #ordersList .order .order-status-group { justify-content:center; }
     #ordersList .order .row1 .hd-link,
-    #ordersList .order .row1 .badge { flex-shrink:0; white-space:nowrap; }
+    #ordersList .order .row1 .badge { flex-shrink:0; white-space:nowrap; font-weight:800; }
     #ordersList .order .row1 .badge { margin-left:0; }
     #ordersList .order .order-invoice-date {
-      color:#475569; font-size:12px; line-height:1.25; white-space:nowrap;
+      min-width:0; color:#334155; font-size:12px; line-height:1.25; font-weight:700;
+      white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+    }
+    #ordersList .order .row1 .money {
+      justify-self:end; white-space:nowrap; font-weight:800; color:#334155; margin:0;
     }
     #ordersList .order .row1 .order-scan-meta {
-      min-width:0; color:#475569; text-align:right;
+      min-width:0; color:#334155; text-align:center; font-weight:800;
       font-size:12px; line-height:1.25; overflow-wrap:anywhere;
     }
-    #ordersList .order .row2 { justify-content:flex-end; }
-    @media (max-width:400px) {
-      #ordersList .order .order-invoice-date,
-      #ordersList .order .row1 .order-scan-meta { font-size:11px; }
+    /* Khi khung đơn hẹp, giữ nguyên mã hóa đơn và số tiền; nhóm trạng thái căn giữa. */
+    @container (max-width:620px) {
+      #ordersList .order .row1 { grid-template-columns:minmax(0,1fr) auto auto; gap:4px; }
       #ordersList .order .order-invoice-group,
-      #ordersList .order .order-status-group { gap:4px; }
+      #ordersList .order .order-status-group { flex-wrap:wrap; gap:2px 4px; }
+      #ordersList .order .order-invoice-date,
+      #ordersList .order .row1 .order-scan-meta { font-size:11px; white-space:normal; overflow:visible; }
+      #ordersList .order .order-status-group { max-width:150px; }
+      #ordersList .order .row1 .badge { font-size:11px; }
+    }
+    @container (max-width:350px) {
+      #ordersList .order .row1 { grid-template-columns:minmax(0,1fr) auto; }
+      #ordersList .order .order-invoice-group { grid-column:1; grid-row:1; }
+      #ordersList .order .row1 .money { grid-column:2; grid-row:1; }
+      #ordersList .order .order-status-group { grid-column:1/-1; grid-row:2; max-width:none; justify-self:center; }
     }
     #scanCameraTools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
     #scanCameraTools[hidden], #scanCameraTools [hidden] { display:none !important; }
@@ -93,6 +108,7 @@
     #ordersFilterRow #ordersMapLink { flex:0 0 36px; width:36px; height:34px; line-height:34px; text-align:center; font-size:20px; text-decoration:none; margin:0; }
     #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
     #ordersFilterRow [hidden] { display:none !important; }
+    #ordersFixedStatus { flex:0 0 auto; white-space:nowrap; font-size:12px; color:#1d4ed8; background:#eff6ff; border:1px solid #dbeafe; padding:5px 8px; border-radius:999px; }
     #ordersFilterRow select:disabled { opacity:.65; }
     @media(max-width:360px) { #ordersFilterRow { gap:4px; } #ordersFilterRow > select, #ordersScannerName { font-size:12px; } }
   </style>
@@ -339,12 +355,7 @@
             <option value="">Tất cả NV</option>
           </select>
           <span id="ordersScannerName" title="Nhân viên quét" hidden></span>
-          <select id="statusFilter" aria-label="Trạng thái giao hàng" title="Trạng thái giao hàng">
-            <option value="">Tất cả</option>
-            <option value="16">Đã kiểm</option>
-            <option value="17">Đang giao</option>
-            <option value="18">Đã giao</option>
-          </select>
+          <span id="ordersFixedStatus" aria-label="Chỉ hiển thị đơn đang giao hàng">Đang giao</span>
         </div>
       </div>
 
@@ -494,16 +505,7 @@
     </div>
   </div>
 
-  <audio id="beep" preload="auto">
-    <source
-      src="https://actions.google.com/sounds/v1/alarms/beep_short.ogg"
-      type="audio/ogg"
-    />
-    <source
-      src="https://actions.google.com/sounds/v1/alarms/beep_short.mp3"
-      type="audio/mpeg"
-    />
-  </audio>
+  <audio id="beep" preload="none" playsinline></audio>
 
   
 
@@ -674,7 +676,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-noncod-scanner-filter-single-status';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-noncod-scanner-shipping-centered-bold';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1211,55 +1213,109 @@ async function startReader(stream,generation){
   setInfo('','');startNoScanTimer();runScanLoop(generation);
 }
 
-/* ==== Scan Beep (unlock + play + fallback) ==== */
-let scanBeepUnlocked = false;
-let scanSoundEnabled = (localStorage.getItem('scan_beep') ?? '1') === '1';
-function setScanSound(on){ scanSoundEnabled=!!on; try{localStorage.setItem('scan_beep',on?'1':'0');}catch{} }
-function unlockScanBeepOnce(){
-  if (scanBeepUnlocked) return;
-  const tryUnlock = async () => {
-    if (!beep) return;
-    try {
-      beep.muted = false;
-      beep.currentTime = 0;
-      const p = beep.play();
-      if (p?.then) { await p; }
-      beep.pause();
-      scanBeepUnlocked = true;
-      cleanup();
-    } catch {}
-  };
-  const cleanup = () => {
-    ['startBtn','refreshBtn','fabScan'].forEach(id=>{
-      const el=document.getElementById(id);
-      if(el) el.removeEventListener('click',tryUnlock);
-    });
-    document.removeEventListener('touchstart',tryUnlock);
-    document.removeEventListener('keydown',tryUnlock);
-  };
-  ['startBtn','refreshBtn','fabScan'].forEach(id=>{
-    const el=document.getElementById(id);
-    if(el) el.addEventListener('click',tryUnlock,{once:true});
-  });
-  document.addEventListener('touchstart',tryUnlock,{once:true});
-  document.addEventListener('keydown',tryUnlock,{once:true});
-}
-async function playScanBeep(){
-  if (!scanSoundEnabled || !beep) return;
-  unlockScanBeepOnce();
-  try{
-    beep.currentTime = 0;
-    const p = beep.play();
-    if (p?.catch) {
-      await p.catch(() => {
-        const a = beep.cloneNode(true);
-        a.currentTime = 0;
-        a.play().catch(()=>{});
-      });
-    }
-  }catch{
-    try{const a=beep.cloneNode(true);a.currentTime=0;await a.play();}catch{}
+/* ==== Âm báo phân biệt nhận mã và kết quả xử lý; không chờ âm thanh ==== */
+// [tần số Hz, thời lượng ms, khoảng nghỉ sau ms]. Tự phát tại máy, không tải file mạng.
+const SCAN_TONES=Object.freeze({
+  received: [[1050,65,20]],
+  shipping: [[850,60,35],[1250,90,0]],
+  delivered: [[920,55,25],[1240,55,25],[1650,95,0]],
+  packed: [[1550,100,45],[1550,100,0]],
+  duplicate: [[480,65,35],[480,65,35],[480,65,0]],
+  warning: [[620,100,40],[420,150,0]],
+  error: [[270,280,0]]
+});
+let scanAudioContext=null,scanAudioNext=0,scanAudioUnlockBound=false;
+let scanFallbackQueue=Promise.resolve();
+const scanWavCache=new Map();
+function getScanAudioContext(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!scanAudioContext||scanAudioContext.state==='closed'){
+    try{scanAudioContext=new AC();scanAudioNext=0;}catch{return null;}
   }
+  return scanAudioContext;
+}
+function unlockScanBeepOnce(){
+  if(!scanAudioUnlockBound){
+    scanAudioUnlockBound=true;
+    // Bắt cả chạm trên iOS và thao tác chuột/bàn phím. Nếu hệ điều hành ngắt âm thanh,
+    // thao tác tiếp theo lại mở khóa; không xóa listener khi resume chưa thành công.
+    const unlock=()=>{
+      const ctx=getScanAudioContext();
+      if(ctx&&ctx.state!=='running')try{Promise.resolve(ctx.resume()).catch(()=>{});}catch{}
+    };
+    for(const type of ['pointerdown','touchend','click','keydown'])document.addEventListener(type,unlock,{capture:true,passive:true});
+  }
+  // Không cố phát tiếng thử khi tự mở camera; tránh một tiếng báo giả.
+  const ctx=getScanAudioContext();
+  if(ctx&&ctx.state!=='running'&&navigator.userActivation?.isActive){
+    try{Promise.resolve(ctx.resume()).catch(()=>{});}catch{}
+  }
+}
+function scheduleScanTone(ctx,pattern){
+  let cursor=Math.max(ctx.currentTime+.008,scanAudioNext);
+  for(const [hz,ms,gap] of pattern){
+    const duration=ms/1000,end=cursor+duration;
+    const osc=ctx.createOscillator(),gain=ctx.createGain();
+    osc.type='sine';osc.frequency.setValueAtTime(hz,cursor);
+    gain.gain.setValueAtTime(0,cursor);
+    gain.gain.linearRampToValueAtTime(.30,cursor+.005);
+    gain.gain.setValueAtTime(.30,end-.008);
+    gain.gain.linearRampToValueAtTime(0,end);
+    osc.connect(gain);gain.connect(ctx.destination);
+    osc.onended=()=>{try{osc.disconnect();gain.disconnect();}catch{}};
+    osc.start(cursor);osc.stop(end+.002);
+    cursor=end+gap/1000;
+  }
+  scanAudioNext=cursor+.025;
+}
+// Fallback HTMLAudio với WAV sinh tại máy nếu Web Audio không khả dụng.
+function scanToneWav(kind){
+  if(scanWavCache.has(kind))return scanWavCache.get(kind);
+  const pattern=SCAN_TONES[kind],rate=16000;
+  const length=pattern.reduce((n,[,ms,gap])=>n+Math.round((ms+gap)*rate/1000),0);
+  const bytes=new Uint8Array(44+length*2),d=new DataView(bytes.buffer);
+  const str=(offset,value)=>{for(let i=0;i<value.length;i++)bytes[offset+i]=value.charCodeAt(i);};
+  str(0,'RIFF');d.setUint32(4,36+length*2,true);str(8,'WAVE');str(12,'fmt ');
+  d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,rate,true);
+  d.setUint32(28,rate*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);str(36,'data');d.setUint32(40,length*2,true);
+  let offset=0;
+  for(const [hz,ms,gap] of pattern){
+    const n=Math.round(ms*rate/1000),fade=Math.round(rate*.008);
+    for(let i=0;i<n;i++){
+      const env=Math.min(1,i/fade,(n-1-i)/fade);
+      d.setInt16(44+(offset+i)*2,Math.round(10000*env*Math.sin(2*Math.PI*hz*i/rate)),true);
+    }
+    offset+=n+Math.round(gap*rate/1000);
+  }
+  let binary='';for(const byte of bytes)binary+=String.fromCharCode(byte);
+  const url='data:audio/wav;base64,'+btoa(binary);scanWavCache.set(kind,url);return url;
+}
+function fallbackScanTone(kind){
+  if(!beep)return;
+  scanFallbackQueue=scanFallbackQueue.catch(()=>{}).then(()=>new Promise(resolve=>{
+    let timer;
+    const done=()=>{clearTimeout(timer);beep.removeEventListener('ended',done);beep.removeEventListener('error',done);resolve();};
+    try{
+      beep.src=scanToneWav(kind);beep.muted=false;beep.volume=1;
+      beep.addEventListener('ended',done,{once:true});beep.addEventListener('error',done,{once:true});
+      timer=setTimeout(done,1500);Promise.resolve(beep.play()).catch(done);
+    }catch{done();}
+  }));
+}
+function playScanBeep(kind='received'){
+  if(!Object.prototype.hasOwnProperty.call(SCAN_TONES,kind))kind='error';
+  // Âm thanh luôn bật theo yêu cầu; lỗi loa/autoplay không được làm gián đoạn quét.
+  try{
+    unlockScanBeepOnce();
+    const ctx=getScanAudioContext();
+    if(!ctx){fallbackScanTone(kind);return;}
+    if(ctx.state==='running'){scheduleScanTone(ctx,SCAN_TONES[kind]);return;}
+    const requestedAt=Date.now();
+    Promise.resolve(ctx.resume()).then(()=>{
+      if(ctx.state==='running'&&Date.now()-requestedAt<1000)scheduleScanTone(ctx,SCAN_TONES[kind]);
+    }).catch(()=>{if(Date.now()-requestedAt<1000)fallbackScanTone(kind);});
+  }catch{try{fallbackScanTone(kind);}catch{}}
 }
 
 /* ===== Bật/tắt camera, tạm dừng khi mở form và khi chạy nền ===== */
@@ -1317,6 +1373,7 @@ const markPacked=c=>{recentPacked.set(c,Date.now());markScanned(c);};
 setInterval(()=>{const now=Date.now();for(const cache of [recentScans,recentPacked])for(const[k,v]of cache.entries())if(now-v>SCAN_BLOCK_MS)cache.delete(k);},30000);
 
 function showAlreadyPacked(){
+  playScanBeep('duplicate');
   const message='Đã đóng hàng rồi, kiểm tra lại';
   renderStatus(message);
   statusText?.classList.remove('info-ok');
@@ -1463,9 +1520,9 @@ async function doSaveByMode(codeScanned){
   if(savingDelivery)return;
   const mode=MODE;
   const code=safeTrim(codeScanned||(mode==='hang'?madon?.value:mavd?.value));
-  if(!code){setInfo('err','Thiếu mã');showSlide('THIẾU MÃ','err');return;}
+  if(!code){playScanBeep('error');setInfo('err','Thiếu mã');showSlide('THIẾU MÃ','err');return;}
   if(mode==='vd' && isRecentlyPacked(code)){showAlreadyPacked();return;}
-  if(mode!=='vd' && isBlocked(code)){setInfo('warn','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([60,40,60]);return;}
+  if(mode!=='vd' && isBlocked(code)){playScanBeep('duplicate');setInfo('warn','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([60,40,60]);return;}
   savingDelivery=true;const save=$('#saveBtn');if(save)save.disabled=true;
   try{
     await supabaseReady;await loadStatusCatalog();
@@ -1486,12 +1543,13 @@ async function doSaveByMode(codeScanned){
         else message=`Hóa đơn số ${code} chưa kiểm đơn`;
         setInfo(cur==='18'?'ok':'err',message);
         showSlide(message,cur==='18'?'ok':'warn',5000);
+        playScanBeep(cur==='18'?'duplicate':'warning');
         if(cur!=='18')vibrate([60,40,60]);
         markScanned(code);
         return;
       }
       await updateAndLog(code,row,next,idNv);
-      const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');vibrate([80,60,80]);markScanned(code);
+      const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');playScanBeep(next==='18'?'delivered':'shipping');vibrate([80,60,80]);markScanned(code);
       if(next==='18')window.__openCheckinByMaHd?.(code);
     }else{
       // Tra cứu mã vận đơn trước tiên trong view lịch sử đã tạo.
@@ -1548,9 +1606,9 @@ async function doSaveByMode(codeScanned){
         if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
         clearPending(ma);
       }
-      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');vibrate([80,60,80]);markPacked(code);
+      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');playScanBeep('packed');vibrate([80,60,80]);markPacked(code);
     }
-  }catch(e){setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
+  }catch(e){playScanBeep('error');setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
   finally{savingDelivery=false;if(save)save.disabled=false;}
 }
 
@@ -1564,21 +1622,22 @@ async function onScan(res){
     const key=MODE+':'+code;
     if(lastDuplicateNotice===key&&Date.now()-lastDuplicateAt<2000)return;
     lastDuplicateNotice=key;lastDuplicateAt=Date.now();
-    if(packed)showAlreadyPacked();else{setInfo('warn','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([40,40,40]);}
+    startNoScanTimer();playScanBeep('received');
+    if(packed)showAlreadyPacked();else{playScanBeep('duplicate');setInfo('warn','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([40,40,40]);}
     return;
   }
   startNoScanTimer();last=code;scanLock=true;
-  void playScanBeep();
+  playScanBeep('received');
   if(MODE==='vd')mavd&&(mavd.value=code);else madon&&(madon.value=code);
   setInfo('','Đã quét: '+code+' → đang lưu...');showSlide('ĐANG LƯU MÃ: '+code,'info',1600);
-  try{await doSaveByMode(code);}catch(e){setInfo('err','Lỗi lưu: '+(e.message||e));showSlide('LỖI LƯU','err');}
+  try{await doSaveByMode(code);}catch(e){playScanBeep('error');setInfo('err','Lỗi lưu: '+(e.message||e));showSlide('LỖI LƯU','err');}
   finally{setTimeout(()=>{scanLock=false;last='';},200);}
 }
 $('#saveBtn')?.addEventListener('click',()=>doSaveByMode());
 
 /* ===== Bottom sheets (Đơn hàng, Chi tiết) ===== */
 const fabScan=$('#fabScan'), tabOrders=$('#tabOrders'),tabMap=$('#tabMap');
-const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#ordersList'),ordersEmpty=$('#ordersEmpty'),statusFilter=$('#statusFilter');
+const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#ordersList'),ordersEmpty=$('#ordersEmpty');
 const detailWrap=$('#detailWrap'),detailSheet=$('#detailSheet'),detailTitle=$('#detailTitle'),ctBody=$('#ctBody');
 const backOrders=$('#backOrders');
 
@@ -1732,7 +1791,7 @@ function ensurePaginationUI(){
 /* ===== Bộ lọc người quét: dùng id_nhan_vien lịch sử, không phải id_nv người bán ===== */
 const ordersScannerFilter=$('#ordersScannerFilter'),ordersScannerName=$('#ordersScannerName');
 let ordersScannerScope=null, ordersScannerInit=null;
-const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Đang giao','18':'Đã giao'};
+const ORDERS_FIXED_STATUS='17';
 async function prepareOrdersScanner(reset=false){
   const maNv=currentEmployee();
   if(!reset && ordersScannerScope?.maNv===maNv)return ordersScannerScope;
@@ -1778,35 +1837,23 @@ async function prepareOrdersScanner(reset=false){
   ordersScannerInit=task;
   try{return await task;}finally{if(ordersScannerInit===task)ordersScannerInit=null;}
 }
-function buildOrdersParams(scope,status,offset,limit,selected){
+function buildOrdersParams(scope,offset,limit,selected){
   if(!scope)throw new Error('Chưa xác định quyền người quét.');
-  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")'};
-  if(status)params.id_trang_thai=`eq.${status}`;
+  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")',id_trang_thai:`eq.${ORDERS_FIXED_STATUS}`};
   const scanner=scope.admin?safeTrim(selected):scope.ownId;
   if(scope.admin&&scanner&&!scope.allowed.has(scanner))throw new Error('Người quét không hợp lệ.');
   if(!scope.admin&&!scanner)throw new Error('Thiếu mã người quét.');
   if(scanner){
     params.id_nhan_vien=`eq.${scanner}`;
-    // Chỉ gắn người quét khi bản ghi lịch sử tương ứng với trạng thái hiện tại.
-    if(status)params.id_trang_thai_giao_hang=`eq.${status}`;
-    else{
-      const ids=[...statusCatalog.keys()].filter(id=>/^\d+$/.test(id));
-      if(!ids.length)throw new Error('Thiếu danh mục trạng thái.');
-      params.and=`(or(${ids.map(id=>`and(id_trang_thai.eq.${id},id_trang_thai_giao_hang.eq.${id})`).join(',')}))`;
-    }
+    params.id_trang_thai_giao_hang=`eq.${ORDERS_FIXED_STATUS}`;
   }
   return params;
 }
 async function setDefaultStatusFilter(){
-  if(!statusFilter)return;
   await loadStatusCatalog();
-  statusFilter.replaceChildren(new Option('Tất cả',''));
-  for(const id of ['16','17','18'])if(statusCatalog.has(id))statusFilter.add(new Option(SHORT_ORDER_STATUS[id],id));
-  statusFilter.value='17';
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
 tabOrders?.addEventListener('click',async()=>{if(cameraBlocks.has('orders-loading'))return;pauseCameraFor('orders-loading');try{await setDefaultStatusFilter();await prepareOrdersScanner(true);CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}finally{resumeCameraFor('orders-loading');}});
-statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 ordersScannerFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 document.getElementById('ordersHeader')?.addEventListener('click',(e)=>{
   if(e.target.closest('#ordersFilterRow')){e.stopPropagation();return;}
@@ -1906,13 +1953,12 @@ async function loadOrders(){
   const mapLink=$('#ordersMapLink');if(mapLink)mapLink.style.display='none';
   // Không để link trang trước hoạt động khi đang tải trang/bộ lọc mới.
   if(ordersList)ordersList.innerHTML='';
-  const f=safeTrim(statusFilter?.value);
   const offset=(CURRENT_PAGE-1)*PAGE_SIZE;
   try{
     await loadStatusCatalog();
     const scope=await prepareOrdersScanner();
     if(seq!==ordersLoadSeq)return;
-    const params=buildOrdersParams(scope,f,offset,PAGE_SIZE,ordersScannerFilter.value);
+    const params=buildOrdersParams(scope,offset,PAGE_SIZE,ordersScannerFilter.value);
     const {rows,total}=await sbSelectWithCount(
       ORDERS_READ_VIEW,
       params,
@@ -1970,14 +2016,12 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
       <div class="row1">
         <div class="order-invoice-group">
           <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
-          <span class="order-invoice-date">${escapeOrderText(orderListDate(r))}</span>
+          <span class="order-invoice-date" title="${escapeOrderText(orderListDate(r))}">${escapeOrderText(orderListDate(r))}</span>
         </div>
         <div class="order-status-group">
           ${orderScanMeta(r)}
           <span class="badge">${escapeOrderText(st)}</span>
         </div>
-      </div>
-      <div class="row2">
         <span class="money">${fmtMoney(r.tong_tien)}</span>
       </div>
       <div class="row3" style="justify-content:space-between">
