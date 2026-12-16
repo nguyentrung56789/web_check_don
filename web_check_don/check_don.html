@@ -2,8 +2,6 @@
 
 
 
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -554,12 +552,11 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
     table-layout:fixed;
   }
 
-  #tbody{
-    transition:opacity .12s ease;
-  }
-
+  /* Giữ danh sách sáng ổn định trong lúc tải lại. */
+  #tbody,
   #tbody tr{
-    transition:opacity .12s ease;
+    opacity:1;
+    transition:none;
   }
 </style>
 <style>
@@ -589,7 +586,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 .grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
 .grid table{width:100%;min-width:0;table-layout:fixed}
 .grid thead th{font-size:12px;padding:7px 6px;line-height:1.25;white-space:normal;text-transform:none}
-#tbody[aria-busy="true"]{opacity:.65;pointer-events:none}
+/* Vẫn khóa thao tác khi đang tải để tránh xử lý nhầm đơn cũ, nhưng không làm mờ. */
+#tbody[aria-busy="true"]{opacity:1;pointer-events:none}
 .grid td{font-size:12px;padding:6px;line-height:1.35;overflow-wrap:anywhere;vertical-align:middle}
 .grid th,.grid td{min-width:0!important;max-width:none!important}
 
@@ -2060,7 +2058,7 @@ async function loadSellerOptions(){
 }
 let reloadVersion = 0;
 let reloadController = null;
-async function reload(){
+async function reload({silent=false}={}){
   const version = ++reloadVersion;
   reloadController?.abort();
   const controller = new AbortController();
@@ -2070,7 +2068,8 @@ async function reload(){
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
-  setState(true, "đang lọc…");
+  // Realtime giữ nguyên trạng thái hiển thị trong khi tải dữ liệu ngầm.
+  if(!silent) setState(true, "đang lọc…");
   if(tb){
     tb.setAttribute("aria-busy", "true");
     tb.inert = true;
@@ -2099,7 +2098,7 @@ async function reload(){
     data  = res.data || [];
     count = res.count ?? 0;
     setTotalCount(count);
-    if (rFrom >= count && count > 0) return reload();
+    if (rFrom >= count && count > 0) return reload({silent});
     setState(true,'sẵn sàng');
   }catch(err){
     if (version !== reloadVersion) return;
@@ -2391,7 +2390,7 @@ async function init(loginUser){
       refreshTimer = setTimeout(flushRefresh, 350); return;
     }
     pendingRefresh = false;
-    await reload();
+    await reload({silent:true});
   }
   function setRealtimeState(status){
     const el = document.getElementById('rtStatus');
