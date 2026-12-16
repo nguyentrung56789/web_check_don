@@ -585,7 +585,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #q{min-width:0;width:100%;padding:8px 10px}
 #sbState{gap:6px;font-size:12px;margin:0;min-width:0}
 #sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
-#capDate,#filterTrangThai,#filterNhanVien,#filterLoaiDon,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
+#capDate,#filterTrangThai,#filterNhanVien,#filterNVQuet,#filterLoaiDon,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
 .inline-label{font-size:12px}
 .grid{min-height:0;min-width:0;flex:1;border-radius:9px;overflow:auto}
 .grid table{width:100%;min-width:0;table-layout:fixed}
@@ -837,6 +837,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
       <label class="inline-label" for="filterNhanVien">NV bán:</label>
       <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
+      <label class="inline-label" for="filterNVQuet">NV quét:</label>
+      <select id="filterNVQuet" autocomplete="off" title="Lọc theo id_nhan_vien của người quét trên danh sách" disabled><option value="">Tất cả NV quét</option></select>
       <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
       <select id="filterLoaiDon" autocomplete="off" title="Lọc đơn COD hoặc không COD">
         <option value="">Tất cả</option>
@@ -1366,6 +1368,10 @@ function bindScanAndButtons(){
     if(!STAFF_PERMISSION_READY || !STAFF_IS_ADMIN){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
     if (FILTER_NV === e.target.value) return;
     FILTER_NV=e.target.value; resetToPage1(); reload();
+  });
+  document.getElementById('filterNVQuet')?.addEventListener('change', e=>{
+    if(!STAFF_PERMISSION_READY || FILTER_NV_QUET===e.target.value) return;
+    FILTER_NV_QUET=e.target.value; resetToPage1(); reload();
   });
   document.getElementById('filterLoaiDon')?.addEventListener('change', e=>{
     if (FILTER_LOAI_DON === e.target.value) return;
@@ -2014,6 +2020,7 @@ async function fetchDistinctStatuses(qtxt, from, to){
 
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
 let FILTER_NV = '';
+let FILTER_NV_QUET = '';
 let FILTER_LOAI_DON = '';
 let STAFF_PERMISSION_READY = false;
 let STAFF_IS_ADMIN = false;
@@ -2066,6 +2073,7 @@ function applyListFilters(query, searchText){
   query=query.in('id_trang_thai',positiveStatusIds());
   if(FILTER_STATUS && !isDeliveryFilter(FILTER_STATUS)) query=query.eq('id_trang_thai',FILTER_STATUS);
   if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
+  if(FILTER_NV_QUET!=='') query=query.eq('id_nhan_vien',FILTER_NV_QUET);
   return applyOrderTypeFilter(query,FILTER_LOAI_DON);
 }
 // Nhóm trạng thái giao hàng: kiểm tra trạng thái hiện tại VÀ toàn bộ lịch sử.
@@ -2179,6 +2187,38 @@ async function loadSellerOptions(){
     console.error('Lỗi tải nhân viên:',e);
   }
 }
+// NV quét là bộ lọc độc lập; không thay đổi quyền xem theo NV bán.
+async function loadScannerOptions(){
+  const sel=document.getElementById('filterNVQuet');
+  sel.disabled=true;
+  sel.replaceChildren(new Option('Tất cả NV quét',''));
+  if(!STAFF_PERMISSION_READY) return;
+  try{
+    const names=new Map(STAFF_IS_ADMIN?SELLER_NAMES:[]);
+    if(!STAFF_IS_ADMIN || !names.size){
+      const size=500;
+      for(let offset=0;;offset+=size){
+        const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv')
+          .not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
+        if(error) throw error;
+        for(const r of data||[]){
+          const id=String(r.id_nv??'').trim();
+          if(id&&!names.has(id)) names.set(id,String(r.ten_nv??'').trim()||id);
+        }
+        if((data||[]).length<size) break;
+      }
+    }
+    const entries=[...names].sort((a,b)=>a[1].localeCompare(b[1],'vi')||a[0].localeCompare(b[0]));
+    const counts=new Map();
+    for(const [,name] of entries) counts.set(name,(counts.get(name)||0)+1);
+    for(const [id,name] of entries) sel.add(new Option(counts.get(name)>1?`${name} (${id})`:name,id));
+    sel.value=FILTER_NV_QUET;
+    sel.disabled=false;
+  }catch(e){
+    sel.options[0].textContent='Không tải được NV quét';
+    console.error('Lỗi tải NV quét:',e);
+  }
+}
 let reloadVersion = 0;
 let reloadController = null;
 let refreshSuccessTimer = null;
@@ -2270,7 +2310,7 @@ async function reload({silent=false}={}){
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
         <td data-cell="stt" data-label="STT">${rFrom + index + 1}</td>
-        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code"><span class="invoice-code-text">${ma}</span>${maRaw?`<button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}</span></td>
+        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code">${maRaw?`<button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}<span class="invoice-code-text">${ma}</span></span></td>
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -2301,6 +2341,7 @@ function resetFiltersOnPageLoad(){
   try{localStorage.removeItem(STATUS_FILTER_KEY);}catch{}
   FILTER_STATUS='';
   FILTER_LOAI_DON='';
+  FILTER_NV_QUET='';
   FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
   selectedOnly=false;
   packingOnly=false;
@@ -2309,7 +2350,7 @@ function resetFiltersOnPageLoad(){
   PAGE_SIZE=100;
   CURRENT_PAGE=1;
   TOTAL_COUNT=0;
-  for(const id of ['q','scan','filterTrangThai','filterLoaiDon']){
+  for(const id of ['q','scan','filterTrangThai','filterLoaiDon','filterNVQuet']){
     const el=document.getElementById(id);if(el)el.value='';
   }
   const seller=document.getElementById('filterNhanVien');
@@ -2387,6 +2428,7 @@ async function init(loginUser){
 
   await initStaffPermission(loginUser);
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
+  await loadScannerOptions();
   resetFiltersOnPageLoad();
   renderStatusFilterOptions();
 
