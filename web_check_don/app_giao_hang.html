@@ -1,7 +1,4 @@
 
-
-
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -67,6 +64,13 @@
       max-width:100%; box-sizing:border-box; margin:0; font-weight:800;
       white-space:normal; text-align:right; overflow-wrap:anywhere; line-height:1.25;
     }
+    #ordersList .order .deliver-action {
+      cursor:pointer; appearance:none; font:inherit; font-size:12px; font-weight:800;
+      color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe;
+      border-radius:999px; padding:4px 8px; text-align:right;
+    }
+    #ordersList .order .deliver-action:disabled { opacity:.6; cursor:wait; }
+    #ordersList .order .deliver-action:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
     @container (max-width:430px) {
       #ordersList .order .row1 { gap:4px; }
       #ordersList .order .order-invoice-group { gap:2px 4px; }
@@ -691,7 +695,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-noncod-scanner-status-combo-money-center';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-order-list-own-delivery-confirm';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -2029,6 +2033,63 @@ function orderScanMeta(r){
   const text=[name,date.short].filter(Boolean).join(' · ');
   return text?`<span class="order-scan-meta" title="${escapeOrderText([name,date.full].filter(Boolean).join(' · '))}">${escapeOrderText(text)}</span>`:'';
 }
+// Chỉ hiển thị nút cho chính người đã ghi lịch sử đi giao (17).
+function canConfirmListDelivery(row,scope){
+  return !!scope?.ownId && safeTrim(row.id_trang_thai)==='17' &&
+    safeTrim(row.id_trang_thai_giao_hang)==='17' &&
+    safeTrim(row.id_nhan_vien)===scope.ownId && !!safeTrim(row.ma_hd);
+}
+async function confirmListDelivery(row,button){
+  if(savingDelivery || button.disabled)return;
+  const ma=safeTrim(row.ma_hd);
+  if(!canConfirmListDelivery(row,ordersScannerScope)){
+    showSlide('Chỉ người đã quét đi giao mới được xác nhận đơn này.','err');return;
+  }
+  if(!window.confirm('Xác nhận giao thành công hóa đơn '+ma+' — '+fmtMoney(row.tong_tien)+'đ?'))return;
+  savingDelivery=true;button.disabled=true;button.textContent='Đang lưu…';
+  const save=$('#saveBtn');if(save)save.disabled=true;
+  let completed=false;
+  try{
+    await supabaseReady;await loadStatusCatalog();
+    const nv=currentEmployee();
+    const {data:staff,error:staffError}=await supa.from('kv_nhan_vien').select('id_nv').eq('ma_nv',nv).eq('hoat_dong',true).limit(2);
+    if(staffError)throw staffError;
+    const idNv=safeTrim(staff?.[0]?.id_nv);
+    if(staff?.length!==1||!idNv||nv!==ordersScannerScope?.maNv)throw new Error('Không xác định được nhân viên hiện tại.');
+    const orders=await sbSelect(TABLE_DON,{ma_hd:'eq.'+ma,limit:2},'id,ma_hd,ma_vd,ma_kh,id_trang_thai');
+    if(orders.length!==1)throw new Error('Không tìm thấy đúng một hóa đơn.');
+    const current=orders[0];
+    await saveHistoryPending(ma,current,idNv);
+    if(safeTrim(current.id_trang_thai)!=='17')throw new Error('Đơn không còn ở trạng thái Đang giao hàng. Tải lại danh sách.');
+    if(safeTrim(current.ma_vd))throw new Error('Đơn có mã vận đơn, không thuộc danh sách giao nội bộ.');
+    const history=await sbSelect('giao_hang',{ma_hd:'eq.'+ma,id_trang_thai:'in.(17,18)'},'id_trang_thai,id_nhan_vien');
+    const assigned=history.filter(h=>safeTrim(h.id_trang_thai)==='17');
+    if(assigned.length!==1||safeTrim(assigned[0].id_nhan_vien)!==idNv)throw new Error('Chỉ nhân viên đã quét đi giao mới được xác nhận giao thành công.');
+    if(history.some(h=>safeTrim(h.id_trang_thai)==='18'))throw new Error('Đơn đã có lịch sử giao thành công. Vui lòng kiểm tra lại.');
+    if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
+    await updateAndLog(ma,current,'18',idNv);
+    const verified=await sbSelect('giao_hang',{ma_hd:'eq.'+ma,id_trang_thai:'eq.18',id_nhan_vien:'eq.'+idNv,limit:1},'ma_hd');
+    if(verified.length!==1)throw new Error('Đã cập nhật trạng thái nhưng chưa xác nhận được lịch sử 18. Kiểm tra dữ liệu trước khi thử lại.');
+    completed=true;
+    renderStatus(statusName('18'));setInfo('ok','✔ '+ma+' — Giao thành công');
+    showSlide(ma+' — GIAO THÀNH CÔNG','ok');playScanBeep('delivered');vibrate([80,60,80]);markScanned(ma);
+    if(statusFilter.value==='17'){
+      const visible=ordersList?.querySelectorAll('.order');
+      if(visible?.length===1&&CURRENT_PAGE>1)CURRENT_PAGE--;
+    }
+    await loadOrders();
+    if(safeTrim(current.ma_kh))window.__openCheckinByMaKh?.(current.ma_kh,ma);
+    else window.__openCheckinByMaHd?.(ma);
+  }catch(e){
+    const msg=e.message||String(e);
+    if(completed){showSlide('Đã giao thành công; lỗi tải lại hoặc mở check-in: '+msg,'warn');}
+    else {playScanBeep('error');setInfo('err',msg);showSlide(msg,'err',5500);}
+    if(!completed)await loadOrders();
+  }finally{
+    savingDelivery=false;if(save)save.disabled=false;
+    if(button.isConnected){button.disabled=false;button.textContent='Đang giao hàng ▾';}
+  }
+}
 function renderOrders(rows,valid=new Map(),contacts=new Map()){
   if(!ordersList)return;
   ordersList.innerHTML='';
@@ -2038,6 +2099,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
   ordersEmpty&&(ordersEmpty.style.display='none');
   rows.forEach(r=>{
     const ma=safeTrim(r.ma_hd),st=statusName(r.id_trang_thai);
+    const canDeliver=canConfirmListDelivery(r,ordersScannerScope);
     const ma_kh=safeTrim(r.ma_kh),mapUrl=orderGoogleMapUrl(r,valid),hasLocation=!!mapUrl;
     const div=document.createElement('div');
     div.className='order';div.dataset.kh=ma_kh;div.dataset.hasLocation=hasLocation?'1':'0';
@@ -2050,7 +2112,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
         <span class="money">${fmtMoney(r.tong_tien)}</span>
         <div class="order-status-group">
           ${orderScanMeta(r)}
-          <span class="badge">${escapeOrderText(st)}</span>
+          ${canDeliver?'<button type="button" class="badge deliver-action" title="Xác nhận giao thành công" aria-label="Xác nhận giao thành công">'+escapeOrderText(st)+' ▾</button>':'<span class="badge">'+escapeOrderText(st)+'</span>'}
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
@@ -2061,6 +2123,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
         <span>ĐC: ${escapeOrderText(resolveOrderAddress(r,contacts)||'Chưa có địa chỉ')}</span>
       </div>
       ${hasLocation?`<div class="row4" style="margin-top:6px"><a href="${escapeOrderText(mapUrl)}" target="_blank" rel="noopener noreferrer" class="map-link" data-kh="${escapeOrderText(ma_kh)}">Xem bản đồ</a></div>`:''}`;
+    div.querySelector('.deliver-action')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void confirmListDelivery(r,e.currentTarget);});
     div.querySelector('.hd-link')?.addEventListener('click',async(e)=>{e.preventDefault();await openDetail(ma);});
     // Link HTTPS trực tiếp: để hệ điều hành mở Google Maps hoặc trình duyệt.
     div.querySelector('.map-link')?.addEventListener('click',e=>e.stopPropagation());
@@ -2165,12 +2228,6 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
-
-
-
-
-
-
 
 
 
