@@ -5,6 +5,9 @@
 
 
 
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -208,6 +211,9 @@
         max-height:48vh;
       }
     }
+    #btnAddLocation{position:fixed;top:104px;left:58px;z-index:2000;height:40px;padding:0 14px;border:0;border-radius:9px;background:#16a34a;color:white;font:700 14px system-ui;cursor:pointer;box-shadow:0 4px 10px #0003}
+    #btnAddLocation:disabled{opacity:.55;cursor:default}
+    @media(max-width:640px){#btnAddLocation{top:106px;left:54px;height:38px}}
     #gpsBtn.following { background:#2563eb; color:white; }
     .gps-direction { background:transparent; border:0; }
     .gps-arrow { width:36px; height:36px; display:block; transform-origin:center; }
@@ -215,19 +221,6 @@
     .gps-arrow .arrow-shape { display:none; }
     .gps-arrow.has-heading .arrow-shape { display:block; }
     .gps-arrow.has-heading .dot-shape { display:none; }
-    #btnAddLocation{position:fixed;left:60px;top:104px;z-index:2000;padding:9px 13px;min-height:40px;border:0;border-radius:9px;background:#16a34a;color:white;font:700 14px system-ui;cursor:pointer;box-shadow:0 3px 10px #0003}
-    #btnAddLocation:disabled{opacity:.6;cursor:default}
-    #addLocationDialog{width:min(460px,calc(100vw - 44px));max-height:82vh;max-height:82dvh;overflow:auto;border:1px solid #e2e8f0;border-radius:12px;padding:14px;color:#172033;background:white;box-shadow:0 8px 30px #0003}
-    #addLocationDialog::backdrop{background:#0007}
-    #addLocationDialog header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
-    #addLocationDialog h2{font-size:17px;margin:0}
-    #addLocationDialog button{font:inherit;cursor:pointer;border:1px solid #d1d5db;border-radius:8px;padding:9px;background:#fff;color:#172033}
-    #addLocationQuery{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:16px}
-    #addLocationResults{display:grid;gap:7px;margin-top:10px}
-    #addLocationResults button{text-align:left;overflow-wrap:anywhere;width:100%}
-    #addLocationResults small{display:block;color:#64748b;margin-top:4px}
-    #addLocationMessage{font-size:13px;color:#475569;margin:10px 0 0}
-    @media(max-width:640px){#btnAddLocation{left:54px;top:106px;min-height:38px}}
   </style>
 </head>
 
@@ -273,12 +266,6 @@
 
 <button id="gpsBtn">📍</button>
 <button id="btnAddLocation" type="button" disabled>＋ Thêm vị trí</button>
-<dialog id="addLocationDialog" aria-labelledby="addLocationTitle">
-  <header><h2 id="addLocationTitle">Thêm vị trí khách hàng</h2><button id="closeAddLocation" type="button" aria-label="Đóng">✕</button></header>
-  <input id="addLocationQuery" type="search" placeholder="Nhập mã KH, tên hoặc số điện thoại" autocomplete="off" aria-label="Tìm khách hàng">
-  <p id="addLocationMessage" role="status"></p>
-  <div id="addLocationResults"></div>
-</dialog>
 <div id="map"></div>
 
 <template id="customerFormTemplate"><main><header><span id="title">Form khách hàng</span><button id="close" type="button">✕</button></header><form id="form">
@@ -290,7 +277,8 @@
 <div class="row"><button id="save" type="submit" disabled>Lưu cập nhật</button><button id="gps" type="button" disabled>Lấy vị trí</button></div><small>Đọc dữ liệu từ sql_nv_checkin_khach_hang · Lưu theo mã khách hàng (ma_kh).</small><div id="msg" role="status">Đang tải dữ liệu...</div></form></main>
 </template>
 <script>
-if (new URLSearchParams(location.search).has("ma_kh")) {
+const formParams = new URLSearchParams(location.search);
+if (formParams.has("ma_kh") || formParams.get("add") === "1") {
   const template = document.getElementById("customerFormTemplate");
   const content = template.content.cloneNode(true);
   document.body.replaceChildren(content);
@@ -302,10 +290,16 @@ if (new URLSearchParams(location.search).has("ma_kh")) {
 const $=id=>document.getElementById(id);const msg=(t,c='')=>{$('msg').textContent=t;$('msg').className=c};
 $('close').onclick=()=>{window.close(); if(!window.closed) location.href='./map_tuyen_checkin_salon.html';};
 if(typeof window.checkLogin!=='function'||!await window.checkLogin())throw new Error('Chưa đăng nhập');
-const key = (new URLSearchParams(location.search).get('ma_kh') || '').trim();
-const addingLocation = new URLSearchParams(location.search).get('them_vi_tri') === '1';
-$('title').textContent = key ? 'Form khách hàng — Mã KH: ' + key : 'Form khách hàng — thiếu mã KH';
-if (!key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản đồ mới.');
+let key = (formParams.get('ma_kh') || '').trim();
+let adding = formParams.get('add') === '1' && !key;
+$('title').textContent = adding ? 'Form khách hàng — Thêm vị trí' : (key ? 'Form khách hàng — Mã KH: ' + key : 'Form khách hàng — thiếu mã KH');
+if (!adding && !key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản đồ mới.');
+if (adding) {
+  $('ma_kh').readOnly=false;
+  $('ma_kh').placeholder='Để trống: tự sinh mã';
+  $('save').textContent='Lưu thêm';
+  $('Da_mua_hang').value='';
+}
   const internalKey = typeof window.getInternalKey === "function"
     ? String(window.getInternalKey() ?? "").trim()
     : "";
@@ -423,10 +417,13 @@ function syncButtons(){
   $('gps').disabled = !loaded || saving || locating;
 }
 async function load(){
-  const {data,error} = await supabase.from(READ_VIEW)
-    .select(columns).eq('ma_kh',key).single();
-  if(error) throw error;
-  if(!data || String(data.ma_kh)!==key) throw new Error('Không tìm thấy đúng mã khách hàng.');
+  let data = {};
+  if (!adding) {
+    const result = await supabase.from(READ_VIEW).select(columns).eq('ma_kh',key).single();
+    if(result.error) throw result.error;
+    data = result.data;
+    if(!data || String(data.ma_kh)!==key) throw new Error('Không tìm thấy đúng mã khách hàng.');
+  }
   const {data:staff,error:staffError} = await supabase.from('kv_nhan_vien')
     .select('ma_nv,ten_nv').eq('hoat_dong',true).order('ten_nv');
   if(staffError) throw staffError;
@@ -447,8 +444,8 @@ async function load(){
     else sel.add(new Option(name || 'Chưa tìm thấy tên ('+current+')',current));
   }
   sel.value=current;
-  $('title').textContent=(addingLocation?'Thêm vị trí — Mã KH: ':'Form khách hàng — Mã KH: ')+key;
-  loaded=true;syncButtons();msg('Đã tải dữ liệu.','ok');
+  $('title').textContent=adding?'Form khách hàng — Thêm vị trí':'Form khách hàng — Mã KH: '+key;
+  loaded=true;syncButtons();msg(adding?'Nhập thông tin khách hàng mới, lấy vị trí rồi bấm Lưu thêm.':'Đã tải dữ liệu.',adding?'':'ok');
 }
 await load();
 $('gps').onclick=()=>{
@@ -457,7 +454,7 @@ $('gps').onclick=()=>{
   locating=true;syncButtons();msg('Đang lấy vị trí...');
   navigator.geolocation.getCurrentPosition(p=>{
     $('lat').value=String(p.coords.latitude);$('lng').value=String(p.coords.longitude);
-    locating=false;syncButtons();msg('Đã lấy vị trí. Bấm Lưu cập nhật để lưu.','ok');
+    locating=false;syncButtons();msg('Đã lấy vị trí. Bấm '+(adding?'Lưu thêm':'Lưu cập nhật')+' để lưu.','ok');
   },e=>{locating=false;syncButtons();msg(e.message,'err');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
 $('form').onsubmit=async e=>{
@@ -476,8 +473,35 @@ $('form').onsubmit=async e=>{
     for(const [f,max] of [['lat',90],['lng',180]])
       if(payload[f]!==''&&(!Number.isFinite(Number(payload[f]))||Math.abs(Number(payload[f]))>max))
         throw new Error('Tọa độ không hợp lệ: '+f);
-    if(addingLocation && (!payload.lat || !payload.lng || Number(payload.lat)===0 || Number(payload.lng)===0))
-      throw new Error('Vui lòng nhập đủ tọa độ hoặc bấm Lấy vị trí.');
+    if (adding) {
+      if(!payload.ten_kh) throw new Error('Vui lòng nhập tên khách hàng.');
+      if(!payload.ma_nv) throw new Error('Vui lòng chọn nhân viên.');
+      if(!payload.lat || !payload.lng || Number(payload.lat)===0 || Number(payload.lng)===0)
+        throw new Error('Vui lòng nhập hoặc lấy tọa độ hợp lệ.');
+      // Mã theo mẫu hiện có: ma_nv_yyyyMMddHHmmss (giờ Việt Nam).
+      const stamp = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()).replace(/\D/g,'');
+      const newKey = $('ma_kh').value.trim() || payload.ma_nv+'_'+stamp;
+      const {data:matches,error:checkError}=await supabase.from(WRITE_TABLE).select('ma_kh').eq('ma_kh',newKey).limit(1);
+      if(checkError) throw checkError;
+      if(matches?.length) throw new Error('Mã khách hàng đã tồn tại. Hãy nhập mã khác hoặc để trống để tự sinh mã mới.');
+      const {data:created,error}=await supabase.from(WRITE_TABLE).insert({...payload,ma_kh:newKey,con_hoat_dong:true}).select('ma_kh');
+      if(error) throw new Error(error.code==='23505'?'Mã khách hàng đã tồn tại. Hãy thử mã khác.':error.message);
+      if(created?.length!==1 || String(created[0].ma_kh)!==newKey) throw new Error('Không xác nhận được bản ghi mới. Kiểm tra lại trước khi lưu thêm.');
+      saved=true;
+      // Chuyển sang chế độ sửa sau khi tạo, tránh INSERT lần thứ hai.
+      key=newKey; adding=false;
+      $('ma_kh').value=key; $('ma_kh').readOnly=true;
+      $('ma_kh').placeholder=''; $('save').textContent='Lưu cập nhật';
+      $('title').textContent='Form khách hàng — Mã KH: '+key;
+      try {
+        const url=new URL(location.href);
+        url.searchParams.delete('add');url.searchParams.set('ma_kh',key);
+        history.replaceState(null,'',url.href);
+      }catch{}
+      try{window.opener?.postMessage({type:'SALON_LOCATION_ADDED',ma_kh:key},location.origin);}catch{}
+      msg('Đã lưu thêm vị trí khách hàng thành công.','ok');
+      return;
+    }
     // Kiểm tra mã khách hàng trước khi UPDATE; không sử dụng cột id.
     const {data:matches,error:checkError}=await supabase.from(WRITE_TABLE)
       .select('ma_kh').eq('ma_kh',key).limit(2);
@@ -488,9 +512,6 @@ $('form').onsubmit=async e=>{
     if(error)throw error;
     if(changed?.length!==1)throw new Error('Không xác nhận được cập nhật đúng một khách hàng.');
     saved=true;
-    if(addingLocation && window.opener && !window.opener.closed){
-      try{window.opener.postMessage({type:'MAP_CUSTOMER_LOCATION_SAVED',ma_kh:key},location.origin);}catch{}
-    }
     await load();msg('Đã lưu cập nhật.','ok');
   }catch(e){
     msg((saved?'Đã lưu nhưng không tải lại được dữ liệu: ':'Lỗi cập nhật: ')+(e.message||e),'err');
@@ -919,6 +940,11 @@ $('form').onsubmit=async e=>{
     }
   }
 
+  let customerFormWindow = null;
+  window.addEventListener('message', e=>{
+    if(e.origin!==location.origin || !customerFormWindow || e.source!==customerFormWindow) return;
+    if(e.data?.type==='SALON_LOCATION_ADDED' && e.data.ma_kh) location.reload();
+  });
   function openCustomerForm(url){
     const sw = window.screen.availWidth || window.screen.width || window.innerWidth || 430;
     const sh = window.screen.availHeight || window.screen.height || window.innerHeight || 760;
@@ -927,73 +953,20 @@ $('form').onsubmit=async e=>{
     const left = Math.max(0, Math.round((sw - w) / 2));
     const top = Math.max(0, Math.round((sh - h) / 2));
 
-    return window.open(
+    customerFormWindow = window.open(
       url,
       "formKhachHang",
       `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );
+    if(!customerFormWindow) location.assign(url);
   }
-
-  // Dùng danh sách gốc đã tải, KHÔNG dùng points (chỉ gồm khách có tọa độ).
-  const addBtn = document.getElementById('btnAddLocation');
-  const addDialog = document.getElementById('addLocationDialog');
-  const addQuery = document.getElementById('addLocationQuery');
-  const addResults = document.getElementById('addLocationResults');
-  const addMessage = document.getElementById('addLocationMessage');
-  let addFormWindow = null, addFormCode = '';
-  function searchLocationCustomers(raw){
-    const q = normalizeText(raw);
-    if(!q) return [];
-    const terms=q.split(/\s+/);
-    const seen=new Set();
-    const matches=[];
-    for(const r of data){
-      const code=String(r.ma_kh??'').trim();
-      if(!code || seen.has(code) || r.con_hoat_dong===false) continue;
-      const hay=normalizeText([code,r.ten_kh,r.dien_thoai,r.dia_chi].filter(Boolean).join(' '));
-      if(!terms.every(t=>hay.includes(t))) continue;
-      seen.add(code); matches.push(r);
-    }
-    return matches.sort((a,b)=>Number(normalizeText(b.ma_kh)===q)-Number(normalizeText(a.ma_kh)===q));
-  }
-  function renderAddLocationResults(){
-    addResults.replaceChildren();
-    const q=addQuery.value.trim();
-    if(!q){addMessage.textContent='Tìm khách hàng, kể cả khách chưa có vị trí.';return;}
-    const matches=searchLocationCustomers(q);
-    addMessage.textContent=matches.length?`Tìm thấy ${matches.length} khách${matches.length>50?' (hiện 50 kết quả đầu, nhập cụ thể hơn)':''}.`:'Không tìm thấy khách hàng đang hoạt động.';
-    for(const r of matches.slice(0,50)){
-      const code=String(r.ma_kh).trim();
-      const btn=document.createElement('button');btn.type='button';
-      const title=document.createElement('b');title.textContent=code+' — '+(r.ten_kh||'Chưa có tên');
-      const detail=document.createElement('small');
-      const lat=Number(r.lat),lng=Number(r.lng);
-      const hasLocation=String(r.lat??'').trim()!=='' && String(r.lng??'').trim()!=='' && Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat)<=90 && Math.abs(lng)<=180 && lat!==0 && lng!==0;
-      detail.textContent=[hasLocation?'Đã có vị trí':'Chưa có vị trí',r.dien_thoai,r.dia_chi].filter(Boolean).join(' · ');
-      btn.append(title,detail);
-      btn.addEventListener('click',()=>{
-        const url=new URL(location.pathname,location.origin);
-        url.searchParams.set('ma_kh',code);
-        url.searchParams.set('them_vi_tri','1');
-        url.searchParams.set('v','6');
-        addFormCode=code;
-        addFormWindow=openCustomerForm(url.href);
-        addDialog.close();
-        if(!addFormWindow) location.assign(url.href);
-      });
-      addResults.appendChild(btn);
-    }
-  }
-  addBtn.disabled=false;
-  addBtn.addEventListener('click',()=>{
-    addQuery.value='';renderAddLocationResults();addDialog.showModal();addQuery.focus();
+  const addLocationButton = document.getElementById('btnAddLocation');
+  addLocationButton.addEventListener('click', ()=>{
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set('add','1');
+    openCustomerForm(url.href);
   });
-  document.getElementById('closeAddLocation').addEventListener('click',()=>addDialog.close());
-  addQuery.addEventListener('input',renderAddLocationResults);
-  window.addEventListener('message',e=>{
-    if(e.origin!==location.origin || !addFormWindow || e.source!==addFormWindow) return;
-    if(e.data?.type==='MAP_CUSTOMER_LOCATION_SAVED' && e.data.ma_kh===addFormCode) location.reload();
-  });
+  addLocationButton.disabled=false;
 
   document.addEventListener("click", e => {
     const formBtn = e.target.closest("[data-form-link]");
