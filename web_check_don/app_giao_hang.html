@@ -124,6 +124,28 @@
     #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
     #ordersFilterRow [hidden] { display:none !important; }
     #ordersFilterRow #statusFilter { flex:1 1 0; }
+    /* Combo nhân viên có tìm kiếm; select gốc giữ giá trị ID để lọc. */
+    #ordersFilterRow > #ordersScannerFilter { display:none !important; }
+    #ordersHeader, #ordersFilterRow { overflow:visible; }
+    #ordersHeader { position:relative; z-index:5; }
+    #ordersScannerPicker { position:relative; flex:1 1 0; min-width:0; }
+    #ordersScannerButton { display:flex; align-items:center; justify-content:space-between; gap:5px;
+      box-sizing:border-box; width:100%; min-width:0; height:34px; margin:0; padding:4px 8px;
+      border:1px solid #767676; border-radius:4px; background:#fff; color:#111827; font:inherit; font-size:13px; text-align:left; }
+    #ordersScannerButtonLabel { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #ordersScannerButton svg { flex:none; width:14px; height:14px; }
+    #ordersScannerPopup { position:absolute; top:calc(100% + 4px); left:0; width:max(100%, 180px); max-width:calc(100vw - 64px);
+      z-index:20; box-sizing:border-box; padding:6px; border:1px solid #cbd5e1; border-radius:8px;
+      background:#fff; color:#111827; box-shadow:0 8px 20px rgba(0,0,0,.18); }
+    #ordersScannerQuery { box-sizing:border-box; width:100%; min-width:0; margin:0 0 5px; height:36px;
+      padding:5px 8px; font-size:16px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
+    #ordersScannerResults { max-height:min(220px, 35vh); overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y; }
+    #ordersScannerResults button { display:block; box-sizing:border-box; width:100%; margin:0; padding:9px 8px;
+      border:0; border-radius:5px; background:#fff; color:#111827; text-align:left; font:inherit; font-size:13px; overflow-wrap:anywhere; }
+    #ordersScannerResults button[aria-pressed="true"] { background:#eff6ff; color:#1d4ed8; font-weight:700; }
+    #ordersScannerResults button:hover, #ordersScannerResults button:focus-visible { background:#e0f2fe; }
+    #ordersScannerResults .scanner-empty { padding:8px; color:#64748b; font-size:12px; }
+    @media(max-width:360px) { #ordersScannerButton { font-size:12px; padding-inline:5px; } }
     #ordersSearchRow { display:flex; align-items:center; gap:6px; margin-top:5px; width:100%; }
     #ordersSearchRow input { box-sizing:border-box; width:100%; max-width:360px; min-width:0; height:30px; margin:0; padding:4px 9px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
     #ordersList .order .invoice-code-wrap { display:inline-flex; align-items:center; gap:3px; min-width:0; max-width:100%; }
@@ -131,6 +153,10 @@
     #ordersList .order .order-map-pin { display:inline-flex; align-items:center; justify-content:center; flex:0 0 20px; width:20px; height:24px; color:#2563eb; text-decoration:none !important; }
     #ordersList .order .order-map-pin svg { width:17px; height:17px; display:block; }
     #ordersList .order .order-phone { color:inherit; text-decoration:none; }
+    #ordersList .order a.order-phone-call,
+    #ordersList .order a.order-phone-call:visited { color:inherit !important; text-decoration:none !important; cursor:pointer; }
+    #ordersList .order a.order-phone-call:focus-visible { outline:2px solid #2563eb; outline-offset:2px; border-radius:4px; }
+    #ordersList .order .order-phone-call svg { width:14px; height:14px; vertical-align:-2px; margin-right:4px; color:#2563eb; }
     #ordersFilterRow select:disabled { opacity:.65; }
     @media(max-width:360px) { #ordersFilterRow { gap:4px; } #ordersFilterRow > select, #ordersScannerName { font-size:12px; } }
   </style>
@@ -376,6 +402,16 @@
           <select id="ordersScannerFilter" aria-label="Nhân viên quét" title="Nhân viên quét" disabled hidden>
             <option value="">Tất cả NV</option>
           </select>
+          <div id="ordersScannerPicker" hidden>
+            <button id="ordersScannerButton" type="button" aria-label="Chọn nhân viên quét" aria-expanded="false" aria-controls="ordersScannerPopup">
+              <span id="ordersScannerButtonLabel">Tất cả NV</span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="ordersScannerPopup" hidden>
+              <input id="ordersScannerQuery" type="search" placeholder="Tìm nhân viên…" aria-label="Tìm nhân viên quét" autocomplete="off" autocapitalize="none" spellcheck="false" />
+              <div id="ordersScannerResults" role="group" aria-label="Danh sách nhân viên quét"></div>
+            </div>
+          </div>
           <span id="ordersScannerName" title="Nhân viên quét" hidden></span>
           <select id="statusFilter" aria-label="Trạng thái giao hàng" title="Trạng thái giao hàng">
             <option value="">Tất cả</option>
@@ -706,7 +742,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-search-map-icon-always-visible';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-searchable-scanner-tel';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1672,13 +1708,13 @@ const detailWrap=$('#detailWrap'),detailSheet=$('#detailSheet'),detailTitle=$('#
 const backOrders=$('#backOrders');
 
 function openSheet(wrap,sheet){if(!wrap||!sheet)return;pauseCameraFor(wrap.id);clearTimeout(wrap._closeTimer);wrap.style.display='block';requestAnimationFrame(()=>sheet.classList.add('active'));}
-function closeSheet(wrap,sheet){if(!wrap||!sheet)return;sheet.classList.remove('active');clearTimeout(wrap._closeTimer);wrap._closeTimer=setTimeout(()=>{wrap.style.display='none';resumeCameraFor(wrap.id);},220);}
+function closeSheet(wrap,sheet){if(!wrap||!sheet)return;if(wrap===ordersWrap)closeScannerPicker();sheet.classList.remove('active');clearTimeout(wrap._closeTimer);wrap._closeTimer=setTimeout(()=>{wrap.style.display='none';resumeCameraFor(wrap.id);},220);}
 function attachSwipe(wrap,sheet){
   if(!wrap||!sheet)return;
   let y0=0,y=0,drag=false;
-  sheet.addEventListener('touchstart',e=>{drag=true;y0=e.touches[0].clientY;sheet.style.transition='none';});
+  sheet.addEventListener('touchstart',e=>{if(wrap===ordersWrap&&e.target.closest('#ordersScannerPicker')){drag=false;return;}drag=true;y0=e.touches[0].clientY;sheet.style.transition='none';});
   sheet.addEventListener('touchmove',e=>{if(!drag)return;y=e.touches[0].clientY;const dy=Math.max(0,y-y0);sheet.style.transform=`translateY(${dy}px)`;});
-  sheet.addEventListener('touchend',()=>{sheet.style.transition='transform .2s ease';const dy=Math.max(0,y-y0);if(dy>100)closeSheet(wrap,sheet);else sheet.style.transform='translateY(0)';drag=false;y0=y=0;});
+  sheet.addEventListener('touchend',()=>{if(!drag)return;sheet.style.transition='transform .2s ease';const dy=Math.max(0,y-y0);if(dy>100)closeSheet(wrap,sheet);else sheet.style.transform='translateY(0)';drag=false;y0=y=0;});
   wrap.addEventListener('click',e=>{if(e.target===wrap)closeSheet(wrap,sheet);});
 }
 attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
@@ -1823,6 +1859,76 @@ const ordersScannerFilter=$('#ordersScannerFilter'),ordersScannerName=$('#orders
 const ordersSearch=$('#ordersSearch');
 let ordersSearchTimer=null;
 let ordersScannerScope=null, ordersScannerInit=null;
+const scannerPicker=$('#ordersScannerPicker'),scannerButton=$('#ordersScannerButton'),
+  scannerButtonLabel=$('#ordersScannerButtonLabel'),scannerPopup=$('#ordersScannerPopup'),
+  scannerQuery=$('#ordersScannerQuery'),scannerResults=$('#ordersScannerResults');
+function scannerSearchKey(value){
+  return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .toLowerCase().replace(/đ/g,'d').trim().replace(/\s+/g,' ');
+}
+function scannerPickerAllowed(){
+  if(!ordersScannerScope?.admin||ordersScannerFilter.disabled)return false;
+  try{return currentEmployee()===ordersScannerScope.maNv;}catch{return false;}
+}
+function closeScannerPicker(restoreFocus=false){
+  if(!scannerPopup)return;
+  scannerPopup.hidden=true;scannerButton.setAttribute('aria-expanded','false');
+  if(restoreFocus&&!scannerPicker.hidden)scannerButton.focus();
+}
+function syncScannerPicker(){
+  const enabled=scannerPickerAllowed();
+  scannerPicker.hidden=!enabled;
+  scannerButton.disabled=!enabled;
+  scannerButtonLabel.textContent=ordersScannerFilter.selectedOptions[0]?.textContent||'Tất cả NV';
+  closeScannerPicker();
+}
+function selectScannerOption(value){
+  if(!scannerPickerAllowed())return;
+  const option=[...ordersScannerFilter.options].find(o=>o.value===value&&!o.disabled);
+  if(!option||(value&&!ordersScannerScope.allowed.has(value)))return;
+  const changed=ordersScannerFilter.value!==value;
+  ordersScannerFilter.value=value;
+  scannerButtonLabel.textContent=option.textContent;
+  closeScannerPicker(true);
+  if(changed)ordersScannerFilter.dispatchEvent(new Event('change',{bubbles:true}));
+}
+function renderScannerOptions(){
+  scannerResults.replaceChildren();
+  const terms=scannerSearchKey(scannerQuery.value).split(' ').filter(Boolean);
+  const options=[...ordersScannerFilter.options].filter(o=>!o.disabled&&terms.every(t=>scannerSearchKey(o.textContent+' '+o.value).includes(t)));
+  for(const option of options){
+    const button=document.createElement('button');button.type='button';
+    button.textContent=option.textContent;
+    button.setAttribute('aria-pressed',String(option.value===ordersScannerFilter.value));
+    button.addEventListener('click',()=>selectScannerOption(option.value));
+    scannerResults.appendChild(button);
+  }
+  if(!options.length){const empty=document.createElement('div');empty.className='scanner-empty';empty.textContent='Không tìm thấy nhân viên';scannerResults.appendChild(empty);}
+  scannerResults.scrollTop=0;
+}
+scannerButton.addEventListener('click',()=>{
+  if(!scannerPickerAllowed()){syncScannerPicker();return;}
+  if(!scannerPopup.hidden){closeScannerPicker();return;}
+  scannerQuery.value='';renderScannerOptions();scannerPopup.hidden=false;
+  scannerButton.setAttribute('aria-expanded','true');scannerQuery.focus();
+});
+scannerQuery.addEventListener('input',renderScannerOptions);
+scannerQuery.addEventListener('keydown',e=>{
+  if(e.isComposing)return;
+  const first=scannerResults.querySelector('button');
+  if(e.key==='Enter'){e.preventDefault();first?.click();}
+  else if(e.key==='ArrowDown'){e.preventDefault();first?.focus();}
+});
+scannerResults.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+    e.preventDefault();const buttons=[...scannerResults.querySelectorAll('button')];
+    const next=buttons.indexOf(document.activeElement)+(e.key==='ArrowDown'?1:-1);
+    if(next<0)scannerQuery.focus();else buttons[next]?.focus();
+  }
+});
+scannerPicker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeScannerPicker(true);}});
+document.addEventListener('pointerdown',e=>{if(!scannerPopup.hidden&&!scannerPicker.contains(e.target))closeScannerPicker();});
+
 const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Đang giao','18':'Đã giao'};
 // Tổng số đơn theo đúng bộ lọc đang áp dụng, không chỉ số đơn trên trang hiện tại.
 function setOrdersFilterCount(total=null,pending=false){
@@ -1841,7 +1947,7 @@ async function prepareOrdersScanner(reset=false){
   if(!reset && ordersScannerScope?.maNv===maNv)return ordersScannerScope;
   if(ordersScannerInit){await ordersScannerInit;if(!reset&&ordersScannerScope?.maNv===maNv)return ordersScannerScope;}
   ordersScannerScope=null;
-  ordersScannerFilter.hidden=true;ordersScannerFilter.disabled=true;ordersScannerName.hidden=true;
+  ordersScannerFilter.hidden=true;ordersScannerFilter.disabled=true;ordersScannerName.hidden=true;syncScannerPicker();
   const task=(async()=>{
     await supabaseReady;
     const {data:staff,error:staffError}=await supa.from('kv_nhan_vien')
@@ -1876,7 +1982,7 @@ async function prepareOrdersScanner(reset=false){
       ordersScannerName.textContent='🔒 '+ownName;ordersScannerName.title='Chỉ xem đơn do '+ownName+' quét';ordersScannerName.hidden=false;
     }
     if(currentEmployee()!==maNv)throw new Error('Tài khoản đã thay đổi, mở lại danh sách.');
-    ordersScannerScope={maNv,ownId,admin,allowed};return ordersScannerScope;
+    ordersScannerScope={maNv,ownId,admin,allowed};syncScannerPicker();return ordersScannerScope;
   })();
   ordersScannerInit=task;
   try{return await task;}finally{if(ordersScannerInit===task)ordersScannerInit=null;}
@@ -1927,7 +2033,7 @@ async function setDefaultStatusFilter(){
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
 tabOrders?.addEventListener('click',async()=>{if(cameraBlocks.has('orders-loading'))return;pauseCameraFor('orders-loading');try{if(ordersSearch)ordersSearch.value='';await setDefaultStatusFilter();await prepareOrdersScanner(true);CURRENT_PAGE=1;await loadOrders();openSheet(ordersWrap,ordersSheet);}catch(e){showSlide(e.message,'err');}finally{resumeCameraFor('orders-loading');}});
 statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
-ordersScannerFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
+ordersScannerFilter?.addEventListener('change',()=>{syncScannerPicker();CURRENT_PAGE=1;loadOrders();});
 ordersSearch?.addEventListener('input',()=>{
   clearTimeout(ordersSearchTimer);
   CURRENT_PAGE=1;
@@ -1978,6 +2084,15 @@ async function loadCustomerContacts(rows){
   return contacts;
 }
 function resolveOrderPhone(r,contacts){return orderPhoneValue(r.dien_thoai)||contacts.get(safeTrim(r.ma_kh))?.phone||'';}
+// Giữ nguyên số hiển thị; chỉ tạo tel: cho số có định dạng gọi hợp lệ.
+function renderOrderPhone(value){
+  const raw=safeTrim(value);
+  if(!raw)return 'Chưa có số';
+  const dial=raw.replace(/[\s().-]/g,'');
+  // Không tự ghép nhiều số hoặc bỏ ký tự bất thường thành một số khác.
+  if(!/^\+?\d{8,15}$/.test(dial))return escapeOrderText(raw);
+  return '<a class="order-phone-call" href="tel:'+escapeOrderText(dial)+'" title="Gọi điện" aria-label="Gọi '+escapeOrderText(raw)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72l.7 3a2 2 0 0 1-.57 2.11L8 10.09a16 16 0 0 0 6 6l1.26-1.26a2 2 0 0 1 2.11-.57l3 .7A2 2 0 0 1 22 16.92z"/></svg>'+escapeOrderText(raw)+'</a>';
+}
 function resolveOrderAddress(r,contacts){return orderAddressValue(r.dia_chi)||contacts.get(safeTrim(r.ma_kh))?.address||'';}
 // Hai bước kiểm tra vị trí giống trang Kiểm tra đơn hàng.
 function escapeOrderText(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
@@ -2169,7 +2284,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
       </div>
       <div class="row3" style="justify-content:space-between">
         <span>KH: ${escapeOrderText(r.ten_kh||'')}</span>
-        <span class="order-phone">ĐT: ${escapeOrderText(resolveOrderPhone(r,contacts)||'Chưa có số')}</span>
+        <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
         <span>ĐC: ${escapeOrderText(resolveOrderAddress(r,contacts)||'Chưa có địa chỉ')}</span>
@@ -2178,6 +2293,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
     div.querySelector('.hd-link')?.addEventListener('click',async(e)=>{e.preventDefault();await openDetail(ma);});
     // Link HTTPS trực tiếp: để hệ điều hành mở Google Maps hoặc trình duyệt.
     div.querySelector('.map-link')?.addEventListener('click',e=>e.stopPropagation());
+    div.querySelector('.order-phone-call')?.addEventListener('click',e=>e.stopPropagation());
     ordersList.appendChild(div);
   });
 }
