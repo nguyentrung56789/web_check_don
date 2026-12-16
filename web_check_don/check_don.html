@@ -756,6 +756,19 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
  .search-update-row #btnCapNhatDon{flex:1 1 auto}
 }
 </style>
+<style id="copy-invoice-css">
+.invoice-code{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;vertical-align:middle}
+.invoice-code-text{min-width:0;overflow-wrap:anywhere}
+.copy-invoice{display:inline-flex;align-items:center;justify-content:center;flex:0 0 23px;width:23px;height:23px;padding:3px!important;background:transparent;color:var(--brand);border:0;border-radius:4px;cursor:pointer;line-height:1}
+.copy-invoice:hover,.copy-invoice:focus-visible{background:#20345e;outline:1px solid var(--brand)}
+.copy-invoice[data-copied="true"]{color:#2dd4bf;background:#103126}
+.copy-invoice svg{width:14px;height:14px;pointer-events:none}
+</style>
+<style id="refresh-success-css">
+/* Chỉ sáng khi đã tải và render thành công, không làm mờ dữ liệu đang xem. */
+.grid.refresh-success{border-color:#2dd4bf;box-shadow:0 0 0 1px rgba(45,212,191,.45),0 0 12px rgba(45,212,191,.28)}
+#sbMsg.refresh-success{color:#5ff3df!important;text-shadow:0 0 8px rgba(45,212,191,.65)}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -786,7 +799,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
     <div id="orderHeader">
     <div class="scan-row">
-      <input id="scan" autocomplete="off" placeholder="Quét mã hóa đơn/mã vận đơn" />
+      <input id="scan" autocomplete="off" placeholder="Quét mã hóa đơn/mã vận đơn – Quét đã in" />
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
 
     </div>
@@ -1289,15 +1302,47 @@ document.getElementById('tbody')?.addEventListener('click', e => {
   openOverlay(link.getAttribute('href'));
 });
 
+// Copy mã hóa đơn, không chọn dòng, không quét và không ghi dữ liệu.
+async function copyInvoiceCode(code){
+  if(navigator.clipboard && typeof navigator.clipboard.writeText==='function'){
+    try{ await navigator.clipboard.writeText(code); return; }catch(_){}
+  }
+  const active=document.activeElement;
+  const field=document.createElement('textarea');
+  field.value=code; field.readOnly=true;
+  field.style.cssText='position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:16px';
+  document.body.appendChild(field);
+  try{
+    field.focus(); field.select(); field.setSelectionRange(0,field.value.length);
+    if(!document.execCommand('copy')) throw new Error('Không thể copy tự động.');
+  }finally{
+    field.remove();
+    if(active?.isConnected) active.focus({preventScroll:true});
+  }
+}
+document.getElementById('tbody')?.addEventListener('click',async e=>{
+  const btn=e.target.closest?.('.copy-invoice');
+  if(!btn) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  const code=btn.dataset.copyMa;
+  if(!code) return;
+  try{
+    await copyInvoiceCode(code);
+    btn.dataset.copied='true'; btn.title='Đã copy '+code;
+    showSlideBanner('✅ Đã copy: '+code,'ok');
+    setTimeout(()=>{delete btn.dataset.copied;btn.title='Copy mã hóa đơn';},1200);
+  }catch(err){showSlideBanner('❌ Không copy được mã: '+code,'err');}
+},true);
+
 /* ================== SCAN / NÚT ================== */
 function bindScanAndButtons(){
   const scan=document.getElementById('scan');
   const btnCheck=document.getElementById('btnCheck');
 
-  if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn';
+  if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn – Quét đã in';
 
   scan?.focus();
-  btnCheck?.addEventListener('click', ()=>{ if(scan?.value.trim()) processScan(); else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn');scan?.focus();} });
+  btnCheck?.addEventListener('click', ()=>{ if(scan?.value.trim()) processScan(); else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn – Quét đã in');scan?.focus();} });
 
   const processScan = ()=>{
     let code=(scan?.value||'').trim();
@@ -1924,6 +1969,7 @@ async function onCapNhatDon(){
       throw new Error('Chưa tải lại được bảng dữ liệu');
     }
     setState(true,'sẵn sàng');
+    showRefreshSuccess(reloadVersion);
     showSlideBanner(notification,'ok');
   }catch(e){
     const msg = e.message || String(e);
@@ -2134,8 +2180,23 @@ async function loadSellerOptions(){
 }
 let reloadVersion = 0;
 let reloadController = null;
+let refreshSuccessTimer = null;
+function clearRefreshSuccess(){
+  clearTimeout(refreshSuccessTimer);
+  refreshSuccessTimer=null;
+  document.querySelector('.grid')?.classList.remove('refresh-success');
+  document.getElementById('sbMsg')?.classList.remove('refresh-success');
+}
+function showRefreshSuccess(version){
+  if(version!==reloadVersion) return;
+  clearRefreshSuccess();
+  document.querySelector('.grid')?.classList.add('refresh-success');
+  document.getElementById('sbMsg')?.classList.add('refresh-success');
+  refreshSuccessTimer=setTimeout(clearRefreshSuccess,1000);
+}
 async function reload({silent=false}={}){
   const version = ++reloadVersion;
+  clearRefreshSuccess();
   reloadController?.abort();
   const controller = new AbortController();
   reloadController = controller;
@@ -2189,9 +2250,7 @@ async function reload({silent=false}={}){
   if (!data.length){
     if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Không có dữ liệu.</td></tr>';
     refreshSelectionUI();
-    
-    
-    
+    showRefreshSuccess(version);
     return;
   }
 
@@ -2210,7 +2269,7 @@ async function reload({silent=false}={}){
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
         <td data-cell="stt" data-label="STT">${rFrom + index + 1}</td>
-        <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
+        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code"><span class="invoice-code-text">${ma}</span>${maRaw?`<button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}</span></td>
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -2232,6 +2291,7 @@ async function reload({silent=false}={}){
       </tr>`;
   }).join('');
   refreshSelectionUI();
+  showRefreshSuccess(version);
 }
 
 /* ================== KHỞI TẠO ================== */
