@@ -1,6 +1,29 @@
 
 
 
+
+
+
+Đầu ra
+
+kiem_tra_don_hang.html
+HTML
+
+kiem_tra_don_hang.txt
+Tài liệu
+
+kiem_tra_don_hang_copy_paste.txt
+Tài liệu
+
+kiem_tra_don_hang_khong_thong_bao.txt
+Tài liệu
+
+kiem_tra_don_hang_cho_phep_null.txt
+Tài liệu
+
+kiem_tra_don_hang_hoan_thien.txt
+Tài liệu
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -1057,8 +1080,8 @@ $('form').onsubmit=async e=>{
   }
 
   // Gửi vị trí công việc: chỉ khi nhân viên chủ động bật, trang đang hiển thị
-  // Máy chủ phải xác thực phiên nhân viên hiện tại và tự xác định id_nv.
-  // Không tin id_nv hoặc ma_nv do trình duyệt gửi. Không mở quyền anon ghi GPS.
+  // Máy chủ phải xác thực phiên nhân viên hiện tại và đối chiếu ma_nv.
+  // ma_nv lấy từ checkLogin(); máy chủ vẫn phải đối chiếu với phiên đã xác thực.
   const locationToggle = document.getElementById("employeeLocationToggle");
   const locationState = document.getElementById("employeeLocationState");
   let locationSharing = false, locationStarting = false, locationTimer = null;
@@ -1068,6 +1091,7 @@ $('form').onsubmit=async e=>{
     locationState.textContent = text;
     locationState.dataset.error = String(error);
   }
+  const consentKey = "employee-location-consent:" + currentMaNV;
   function syncLocationButton(){
     locationToggle.disabled = locationStarting;
     locationToggle.textContent = locationSharing ? "Dừng gửi vị trí" : "Bật gửi vị trí";
@@ -1106,11 +1130,11 @@ $('form').onsubmit=async e=>{
       let result;
       try {
         // API cùng tên miền cần được triển khai trước khi bật chức năng này.
-        // API tự xác thực phiên nhân viên; chỉ nhận tọa độ, không nhận mật khẩu.
+        // API phải đối chiếu ma_nv với phiên xác thực; không nhận mật khẩu.
         const response = await fetch('/api/employee-location', {
           method: 'POST', credentials: 'same-origin', cache: 'no-store',
           headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({kinh_do:longitude, vi_do:latitude}),
+          body: JSON.stringify({ma_nv:currentMaNV, kinh_do:longitude, vi_do:latitude}),
           signal: controller.signal
         });
         if(response.status === 404 || response.status === 405){
@@ -1138,8 +1162,8 @@ $('form').onsubmit=async e=>{
       } else locationMessage("Chưa gửi được GPS: " + msg, true);
     } finally { locationBusy = false; }
   }
-  locationToggle.addEventListener("click", async ()=>{
-    if (locationSharing) { stopLocationSharing(); return; }
+  async function startLocationSharing(){
+    if (locationSharing) return;
     if (locationStarting) return;
     if (!navigator.geolocation || !window.isSecureContext){
       locationMessage("Cần HTTPS và quyền GPS.", true); return;
@@ -1153,15 +1177,9 @@ $('form').onsubmit=async e=>{
       if (generation !== locationGeneration) return;
       if (!checked || String(checked.ma_nv ?? '').trim() !== currentMaNV)
         throw new Error('Phiên nhân viên đã thay đổi. Hãy mở lại bản đồ.');
-      const {data:employees,error:staffError} = await supabase.from("kv_nhan_vien")
-        .select("id_nv").eq("ma_nv",currentMaNV).eq("hoat_dong",true).limit(2);
-      if (generation !== locationGeneration) return;
-      if (staffError) throw staffError;
-      const id = String(employees?.[0]?.id_nv ?? '').trim();
-      if (employees?.length !== 1 || !id)
-        throw new Error('Không xác định được ID nhân viên đang hoạt động.');
       if (document.visibilityState !== "visible") throw new Error("Hãy mở lại bản đồ để bật gửi GPS.");
       locationFailures = 0; locationSharing = true;
+      try { sessionStorage.setItem(consentKey, "yes"); } catch {}
       locationMessage("Đang gửi GPS công việc mỗi 5 giây…");
       void sendEmployeeLocation();
       locationTimer = setInterval(sendEmployeeLocation, 5000);
@@ -1171,6 +1189,14 @@ $('form').onsubmit=async e=>{
     } finally {
       if (generation === locationGeneration) { locationStarting = false; syncLocationButton(); }
     }
+  }
+  locationToggle.addEventListener("click", ()=>{
+    if (locationSharing) {
+      try { sessionStorage.removeItem(consentKey); } catch {}
+      stopLocationSharing();
+      return;
+    }
+    void startLocationSharing();
   });
   // Không ghi vị trí khi chuyển sang nền hoặc đóng trang; bật lại khi cần.
   document.addEventListener("visibilitychange",()=>{
@@ -1238,6 +1264,8 @@ $('form').onsubmit=async e=>{
   updateButton();
   startCompass();
   startGPS();
+  // Tự bắt đầu nếu nhân viên đã chủ động đồng ý chia sẻ trong phiên tab này.
+  try { if (sessionStorage.getItem(consentKey) === "yes") void startLocationSharing(); } catch {}
   if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
 
   const nvMulti = document.getElementById("nvMulti");
