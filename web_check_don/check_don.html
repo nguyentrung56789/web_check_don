@@ -2,6 +2,7 @@
 
 
 
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -777,17 +778,17 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
     <div id="orderHeader">
     <div class="scan-row">
-      <input id="scan" placeholder="Quét mã hóa đơn/mã vận đơn" />
+      <input id="scan" autocomplete="off" placeholder="Quét mã hóa đơn/mã vận đơn" />
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
 
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
     <div class="top search-update-row">
-      <input id="q" class="grow" placeholder="Nhập ma_hd / tên KH…" />
+      <input id="q" autocomplete="off" class="grow" placeholder="Nhập ma_hd / tên KH…" />
       <span class="right-end update-controls">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
-        <input id="capDate" type="date" />
+        <input id="capDate" autocomplete="off" type="date" />
         <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
       </span>
     </div>
@@ -796,7 +797,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     </div><!-- orderHeader -->
     <div id="orderTools">
       <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
-      <label class="mobile-select-page"><input id="selectPageMobile" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
+      <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
       <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
@@ -810,14 +811,14 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
 
       <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
-      <select id="filterTrangThai" title="Lọc theo mã trạng thái">
+      <select id="filterTrangThai" autocomplete="off" title="Lọc theo mã trạng thái">
         <option value="">Tất cả</option>
       </select>
 
       <label class="inline-label" for="filterNhanVien">NV bán:</label>
-      <select id="filterNhanVien" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
+      <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
       <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
-      <select id="filterLoaiDon" title="Lọc đơn COD hoặc không COD">
+      <select id="filterLoaiDon" autocomplete="off" title="Lọc đơn COD hoặc không COD">
         <option value="">Tất cả</option>
         <option value="cod">Đơn COD</option>
         <option value="noncod">Đơn không COD</option>
@@ -829,7 +830,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <table>
         <thead>
           <tr>
-            <th class="select-col"><input id="selectPage" type="checkbox" aria-label="Chọn tất cả đơn trên trang" title="Chọn tất cả đơn trên trang"></th>
+            <th class="select-col"><input id="selectPage" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang" title="Chọn tất cả đơn trên trang"></th>
             <th style="width:170px">mã hóa đơn</th>
             <th class="col-ma-vd">Mã VD</th>
             <th>Vị trí</th>
@@ -857,7 +858,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
         <div style="display:flex;align-items:center;gap:10px">
           <label for="pgSize" class="inline-label">Dòng/trang:</label>
-          <select id="pgSize">
+          <select id="pgSize" autocomplete="off">
             <option>50</option>
             <option selected>100</option>
             <option>200</option>
@@ -1062,8 +1063,7 @@ const __ACCESS_OK__ = true;
 /* filter trạng thái theo don_hang.id_trang_thai */
 const STATUS_FILTER_KEY = 'dh_filter_status';
 let FILTER_STATUS = ''; // mã text, ví dụ '16'
-function loadStatusFilter(){ try{ FILTER_STATUS = localStorage.getItem(STATUS_FILTER_KEY) || ''; }catch{} }
-function saveStatusFilter(){ try{ localStorage.setItem(STATUS_FILTER_KEY, FILTER_STATUS); }catch{} }
+// Không lưu bộ lọc qua F5; chỉ xóa key bộ lọc cũ, không xóa phiên đăng nhập.
 function normStatus(s){ return (s==null ? '' : String(s).trim().toLowerCase()); }
 
 /* ================== TIỆN ÍCH UI ================== */
@@ -1306,7 +1306,6 @@ function bindScanAndButtons(){
   const selTT = document.getElementById('filterTrangThai');
   selTT?.addEventListener('change', ()=>{
     FILTER_STATUS = selTT.value;  // mã trạng thái dạng text
-    saveStatusFilter();
     resetToPage1(); reload();
   });
 
@@ -1866,15 +1865,8 @@ function renderStatusFilterOptions(statusList){
   // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
   const fixedStatuses = [['', 'Tất cả'], ['delivery_pending', 'Chưa giao thành công'], ['delivery_success', 'Đã giao thành công'], ...STATUS_CATALOG.map(([id,name])=>[id,statusOptionLabel(id,name)])];
 
-  // Khôi phục bộ lọc theo ID; chỉ chuyển mã cũ dạng 01–06.
-  const fold = value => vnFold(value).replace(/đ/g,'d');
-  const stored = String(FILTER_STATUS || '').trim();
-  const migrated = LEGACY_STATUS[stored] || stored;
-  const exact = fixedStatuses.find(([id]) => id === migrated);
-  // Bộ lọc đời cũ lưu tên trước khi có nhóm KiotViet: ưu tiên mã nội bộ.
-  const byName = STATUS_CATALOG.filter(([,name]) => fold(name) === fold(stored));
-  FILTER_STATUS = exact?.[0] ?? byName.find(([id])=>Object.values(INTERNAL_STATUS).includes(id))?.[0] ?? (byName.length===1?byName[0][0]:'');
-  saveStatusFilter();
+  // Giữ lựa chọn trong phiên trang hiện tại, không phục hồi từ localStorage.
+  if (!fixedStatuses.some(([id]) => id === FILTER_STATUS)) FILTER_STATUS = ''; 
 
   sel.innerHTML = fixedStatuses
     .map(([value, label]) =>
@@ -2158,6 +2150,32 @@ async function reload({silent=false}={}){
 }
 
 /* ================== KHỞI TẠO ================== */
+// Chỉ chạy một lần lúc khởi tạo trang (F5/mở lại), sau khi đã xác định quyền.
+function resetFiltersOnPageLoad(){
+  try{localStorage.removeItem(STATUS_FILTER_KEY);}catch{}
+  FILTER_STATUS='';
+  FILTER_LOAI_DON='';
+  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
+  selectedOnly=false;
+  packingOnly=false;
+  selectedOrders.clear();
+  selectedPacking.clear();
+  PAGE_SIZE=100;
+  CURRENT_PAGE=1;
+  TOTAL_COUNT=0;
+  for(const id of ['q','scan','filterTrangThai','filterLoaiDon']){
+    const el=document.getElementById(id);if(el)el.value='';
+  }
+  const seller=document.getElementById('filterNhanVien');
+  if(seller){seller.value=FILTER_NV;if(!STAFF_IS_ADMIN)seller.disabled=true;}
+  const date=document.getElementById('capDate');if(date)date.value=todayYMD();
+  const header=document.getElementById('orderHeader');if(header)header.hidden=false;
+  const toggle=document.getElementById('btnToggleHeader');
+  if(toggle){toggle.textContent='Thu nhỏ ▴';toggle.setAttribute('aria-expanded','true');}
+  refreshSelectionUI();
+  updatePagerUI();
+}
+
 async function init(loginUser){
   if (!__ACCESS_OK__) return;
   try{
@@ -2221,13 +2239,9 @@ async function init(loginUser){
     document.head.appendChild(style);
   })();
 
-  const capEl = document.getElementById('capDate');
-  if (capEl && !capEl.value) capEl.value = todayYMD();
-  
-
   await initStaffPermission(loginUser);
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
-  loadStatusFilter();
+  resetFiltersOnPageLoad();
   renderStatusFilterOptions();
 
   showUserBar();
