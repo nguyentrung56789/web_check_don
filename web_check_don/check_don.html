@@ -1,7 +1,5 @@
 
 
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -956,7 +954,7 @@ function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
 }
 // ID nội bộ (text); không trùng các ID vận đơn KiotViet.
-const INTERNAL_STATUS = Object.freeze({CHECKED:'16', SHIPPING:'17', DELIVERED:'18', RETURNED:'19', CANCELLED:'20', PACKED:'21'});
+const INTERNAL_STATUS = Object.freeze({CHECKED:'16', SHIPPING:'17', DELIVERED:'18', RETURNED:'19', CANCELLED:'20', PACKED:'21', PRINTED:'22'});
 // Chỉ chuyển các mã cũ có số 0 đứng trước; không đổi ID KiotViet 1–12, 15.
 const LEGACY_STATUS = Object.freeze({'01':'16','02':'17','03':'18','04':'19','05':'20','06':'21'});
 let STATUS_CATALOG = [];
@@ -1177,7 +1175,7 @@ function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(
 function setScanMsg(cls,text){
   const el=document.getElementById('scanMsg');
   if(!text){ el && (el.textContent=''); el && (el.className='state muted'); return; }
-  el && (el.innerHTML=`<b class="${cls}">${text}</b>`, el.className='state');
+  if(el){const b=document.createElement('b');b.className=cls;b.textContent=String(text);el.replaceChildren(b);el.className='state';}
 }
 
 function renderLocationCell(r){
@@ -1298,7 +1296,7 @@ function bindScanAndButtons(){
   if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn';
 
   scan?.focus();
-  btnCheck?.addEventListener('click', ()=>{ setScanMsg('ok','Đang ở chế độ: Check đơn hàng'); });
+  btnCheck?.addEventListener('click', ()=>{ if(scan?.value.trim()) processScan(); else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn');scan?.focus();} });
 
   const processScan = ()=>{
     let code=(scan?.value||'').trim();
@@ -1360,52 +1358,94 @@ function getCurrentNVID(){
   return '';
 }
 
-async function checkAndOpenByScan(code){
+// Luồng quét in đơn: độc lập với quyền sửa combo trạng thái thủ công.
+let printScanBusy=false;
+function printScanEligibility(order,kind){
+  const cur=order.id_trang_thai;
+  if(cur===INTERNAL_STATUS.PRINTED) return 'Đơn đã in rồi (ID 22).';
+  const allowed=kind==='ma_hd' ? cur===null : ['1','7'].includes(String(cur??'').trim());
+  if(allowed) return '';
+  const required=kind==='ma_hd'?'Chỉ cho phép khi trạng thái là NULL.':'Chỉ cho phép trạng thái Chờ xử lý (1) hoặc Đang lấy hàng (7).';
+  return 'Không được cập nhật Đã in. Trạng thái hiện tại: '+describeOrderStatus(cur)+'. '+required;
+}
+async function savePrintedByScan(found,kind,scannedCode){
+  // Đọc lại bảng ghi chính để không dùng trạng thái đã cũ trong View.
+  const {data:order,error:readError}=await restrictStaff(supa.from(TABLE)
+    .select('id,ma_hd,ma_vd,id_trang_thai').eq('id',found.id).eq(kind,scannedCode)).single();
+  if(readError) throw readError;
+  if(!order) throw new Error('Không tìm thấy đơn hoặc mã đã thay đổi.');
+  const reason=printScanEligibility(order,kind);
+  if(reason) throw new Error(reason);
+  const printed=statusId(INTERNAL_STATUS.PRINTED);
+  const idNv=String(STAFF_OWN_ID??'').trim();
+  if(!idNv||!getCurrentNVID()) throw new Error('Không xác định được mã người quét. Vui lòng đăng nhập lại.');
+  async function hasPrintedHistory(){
+    const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
+      .eq('ma_hd',order.ma_hd).eq('id_trang_thai',printed).limit(1);
+    if(error) throw error;
+    return !!data?.length;
+  }
+  const duplicate=await hasPrintedHistory();
+  const timestamp=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
+  // Điều kiện so sánh trạng thái cũ và mã quét ngăn ghi đè khi thiết bị khác vừa cập nhật.
+  let q=restrictStaff(supa.from(TABLE).update({id_trang_thai:printed})
+    .eq('id',order.id).eq(kind,scannedCode));
+  q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
+  const {data:changed,error:updateError}=await q.select('ma_hd,id_trang_thai');
+  if(updateError) throw updateError;
+  if(changed?.length!==1||changed[0].id_trang_thai!==printed)
+    throw new Error('Đơn đã thay đổi hoặc chưa xác nhận được cập nhật. Kiểm tra lại trước khi quét tiếp.');
   try{
-    setScanMsg('ok','Đang kiểm tra…');
-
-    const urlMatch = String(code).match(/[?&]ma_hd=([^&#]+)/i);
-    if (urlMatch) code = decodeURIComponent(urlMatch[1]);
-
-    // 1) Ưu tiên ma_hd
-    let { data } = await restrictStaff(supa.from(READ_VIEW).select('ma_hd').eq('ma_hd', code)).maybeSingle();
-
-    // 2) fallback ma_vd
-    if (!data || !data.ma_hd) {
-      const alt = await restrictStaff(supa.from(READ_VIEW)
-        .select('ma_hd, ma_vd')
-        .eq('ma_vd', code))
-        .maybeSingle();
-      if (alt.data && alt.data.ma_hd) {
-        data = { ma_hd: alt.data.ma_hd };
-      } else {
-        showSlideBanner('❌ Không tìm thấy mã hóa đơn / mã vận đơn: ' + esc(code), 'err');
-        setScanMsg('err','Không tìm thấy');
-        return;
-      }
+    if(!duplicate){
+      const {error}=await supa.from('giao_hang').insert({ma_hd:order.ma_hd,id_trang_thai:printed,id_nhan_vien:idNv,ngay_trang_thai:timestamp});
+      if(error && !(error.code==='23505' && await hasPrintedHistory())) throw error;
     }
-
-    const tenNV = getCurrentNVName();
-    const qs = new URLSearchParams({ ma_hd: data.ma_hd });
-
-    const { data: detail, error: detailError } = await restrictStaff(supa.from(READ_VIEW)
-      .select('id_trang_thai,id_trang_thai_giao_hang')
-      .eq('ma_hd', data.ma_hd))
-      .maybeSingle();
-
-    if(detailError) throw detailError;
-    if (['6', INTERNAL_STATUS.CANCELLED].includes(String(detail?.id_trang_thai ?? ''))) {
-      showSlideBanner('⚠️ Đơn hàng này đã bị hủy — không thể mở chi tiết.', 'err');
-      setScanMsg('err', 'Đơn hàng đã hủy');
-      return;
+    if(!await hasPrintedHistory()) throw new Error('Không đọc được lịch sử trạng thái 22.');
+  }catch(e){
+    throw new Error('Đã cập nhật đơn thành Đã in (22), nhưng chưa xác nhận được lịch sử giao hàng. Kiểm tra Supabase, không quét lại để ghi trùng. '+(e.message||e));
+  }
+  return {ma_hd:order.ma_hd,duplicate};
+}
+async function checkAndOpenByScan(code){
+  if(printScanBusy){showSlideBanner('Đang xử lý mã trước. Vui lòng đợi kết quả.','err');return;}
+  printScanBusy=true;
+  manualStatusSaving++;
+  let changed=false;
+  try{
+    setScanMsg('ok','Đang kiểm tra và lưu Đã in…');
+    const urlMatch=String(code).match(/[?&]ma_hd=([^&#]+)/i);
+    if(urlMatch) code=decodeURIComponent(urlMatch[1]);
+    code=String(code).trim();
+    if(!code) throw new Error('Thiếu mã cần quét.');
+    // Ưu tiên mã hóa đơn. Chỉ fallback nếu không có bản ghi, không fallback khi truy vấn lỗi.
+    let kind='ma_hd';
+    let result=await restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
+    if(result.error) throw result.error;
+    if(!result.data?.length&&!urlMatch){
+      kind='ma_vd';
+      result=await restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
+      if(result.error) throw result.error;
     }
-
-    if (tenNV) qs.set('nv_xn', tenNV);
-    setScanMsg('ok','Đã tìm thấy — mở chi tiết…');
+    if(!result.data?.length) throw new Error('Không tìm thấy mã hoặc đơn không thuộc phạm vi được xem: '+code);
+    if(result.data.length!==1) throw new Error('Mã bị trùng nhiều đơn. Không cập nhật.');
+    const found=result.data[0];
+    const saved=await savePrintedByScan(found,kind,code);
+    changed=true;
+    const qs=new URLSearchParams({ma_hd:saved.ma_hd});
+    const tenNV=getCurrentNVName();if(tenNV)qs.set('nv_xn',tenNV);
+    const message='Đã in: '+saved.ma_hd+(saved.duplicate?' — lịch sử 22 đã tồn tại.':'');
+    setScanMsg('ok',message);
+    showSlideBanner('✅ '+message,'ok');
     openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
-  } catch(err) {
-    showSlideBanner('❌ Lỗi: ' + esc(err.message || err), 'err');
-    setScanMsg('err','Đã xảy ra lỗi');
+  }catch(err){
+    const message=String(err?.message||err);
+    showSlideBanner('❌ '+message,'err');
+    setScanMsg('err',message);
+  }finally{
+    printScanBusy=false;
+    manualStatusSaving=Math.max(0,manualStatusSaving-1);
+    // Realtime cũng sẽ tải lại; cập nhật ngay để không giữ dữ liệu cũ trên bảng.
+    if(changed) void reload({silent:true}).catch(e=>console.warn('Không tải lại được danh sách:',e));
   }
 }
 
@@ -2726,6 +2766,8 @@ window.addEventListener('message', async (ev) => {
 </script>
 </body>
 </html>
+
+
 
 
 
