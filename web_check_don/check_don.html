@@ -1,30 +1,5 @@
 
 
-
-
-
-all
-
-all
-
-all
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -1916,10 +1891,10 @@ async function fetchDistinctStatuses(qtxt, from, to){
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
 let FILTER_NV = '';
 let FILTER_LOAI_DON = '';
-// Cờ COD của hóa đơn từ view; không dựa vào mã vận đơn.
+// Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
 function applyOrderTypeFilter(query, type){
-  if(type==='cod') return query.eq('don_hang',true);
-  if(type==='noncod') return query.not('don_hang','is',true);
+  if(type==='cod') return query.not('ma_vd','is',null).neq('ma_vd','');
+  if(type==='noncod') return query.or('ma_vd.is.null,ma_vd.eq.');
   return query;
 }
 const SELLER_NAMES = new Map();
