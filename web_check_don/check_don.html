@@ -1,9 +1,269 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+  />
 
+  <title>Ứng dụng giao hàng</title>
 
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <meta name="theme-color" content="#1a73e8" />
+  <meta name="format-detection" content="telephone=no" />
 
+  
 
+  
 
+  <script src="./js/internal_key.js"></script>
+  <script src="./js/cod_config.js"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/@zxing/"></script>
+  
 
+  <link rel="stylesheet" href="./css/app_giao_hang.css" />
+  <style>
+    /* Chỉ thu nhỏ nội dung chữ trong danh sách, không ảnh hưởng camera/chi tiết. */
+    #ordersList .order .row1 > *,
+    #ordersList .order .row2 > *,
+    #ordersList .order .row3 > *,
+    #ordersList .order .row4 > * { zoom: .9; }
+    /* 3 nhóm: mã + ngày bên trái, tiền ở chính giữa, người quét + trạng thái bên phải. */
+    #ordersList { container-type:inline-size; }
+    #ordersList .order .row1 {
+      display:grid; grid-template-columns:minmax(0,1fr) max-content minmax(0,1fr);
+      align-items:center; gap:6px; margin-bottom:3px;
+    }
+    #ordersList .order .order-invoice-group {
+      display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-start;
+      gap:2px 5px; min-width:0; max-width:100%;
+    }
+    #ordersList .order .row1 .hd-link {
+      flex:0 0 auto; max-width:100%; font-weight:800;
+      text-decoration:none !important; white-space:normal; overflow-wrap:anywhere;
+    }
+    #ordersList .order .order-invoice-date {
+      flex:0 0 auto; max-width:100%; color:#334155; font-size:12px;
+      line-height:1.25; font-weight:700; white-space:normal;
+    }
+    #ordersList .order .row1 .money {
+      grid-column:2; justify-self:center; text-align:center;
+      white-space:nowrap; font-weight:800; color:#334155; margin:0;
+    }
+    #ordersList .order .order-status-group {
+      grid-column:3; display:flex; flex-direction:column; align-items:flex-end;
+      justify-content:center; gap:2px; min-width:0; max-width:100%; text-align:right;
+    }
+    #ordersList .order .row1 .order-scan-meta {
+      max-width:100%; min-width:0; color:#334155; text-align:right; font-weight:800;
+      font-size:12px; line-height:1.25; overflow-wrap:anywhere;
+    }
+    #ordersList .order .row1 .badge {
+      max-width:100%; box-sizing:border-box; margin:0; font-weight:800;
+      white-space:normal; text-align:right; overflow-wrap:anywhere; line-height:1.25;
+    }
+    #ordersList .order .deliver-action {
+      cursor:pointer; appearance:none; font:inherit; font-size:12px; font-weight:800;
+      color:#1d4ed8; background:#eff6ff; border:1px solid #bfdbfe;
+      border-radius:999px; padding:4px 8px; text-align:right;
+    }
+    #ordersList .order .deliver-action:disabled { opacity:.6; cursor:wait; }
+    #ordersList .order .deliver-action:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+    @container (max-width:430px) {
+      #ordersList .order .row1 { gap:4px; }
+      #ordersList .order .order-invoice-group { gap:2px 4px; }
+      #ordersList .order .row1 .hd-link { font-size:14px; }
+      #ordersList .order .order-invoice-date,
+      #ordersList .order .row1 .order-scan-meta,
+      #ordersList .order .row1 .badge { font-size:11px; }
+      #ordersList .order .row1 .money { font-size:14px; }
+    }
+    @container (max-width:320px) {
+      #ordersList .order .row1 { gap:3px; }
+      #ordersList .order .row1 .hd-link,
+      #ordersList .order .row1 .money { font-size:12px; }
+      #ordersList .order .order-invoice-date,
+      #ordersList .order .row1 .order-scan-meta,
+      #ordersList .order .row1 .badge { font-size:10px; }
+    }
+    #scanCameraTools { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+    #scanCameraTools[hidden], #scanCameraTools [hidden] { display:none !important; }
+    #scanCameraTools button { min-height:36px; padding:5px 10px; }
+    #scanCameraTools button[aria-pressed="true"] { background:#1a73e8; color:#fff; }
+    #scanCameraTools label { display:flex; gap:6px; align-items:center; font-size:12px; }
+    #scanCameraTools input { width:100px; padding:0; min-width:0; }
+    /* Mã đơn / mã vận đơn và ô nhập trên cùng một dòng. */
+    #rowDon, #rowVD {
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+    #rowDon > label, #rowVD > label { margin:0; white-space:nowrap; }
+    #rowDon > input, #rowVD > input { margin:0; width:100%; min-width:0; box-sizing:border-box; }
+    /* Một ô trạng thái cố định dưới camera, không làm nhảy bố cục. */
+    #statusText {
+      box-sizing:border-box; display:block; width:100%; min-width:0;
+      height:44px; min-height:44px; max-height:44px;
+      padding:10px 12px; line-height:22px; margin:0;
+      white-space:nowrap; overflow-x:auto; overflow-y:hidden;
+      text-overflow:clip; scrollbar-width:none;
+    }
+    #statusText::-webkit-scrollbar { display:none; }
+    #statusText.info-ok { background:#dcfce7; color:#166534; border-color:#86efac; }
+    #statusText.info-err { background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
+    #statusText.info-warn { background:#fef3c7; color:#92400e; border-color:#fcd34d; }
+    /* Tiêu đề sheet chỉ còn một hàng điều khiển. */
+    #ordersHeader { padding:4px 8px 7px; }
+    #ordersHeader .grip { margin:3px auto 5px; }
+    #ordersFilterRow { display:flex; align-items:center; gap:6px; width:100%; min-width:0; flex-wrap:nowrap; }
+    #ordersFilterRow > select { flex:1 1 0; min-width:0; width:0; max-width:none; margin:0; height:34px; padding:4px 6px; font-size:13px; }
+    #ordersFilterRow #ordersMapLink { display:inline-flex !important; align-items:center; justify-content:center; flex:0 0 36px; width:36px; height:34px; line-height:34px; text-align:center; font-size:20px; text-decoration:none; margin:0; }
+    #ordersScannerName { flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; color:#475569; text-align:center; }
+    #ordersFilterRow [hidden] { display:none !important; }
+    #ordersFilterRow #statusFilter { flex:1 1 0; }
+    #ordersSearchRow { display:flex; align-items:center; gap:6px; margin-top:5px; width:100%; }
+    #ordersSearchRow input { box-sizing:border-box; width:100%; max-width:360px; min-width:0; height:30px; margin:0; padding:4px 9px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
+    #ordersList .order .invoice-code-wrap { display:inline-flex; align-items:center; gap:3px; min-width:0; max-width:100%; }
+    #ordersList .order .invoice-code-wrap .hd-link { flex:0 1 auto; min-width:0; }
+    #ordersList .order .order-map-pin { display:inline-flex; align-items:center; justify-content:center; flex:0 0 20px; width:20px; height:24px; color:#2563eb; text-decoration:none !important; }
+    #ordersList .order .order-map-pin svg { width:17px; height:17px; display:block; }
+    #ordersList .order .order-phone { color:inherit; text-decoration:none; }
+    #ordersFilterRow select:disabled { opacity:.65; }
+    @media(max-width:360px) { #ordersFilterRow { gap:4px; } #ordersFilterRow > select, #ordersScannerName { font-size:12px; } }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+
+    <!--
+      Giữ lại các phần tử đăng nhập ở trạng thái ẩn
+      để app_giao_hang.js cũ không bị lỗi null nếu vẫn tham chiếu.
+      Nếu chưa có phiên đăng nhập, ứng dụng vẫn được mở.
+    -->
+    <section
+      id="login"
+      class="card"
+      style="display:none !important"
+      aria-hidden="true"
+    >
+      <h2>Đăng nhập nhân viên</h2>
+
+      <div class="grid">
+        <div>
+          <label for="ma_nv">Mã nhân viên</label>
+          <input id="ma_nv" autocomplete="username" />
+        </div>
+
+        <div>
+          <label for="mat_khau">Mật khẩu</label>
+          <input
+            id="mat_khau"
+            type="password"
+            autocomplete="current-password"
+          />
+        </div>
+
+        <button id="btnLogin" type="button">
+          Đăng nhập
+        </button>
+
+        <div id="loginMsg"></div>
+      </div>
+    </section>
+
+    <!-- APP GIAO HÀNG -->
+    <section id="app">
+      <div class="top">
+        <div class="row">
+          <button
+            id="startBtn"
+            class="cam-btn"
+            type="button"
+          >
+            📷 Bật camera
+          </button>
+
+          <button
+            id="refreshBtn"
+            class="small-btn"
+            type="button"
+          >
+            ♻️ Làm tươi
+          </button>
+
+          <button
+            id="installBtn"
+            class="small-btn install-btn"
+            type="button"
+          >
+            📲 Cài đặt
+          </button>
+        </div>
+
+        <div class="bell bell-top">
+          <button
+            id="tabBell"
+            type="button"
+            title="Thông báo"
+     
+Đã xử lý trong 1m 21s
+Tôi sẽ bổ sung tìm kiếm ngay trong combo nhân viên, giữ nguyên bộ lọc trạng thái và các chức năng giao hàng hiện tại.
+Đã kiểm tra tệp, mã giao hàng, bộ chọn và trình duyệt
+Tôi đã thêm combo tìm kiếm không dấu, giữ nguyên ID nhân viên để bộ lọc không bị sai. Tôi cũng giữ chức năng bấm gọi điện từ bản trước và đang kiểm tra thao tác chọn nhân viên.
+Đã kiểm thử bộ chọn quét trên trình duyệt giả lập
+Đã hoàn thiện toàn bộ code, bổ sung combo nhân viên có tích hợp tìm kiếm.
+🗺️
+Tất cả NV
+
+Đang giao (43)
+
+Tìm nhân viên…
+Tất cả NV
+Cường
+Ninh kute
+thép
+Thúy Hằng
+Minh họa combo tìm kiếm mới.
+- Tìm tên nhân viên có dấu hoặc không dấu.
+- Chọn nhân viên xong tự đóng combo và lọc đơn hàng.
+- Chỉ Admin được chọn nhân viên khác.
+- Giữ logo bản đồ luôn hiển thị.
+- Giữ mặc định Đang giao và tổng số đơn.
+- Giữ chức năng bấm số điện thoại để gọi từ bản trước.
+- Không cần cài thêm thư viện hoặc thay đổi Supabase.
+Tải toàn bộ code TXT đã hoàn thiện⁠
+
+Đã kiểm tra cú pháp JavaScript và thử nghiệm combo trên Chromium thành công. Chưa kiểm thử trên iPhone và dữ liệu Supabase thực tế.
+app_giao_hang_combo_tim_nhan_vien.txtTài liệu
+Văn bản đã dán (1)(20261216-090105).txtTài liệu
+code này cũng tạo cho tôi lọc 3 cái này tìm như vậy
+Đã xử lý trong 1m 18s
+Tôi sẽ thêm tìm kiếm có dấu và không dấu vào cả ba combo, giữ nguyên bộ lọc và phân quyền hiện tại trong code anh vừa gửi.
+Đã kiểm tra mã và thêm bộ lọc tìm kiếm nâng cao
+Tôi đã thêm ba combo tìm kiếm và kiểm tra cú pháp JavaScript thành công. Tôi đang thử thao tác chọn, tìm không dấu và kiểm tra combo NV bán vẫn bị khóa với nhân viên thường.
+Đã kiểm tra nhanh bộ lọc tìm kiếm
+Đã hoàn thiện cả 3 combo lọc có tích hợp tìm kiếm trên code anh vừa gửi.
+Trạng tháiTất cả
+NV bánTất cả nhân viên
+NV quétTất cả NV quét
+Anh có thể bấm thử cả 3 combo trên.
+- Tìm kiếm tiếng Việt có dấu và không dấu.
+- Chọn xong tự đóng combo và lọc dữ liệu.
+- Ba bộ lọc hoạt động kết hợp với nhau.
+- Giữ nguyên quyền Admin, Thu ngân và nhân viên thường.
+- F5 vẫn trở về bộ lọc mặc định.
+- Không phát sinh thêm truy vấn Supabase khi gõ tìm kiếm.
+Tải toàn bộ code TXT đã hoàn thiện⁠
+
+Đã kiểm tra cú pháp toàn bộ JavaScript và thử nghiệm cả ba combo trên Chromium với dữ liệu mô phỏng thành công. Không thay đổi Supabase, chưa kiểm thử trên website thực tế.
+check_don_3_combo_tim_kiem.txtTài liệu
+Đầu rakiem_tra_don_hang.htmlHTML   kiem_tra_don_hang.txtTài liệu   kiem_tra_don_hang_copy_paste.txtTài liệu   kiem_tra_don_hang_khong_thong_bao.txtTài liệu   kiem_tra_don_hang_cho_phep_null.txtTài liệu   kiem_tra_don_hang_hoan_thien.txtTài liệu
+Hiện thêm 50
+      check don 3 combo tim kiem
+ Thoát chế độ xem mở rộng
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -771,6 +1031,29 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* Chỉ sáng khi đã tải và render thành công, không làm mờ dữ liệu đang xem. */
 .grid.refresh-success{border-color:#2dd4bf;box-shadow:0 0 0 1px rgba(45,212,191,.45),0 0 12px rgba(45,212,191,.28)}
 #sbMsg.refresh-success{color:#5ff3df!important;text-shadow:0 0 8px rgba(45,212,191,.65)}
+</style>
+<style id="searchable-filter-css">
+/* Ba combo tìm kiếm; select gốc vẫn giữ giá trị và sự kiện lọc cũ. */
+#sbState select.sf-native{display:none!important}
+.sf-wrap{display:inline-flex;flex:0 1 190px;min-width:130px;max-width:240px;vertical-align:middle}
+.sf-wrap[data-filter="filterTrangThai"]{flex-basis:220px}
+.sf-trigger{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:0;height:32px;padding:5px 9px!important;border:1px solid var(--line);border-radius:7px;background:#111b3a;color:var(--txt);font:inherit;font-weight:400;text-align:left;white-space:nowrap}
+.sf-trigger .sf-caption{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sf-arrow{width:8px;height:8px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin:0 3px 4px 0;flex:none}
+.sf-trigger[aria-expanded="true"] .sf-arrow{transform:rotate(225deg);margin-bottom:0}
+.sf-trigger:disabled{cursor:default;opacity:1;color:var(--muted)}
+.sf-trigger:focus-visible,.sf-trigger[aria-expanded="true"]{outline:1px solid var(--brand);border-color:var(--brand)}
+.sf-panel{position:fixed;z-index:9000;display:flex;flex-direction:column;gap:6px;padding:7px;background:var(--panel);color:var(--txt);border:1px solid #334a78;border-radius:9px;box-shadow:0 8px 24px #0007;font:13px/1.4 system-ui,sans-serif;overflow:hidden}
+.sf-panel[hidden]{display:none!important}
+.sf-panel .sf-search{width:100%;min-width:0;flex:none;margin:0;padding:7px 9px;border:1px solid #334a78;background:#0b1220;color:var(--txt);border-radius:6px;outline:none;font:inherit}
+.sf-panel .sf-search:focus{border-color:var(--brand)}
+.sf-list{overflow:auto;min-height:0;overscroll-behavior:contain}
+.sf-option{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:5px;background:transparent;color:var(--txt);font:inherit;padding:8px 9px;cursor:pointer;overflow-wrap:anywhere}
+.sf-option:hover,.sf-option:focus-visible{background:#20345e;outline:none}
+.sf-option[aria-pressed="true"]{background:#18345a;color:var(--head-txt);font-weight:600}
+.sf-option:disabled{opacity:.5;cursor:default}
+.sf-empty{padding:8px;color:var(--muted)}
+@media(max-width:520px){.sf-wrap,.sf-wrap[data-filter="filterTrangThai"]{flex:1 1 125px;min-width:110px;max-width:none}.sf-panel .sf-search{font-size:16px}}
 </style>
 </head>
 <body>
@@ -2364,6 +2647,7 @@ function resetFiltersOnPageLoad(){
   }
   const seller=document.getElementById('filterNhanVien');
   if(seller){seller.value=FILTER_NV;if(!STAFF_CAN_MANAGE_ORDERS)seller.disabled=true;}
+  window.syncSearchableOrderFilters?.();
   const date=document.getElementById('capDate');if(date)date.value=todayYMD();
   const header=document.getElementById('orderHeader');if(header)header.hidden=false;
   const toggle=document.getElementById('btnToggleHeader');
@@ -2888,10 +3172,98 @@ window.addEventListener('message', async (ev) => {
   controls();
 })();
 </script>
+<script id="searchable-filter-js">
+(function initSearchableFilters(){
+  'use strict';
+  const fields=[['filterTrangThai','Trạng thái','Tìm trạng thái…'],['filterNhanVien','NV bán','Tìm nhân viên bán…'],['filterNVQuet','NV quét','Tìm nhân viên quét…']];
+  const fold=s=>String(s??'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/đ/g,'d').trim();
+  const widgets=[];
+  let active=null;
+  function close(w,restore=false){
+    if(!w)return;
+    w.panel.hidden=true;w.trigger.setAttribute('aria-expanded','false');
+    if(active===w)active=null;
+    if(restore&&!w.trigger.disabled)w.trigger.focus({preventScroll:true});
+  }
+  function position(w){
+    const r=w.trigger.getBoundingClientRect(),vw=document.documentElement.clientWidth,vh=window.innerHeight;
+    const width=Math.min(Math.max(r.width,240),vw-16);
+    const below=vh-r.bottom-8,above=r.top-8;
+    const down=below>=190||below>=above;
+    const height=Math.min(320,Math.max(60,down?below:above));
+    w.panel.style.width=width+'px';w.panel.style.maxHeight=height+'px';
+    w.panel.style.left=Math.max(8,Math.min(r.left,vw-width-8))+'px';
+    w.panel.style.top=down?(r.bottom+4)+'px':'auto';
+    w.panel.style.bottom=down?'auto':(vh-r.top+4)+'px';
+  }
+  function choose(w,opt){
+    if(w.select.disabled||opt.disabled||opt.parentElement?.disabled||!Array.from(w.select.options).includes(opt))return;
+    const before=w.select.value;
+    w.select.selectedIndex=opt.index;
+    close(w,true);
+    if(before!==w.select.value)w.select.dispatchEvent(new Event('change',{bubbles:true}));
+    sync(w);
+  }
+  function render(w){
+    const query=fold(w.search.value);w.list.replaceChildren();
+    for(const opt of w.select.options){
+      if(opt.hidden||!(fold(opt.textContent).includes(query)||fold(opt.value).includes(query)))continue;
+      const btn=document.createElement('button');btn.type='button';btn.className='sf-option';
+      btn.disabled=opt.disabled||!!opt.parentElement?.disabled;
+      const selected=opt.index===w.select.selectedIndex;
+      btn.setAttribute('aria-pressed',String(selected));
+      const name=document.createElement('span');name.textContent=opt.textContent;btn.append(name);
+      if(selected){const check=document.createElement('span');check.textContent='✓';check.setAttribute('aria-hidden','true');btn.append(check);}
+      btn.addEventListener('click',()=>choose(w,opt));w.list.append(btn);
+    }
+    if(!w.list.childElementCount){const empty=document.createElement('div');empty.className='sf-empty';empty.textContent='Không tìm thấy kết quả';w.list.append(empty);}
+  }
+  function sync(w){
+    const opt=w.select.options[w.select.selectedIndex];
+    w.caption.textContent=opt?.textContent||'Tất cả';w.trigger.title=opt?.textContent||w.label;
+    w.trigger.disabled=w.select.disabled;
+    if(active===w){if(w.select.disabled)close(w);else render(w);}
+  }
+  function open(w){
+    if(w.select.disabled)return;
+    if(active)close(active);
+    sync(w);active=w;w.search.value='';render(w);
+    w.panel.hidden=false;w.trigger.setAttribute('aria-expanded','true');position(w);w.search.focus({preventScroll:true});
+  }
+  for(const [id,label,placeholder] of fields){
+    const select=document.getElementById(id);if(!select)continue;
+    const wrap=document.createElement('span');wrap.className='sf-wrap';wrap.dataset.filter=id;
+    const trigger=document.createElement('button');trigger.type='button';trigger.className='sf-trigger';trigger.id=id+'SearchButton';
+    trigger.setAttribute('aria-label',label);trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-controls',id+'SearchPanel');
+    const caption=document.createElement('span');caption.className='sf-caption';
+    const arrow=document.createElement('span');arrow.className='sf-arrow';arrow.setAttribute('aria-hidden','true');trigger.append(caption,arrow);wrap.append(trigger);
+    const panel=document.createElement('div');panel.id=id+'SearchPanel';panel.className='sf-panel';panel.hidden=true;panel.setAttribute('role','group');panel.setAttribute('aria-label',label);
+    const search=document.createElement('input');search.type='search';search.className='sf-search';search.placeholder=placeholder;search.setAttribute('aria-label',placeholder);search.autocomplete='off';
+    const list=document.createElement('div');list.className='sf-list';panel.append(search,list);
+    select.after(wrap);document.body.append(panel);
+    const w={select,wrap,trigger,caption,panel,search,list,label};widgets.push(w);
+    trigger.addEventListener('click',()=>active===w?close(w,true):open(w));
+    search.addEventListener('input',()=>render(w));
+    panel.addEventListener('keydown',e=>{
+      if(e.isComposing)return;
+      if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close(w,true);return;}
+      const opts=[...list.querySelectorAll('button:not(:disabled)')],index=opts.indexOf(document.activeElement);
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+        e.preventDefault();const next=e.key==='ArrowDown'?Math.min(index+1,opts.length-1):index-1;
+        if(next<0)search.focus();else opts[next]?.focus();
+      }else if(e.key==='Enter'&&document.activeElement===search){e.preventDefault();opts[0]?.click();}
+    });
+    select.addEventListener('change',()=>sync(w));
+    new MutationObserver(()=>sync(w)).observe(select,{attributes:true,childList:true,subtree:true,characterData:true});
+    sync(w);select.classList.add('sf-native');
+    const lab=document.querySelector('label[for="'+id+'"]');if(lab)lab.htmlFor=trigger.id;
+  }
+  window.syncSearchableOrderFilters=()=>widgets.forEach(sync);
+  document.addEventListener('pointerdown',e=>{if(active&&!active.panel.contains(e.target)&&!active.wrap.contains(e.target))close(active);});
+  document.addEventListener('focusin',e=>{if(active&&!active.panel.contains(e.target)&&!active.wrap.contains(e.target))close(active);});
+  window.addEventListener('resize',()=>{if(active)position(active);});
+  window.visualViewport?.addEventListener('resize',()=>{if(active)position(active);});
+})();
+</script>
 </body>
 </html>
-
-
-
-
-
