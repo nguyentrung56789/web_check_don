@@ -1,6 +1,44 @@
 
 
 
+
+
+
+Đầu ra
+
+kiem_tra_don_hang.html
+HTML
+
+kiem_tra_don_hang.txt
+Tài liệu
+
+kiem_tra_don_hang_copy_paste.txt
+Tài liệu
+
+kiem_tra_don_hang_khong_thong_bao.txt
+Tài liệu
+
+kiem_tra_don_hang_cho_phep_null.txt
+Tài liệu
+
+kiem_tra_don_hang_hoan_thien.txt
+Tài liệu
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!doctype html>
 <html lang="vi">
 <head>
@@ -46,6 +84,15 @@
     #scanCameraTools button[aria-pressed="true"] { background:#1a73e8; color:#fff; }
     #scanCameraTools label { display:flex; gap:6px; align-items:center; font-size:12px; }
     #scanCameraTools input { width:100px; padding:0; min-width:0; }
+    /* Mã đơn / mã vận đơn và ô nhập trên cùng một dòng. */
+    #rowDon, #rowVD {
+      grid-template-columns: max-content minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+    }
+    #rowDon > label, #rowVD > label { margin:0; white-space:nowrap; }
+    #rowDon > input, #rowVD > input { margin:0; width:100%; min-width:0; box-sizing:border-box; }
+    #info[hidden] { display:none !important; }
   </style>
 </head>
 
@@ -181,9 +228,7 @@
         </div>
       </div>
 
-      <div class="info-bar" id="info">
-        Sẵn sàng quét. Nhấn “Bật camera”.
-      </div>
+      <div class="info-bar" id="info" hidden></div>
 
       <div class="card video-wrap" id="camCard">
         <video
@@ -642,7 +687,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-single-stream-noncod';
+window.APP_GIAO_HANG_BUILD = '2026-12-16-camera-adaptive-single-stream-noncod-compact-input';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1042,7 +1087,13 @@ let scanTimer=null,cameraGeneration=0,cameraStarting=false,cameraWanted=false;
 let focusCaps={},cameraControlQueue=Promise.resolve(),torchOn=false;
 const cameraBlocks=new Set();
 function vibrate(p){try{navigator.vibrate?p=navigator.vibrate(p):camCard?.classList.add('flash'),setTimeout(()=>camCard?.classList.remove('flash'),400);}catch{camCard?.classList.add('flash');setTimeout(()=>camCard?.classList.remove('flash'),400);}}
-function setInfo(type,t){if(!info)return;info.className='info-bar';if(type==='ok')info.classList.add('info-ok');else if(type==='err')info.classList.add('info-err');info.textContent=t||'';}
+function setInfo(type,t){
+  if(!info)return;
+  info.className='info-bar';
+  if(type==='ok')info.classList.add('info-ok');else if(type==='err')info.classList.add('info-err');
+  info.textContent=t||'';
+  info.hidden=!String(t||'').trim() || String(t).trim()==='Đang quét...';
+}
 function hasLiveCamera(){return !!currentStream?.getVideoTracks().some(t=>t.readyState==='live');}
 function cameraAllowed(){const app=document.getElementById('app');return !!app&&getComputedStyle(app).display!=='none'&&document.visibilityState!=='hidden'&&!cameraBlocks.size;}
 function startNoScanTimer(){
@@ -1163,7 +1214,7 @@ async function startReader(stream,generation){
   cameraControlQueue=tuneFocus(track);
   track.addEventListener('ended',()=>{if(generation===cameraGeneration){sleepCamera(false,'');setInfo('err','Camera đã ngắt. Nhấn Bật camera để mở lại.');}},{once:true});
   try{localStorage.setItem('cam_ok','1');}catch{}
-  setInfo('','Đang quét...');startNoScanTimer();runScanLoop(generation);
+  setInfo('','');startNoScanTimer();runScanLoop(generation);
 }
 
 /* ==== Scan Beep (unlock + play + fallback) ==== */
@@ -1351,7 +1402,7 @@ function showAlreadyPacked(){
 let MODE='hang';
 const modeVD=$('#modeVD'),modeHang=$('#modeHang'),rowVD=$('#rowVD'),rowDon=$('#rowDon'),lblVD=$('#lblVD'),lblHang=$('#lblHang');
 const mavd=$('#mavd'),madon=$('#madon'),statusText=$('#statusText');
-function applyMode(){MODE=modeVD?.checked?'vd':'hang';rowVD&&(rowVD.style.display=MODE==='vd'?'block':'none');rowDon&&(rowDon.style.display=MODE==='vd'?'none':'block');lblHang?.classList.toggle('active',MODE==='hang');lblVD?.classList.toggle('active',MODE==='vd');}
+function applyMode(){MODE=modeVD?.checked?'vd':'hang';rowVD&&(rowVD.style.display=MODE==='vd'?'grid':'none');rowDon&&(rowDon.style.display=MODE==='vd'?'none':'grid');lblHang?.classList.toggle('active',MODE==='hang');lblVD?.classList.toggle('active',MODE==='vd');}
 modeHang&&(modeHang.checked=true);modeVD&&(modeVD.checked=false);modeVD?.addEventListener('change',applyMode);modeHang?.addEventListener('change',applyMode);applyMode();
 function renderStatus(t){statusText&&(statusText.textContent=t||'Trạng thái giao hàng');if(t&&statusText){statusText.classList.remove('info-err','info-ok');if(t==='Giao thành công'||t==='Đã đóng hàng')statusText.classList.add('info-ok');}}
 
