@@ -1,5 +1,8 @@
 
 
+
+
+
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -813,7 +816,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       </select>
 
       <label class="inline-label" for="filterNhanVien">NV bán:</label>
-      <select id="filterNhanVien" title="Lọc chính xác theo id_nv" disabled><option value="">Tất cả nhân viên</option></select>
+      <select id="filterNhanVien" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
       <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
       <select id="filterLoaiDon" title="Lọc đơn COD hoặc không COD">
         <option value="">Tất cả</option>
@@ -992,7 +995,7 @@ function checkOrderEligibility(order, history){
   return '';
 }
 async function readOrderFromView(ma){
-  const {data,error}=await supa.from(READ_VIEW).select(VIEW_COLS).eq('ma_hd',ma).maybeSingle();
+  const {data,error}=await restrictStaff(supa.from(READ_VIEW).select(VIEW_COLS).eq('ma_hd',ma)).maybeSingle();
   if(error) throw error;
   return data;
 }
@@ -1309,6 +1312,7 @@ function bindScanAndButtons(){
   });
 
   document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
+    if(!STAFF_PERMISSION_READY || !STAFF_IS_ADMIN){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
     if (FILTER_NV === e.target.value) return;
     FILTER_NV=e.target.value; resetToPage1(); reload();
   });
@@ -1356,13 +1360,13 @@ async function checkAndOpenByScan(code){
     if (urlMatch) code = decodeURIComponent(urlMatch[1]);
 
     // 1) Ưu tiên ma_hd
-    let { data } = await supa.from(READ_VIEW).select('ma_hd').eq('ma_hd', code).maybeSingle();
+    let { data } = await restrictStaff(supa.from(READ_VIEW).select('ma_hd').eq('ma_hd', code)).maybeSingle();
 
     // 2) fallback ma_vd
     if (!data || !data.ma_hd) {
-      const alt = await supa.from(READ_VIEW)
+      const alt = await restrictStaff(supa.from(READ_VIEW)
         .select('ma_hd, ma_vd')
-        .eq('ma_vd', code)
+        .eq('ma_vd', code))
         .maybeSingle();
       if (alt.data && alt.data.ma_hd) {
         data = { ma_hd: alt.data.ma_hd };
@@ -1376,9 +1380,9 @@ async function checkAndOpenByScan(code){
     const tenNV = getCurrentNVName();
     const qs = new URLSearchParams({ ma_hd: data.ma_hd });
 
-    const { data: detail, error: detailError } = await supa.from(READ_VIEW)
+    const { data: detail, error: detailError } = await restrictStaff(supa.from(READ_VIEW)
       .select('id_trang_thai,id_trang_thai_giao_hang')
-      .eq('ma_hd', data.ma_hd)
+      .eq('ma_hd', data.ma_hd))
       .maybeSingle();
 
     if(detailError) throw detailError;
@@ -1467,8 +1471,8 @@ async function saveStatusWithHistory(ma_hd, newStatus){
   if(employees?.length!==1 || employees[0].id_nv==null || !String(employees[0].id_nv).trim())
     throw new Error('Không xác định được id_nv của nhân viên đăng nhập.');
   const id_nv=String(employees[0].id_nv);
-  const {data: order,error: orderError}=await supa.from('don_hang')
-    .select('id,id_trang_thai,ma_vd').eq('ma_hd',ma_hd).single();
+  const {data: order,error: orderError}=await restrictStaff(supa.from('don_hang')
+    .select('id,id_trang_thai,ma_vd').eq('ma_hd',ma_hd)).single();
   if(orderError) throw orderError;
   if(!order) throw new Error('Không tìm thấy hóa đơn.');
   if(code===INTERNAL_STATUS.CHECKED){
@@ -1494,7 +1498,7 @@ async function saveStatusWithHistory(ma_hd, newStatus){
     patch.ngay_giao_thanh_cong=nowVN.slice(0,10);
     patch.nv_giao_hang=ma_nv;
   }
-  let q=supa.from('don_hang').update(patch).eq('id',order.id);
+  let q=restrictStaff(supa.from('don_hang').update(patch).eq('id',order.id));
   q=order.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',order.id_trang_thai);
   if(code===INTERNAL_STATUS.CHECKED){
     q=order.ma_vd===null?q.is('ma_vd',null):q.eq('ma_vd',order.ma_vd);
@@ -1553,7 +1557,7 @@ async function updateOrderStatusFromDropdown(selectEl){
       const detail=result.duplicate?'Lịch sử đã tồn tại, không thêm trùng.':result.inserted?'Đã lưu lịch sử giao hàng.':'Không thêm lịch sử khi bỏ trạng thái.';
       notifyStatusResult(`Cập nhật thành công!\nMã hóa đơn: ${ma_hd}\nTrạng thái mới: ${describeOrderStatus(confirmed.id_trang_thai)}\n${detail}`);
     }
-    if (FILTER_STATUS) await reload();
+    await reload();
   }catch(e){
     // Nếu lỗi, đọc lại dữ liệu thật (có thể giao dịch đã hoàn tất nhưng mất kết nối).
     try { await reload(); } catch (_) {}
@@ -1696,7 +1700,7 @@ async function openSelectedRoute(){
   try{
     const orders=[];
     for(const batch of batchesOf([...selectedOrders])){
-      const {data,error}=await supa.from(READ_VIEW).select('ma_hd,ma_kh,ten_kh,thong_tin_checkin').in('ma_hd',batch);
+      const {data,error}=await restrictStaff(supa.from(READ_VIEW).select('ma_hd,ma_kh,ten_kh,thong_tin_checkin').in('ma_hd',batch));
       if(error)throw error;orders.push(...(data||[]));
     }
     const byInvoice=new Map(orders.map(r=>[orderKey(r.ma_hd),r]));
@@ -1740,7 +1744,7 @@ async function transferPacking(){
     // Đọc lại trạng thái hiện tại trước khi cập nhật để tránh thao tác nhầm.
     const fresh=new Map();
     for(const batch of batchesOf(ids)){
-      const {data,error}=await supa.from(TABLE).select('ma_hd,don_dong_hang').in('ma_hd',batch);
+      const {data,error}=await restrictStaff(supa.from(TABLE).select('ma_hd,don_dong_hang').in('ma_hd',batch));
       if(error)throw error;
       for(const r of data||[])fresh.set(orderKey(r.ma_hd),r.don_dong_hang===true);
     }
@@ -1752,7 +1756,7 @@ async function transferPacking(){
     if(!confirm(`${action} cho ${ids.length} hóa đơn đã chọn?`))return;
     btn.textContent=target?'Đang chuyển…':'Đang hủy…';
     for(const batch of batchesOf(ids)){
-      let query=supa.from(TABLE).update({don_dong_hang:target}).in('ma_hd',batch);
+      let query=restrictStaff(supa.from(TABLE).update({don_dong_hang:target}).in('ma_hd',batch));
       query=target?query.or('don_dong_hang.eq.false,don_dong_hang.is.null'):query.eq('don_dong_hang',true);
       const {data,error}=await query.select('ma_hd,don_dong_hang');
       if(error)throw error;
@@ -1792,7 +1796,7 @@ function bindViewRouteButton(){
 let invoiceUpdateBusy = false;
 async function onCapNhatDon(){
   if(invoiceUpdateBusy) return;
-  if(!supa){showSlideBanner('Supabase chưa khởi tạo','err');return;}
+  if(!supa || !STAFF_PERMISSION_READY){showSlideBanner('Chưa xác định quyền nhân viên','err');return;}
   const ymd = getCapDateISO();
   const btn = document.getElementById('btnCapNhatDon');
   const label = document.getElementById('updateButtonLabel');
@@ -1881,7 +1885,7 @@ function renderStatusFilterOptions(statusList){
 }
 
 async function fetchDistinctStatuses(qtxt, from, to){
-  let q = supa.from(READ_VIEW).select('id_trang_thai');
+  let q = restrictStaff(supa.from(READ_VIEW).select('id_trang_thai'));
   if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
   const { data } = await q;
   const set = new Set((data||[]).map(r => statusLabel(r).trim()).filter(Boolean));
@@ -1891,6 +1895,56 @@ async function fetchDistinctStatuses(qtxt, from, to){
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
 let FILTER_NV = '';
 let FILTER_LOAI_DON = '';
+let STAFF_PERMISSION_READY = false;
+let STAFF_IS_ADMIN = false;
+let STAFF_OWN_ID = '';
+let STAFF_OWN_NAME = '';
+
+// Quyền Admin toàn hệ thống: cùng nguồn với main.html và trang doanh số.
+async function initStaffPermission(loginUser){
+  const sel=document.getElementById('filterNhanVien');
+  sel.disabled=true;
+  STAFF_PERMISSION_READY=false;
+  STAFF_IS_ADMIN=false;
+  STAFF_OWN_ID=''; FILTER_NV='';
+  const maNv=String(loginUser?.ma_nv ?? getCurrentNVID()).trim();
+  if(!maNv) throw new Error('Không xác định được mã nhân viên đăng nhập.');
+  const {data:staff,error:staffError}=await supa.from('kv_nhan_vien')
+    .select('ma_nv,id_nv,ten_nv').eq('ma_nv',maNv).eq('hoat_dong',true).limit(2);
+  if(staffError) throw staffError;
+  if(staff?.length!==1) throw new Error('Không xác định được duy nhất một nhân viên đang hoạt động.');
+  STAFF_OWN_ID=String(staff[0].id_nv ?? '').trim();
+  STAFF_OWN_NAME=String(staff[0].ten_nv || loginUser?.ten_nv || maNv).trim();
+  try{
+    const {data:permissions,error}=await supa.from('sql_phan_quyen_nhan_vien')
+      .select('ma_nv,id_chucnang,duong_dan,duoc_xem')
+      .eq('ma_nv',maNv).eq('id_chucnang','admin').eq('duong_dan','main.html');
+    if(error) throw error;
+    STAFF_IS_ADMIN=permissions?.length===1 && permissions[0].duoc_xem===true;
+  }catch(error){console.warn('Không đọc được quyền Admin; chỉ xem dữ liệu cá nhân.',error);}
+  if(!STAFF_IS_ADMIN && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
+  FILTER_NV=STAFF_IS_ADMIN?'':STAFF_OWN_ID;
+  STAFF_PERMISSION_READY=true;
+}
+// Luôn áp dụng quyền nhân viên, kể cả khi chọn tất cả, đơn đã chọn,
+// lọc đóng hàng, phân trang, tải lại và thao tác trên đơn.
+function restrictStaff(query){
+  if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
+  return STAFF_IS_ADMIN?query:query.eq('id_nv',STAFF_OWN_ID);
+}
+function effectiveSellerId(){return STAFF_IS_ADMIN?FILTER_NV:STAFF_OWN_ID;}
+function applyListFilters(query, searchText){
+  query=restrictStaff(query);
+  if(packingOnly) query=query.eq('don_dong_hang',true);
+  if(selectedOnly) query=query.in('ma_hd',[...selectedOrders]);
+  if(searchText){
+    const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
+    if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
+  }
+  if(FILTER_STATUS) query=query.eq('id_trang_thai',FILTER_STATUS);
+  if(STAFF_IS_ADMIN && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
+  return applyOrderTypeFilter(query,FILTER_LOAI_DON);
+}
 // Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
 function applyOrderTypeFilter(query, type){
   if(type==='cod') return query.not('ma_vd','is',null).neq('ma_vd','');
@@ -1904,6 +1958,17 @@ function sellerName(r){
 }
 async function loadSellerOptions(){
   const sel = document.getElementById('filterNhanVien');
+  sel.disabled=true;
+  SELLER_NAMES.clear();
+  if(!STAFF_PERMISSION_READY) throw new Error('Chưa xác định quyền nhân viên.');
+  if(!STAFF_IS_ADMIN){
+    SELLER_NAMES.set(STAFF_OWN_ID,STAFF_OWN_NAME);
+    sel.replaceChildren(new Option(STAFF_OWN_NAME,STAFF_OWN_ID));
+    FILTER_NV=STAFF_OWN_ID; sel.value=STAFF_OWN_ID;
+    sel.title='Chỉ được xem đơn hàng của nhân viên đăng nhập';
+    return;
+  }
+  sel.replaceChildren(new Option('Tất cả nhân viên',''));
   try {
     const size = 500;
     for(let offset=0;;offset+=size){
@@ -1933,7 +1998,7 @@ async function reload(){
   const controller = new AbortController();
   reloadController = controller;
   const tb=document.getElementById('tbody');
-  if(!supa){ if(tb) tb.innerHTML='<tr><td colspan="13" class="empty">Chưa khởi tạo.</td></tr>'; return; }
+  if(!supa || !STAFF_PERMISSION_READY){ if(tb) tb.innerHTML='<tr><td colspan="13" class="empty">Chưa xác định quyền nhân viên.</td></tr>'; return; }
 
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
@@ -1944,31 +2009,11 @@ async function reload(){
     if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="13" class="empty">Đang tải…</td></tr>';
   }
 
-  let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
-  if(packingOnly) q=q.eq('don_dong_hang',true);
-
-  if(selectedOnly){
-    if(!selectedOrders.size){
-      if(tb){tb.innerHTML='<tr><td colspan="13" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
-      setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
-    }
-    q=q.in('ma_hd',[...selectedOrders]);
+  if(selectedOnly && !selectedOrders.size){
+    if(tb){tb.innerHTML='<tr><td colspan="13" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
+    setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
   }
-
-  if(!selectedOnly && qtxt){
-    const safe = qtxt.replace(/["\\(),%_*]/g, " ").trim();
-    if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
-  }
-
-
-
-  if (!selectedOnly && FILTER_STATUS) {
-    q = q.eq('id_trang_thai', FILTER_STATUS);
-  }
-
-  if (!selectedOnly && FILTER_NV !== '') q = q.eq('id_nv', FILTER_NV);
-  // Lọc tại Supabase trước khi đếm và phân trang; khi lọc đã chọn vẫn xem toàn bộ đơn đã chọn như cũ.
-  if (!selectedOnly) q = applyOrderTypeFilter(q, FILTER_LOAI_DON);
+  let q = applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' }),qtxt);
 
   q = q.order('ngay',{ascending:false}).order('id',{ascending:false});
 
@@ -2041,7 +2086,7 @@ async function reload(){
 }
 
 /* ================== KHỞI TẠO ================== */
-async function init(){
+async function init(loginUser){
   if (!__ACCESS_OK__) return;
   try{
 
@@ -2108,6 +2153,7 @@ async function init(){
   if (capEl && !capEl.value) capEl.value = todayYMD();
   
 
+  await initStaffPermission(loginUser);
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
   loadStatusFilter();
   renderStatusFilterOptions();
@@ -2205,7 +2251,7 @@ async function init(){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(!r || !r.ma_hd) return false;
+    if(!r || !r.ma_hd || !STAFF_PERMISSION_READY || (!STAFF_IS_ADMIN && String(r.id_nv ?? '').trim()!==STAFF_OWN_ID)) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;
 
@@ -2286,7 +2332,10 @@ async function init(){
     const eventNames = {INSERT:'Thêm mới', UPDATE:'Cập nhật', DELETE:'Xóa'};
     function onChange(payload){
       const type = payload.eventType;
-      if (!eventNames[type]) return;
+      if (!eventNames[type] || !STAFF_PERMISSION_READY) return;
+      if(!STAFF_IS_ADMIN && (payload.table!==TABLE || type==='DELETE' || String(payload.new?.id_nv ?? '').trim()!==STAFF_OWN_ID)){
+        scheduleRefresh(); return;
+      }
       // DELETE chỉ có thể chứa khóa chính; không công bố dữ liệu bản ghi cũ.
       const ma = type === 'DELETE' ? '' : String(payload.new?.ma_hd || '').trim();
       const subject = payload.table === 'giao_hang' ? 'lịch sử giao hàng' : 'đơn hàng';
@@ -2335,7 +2384,7 @@ window.addEventListener('message', async (ev) => {
   if(msg.type === 'don-updated' && ['confirm','ship'].includes(msg.action) && msg.ma_hd && supa){
     const ma=String(msg.ma_hd).trim();
     try{
-      const {data,error}=await supa.from('don_hang').select('id_trang_thai').eq('ma_hd',ma).single();
+      const {data,error}=await restrictStaff(supa.from('don_hang').select('id_trang_thai').eq('ma_hd',ma)).single();
       if(error) throw error;
       if(data?.id_trang_thai!==INTERNAL_STATUS.CHECKED){
         notifyStatusResult(`Đơn ${ma}: trạng thái hiện tại là ${describeOrderStatus(data?.id_trang_thai)}. Chưa xác nhận được trạng thái 16.`,false);
@@ -2376,7 +2425,7 @@ window.addEventListener('message', async (ev) => {
       throw new Error('Không tìm thấy hàm init()');
     }
 
-    await init();
+    await init(loginOk);
 
   } catch (error) {
     console.error('[CHECK_DON] INIT ERROR:', error);
@@ -2498,17 +2547,17 @@ window.addEventListener('message', async (ev) => {
     }
     busy=true;controls();say('Đang kiểm tra '+code+'…');
     try{
-      let result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code).limit(2);
+      let result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code)).limit(2);
       if(result.error)throw result.error;
       if(!result.data?.length){
-        result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code).limit(2);
+        result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code)).limit(2);
         if(result.error)throw result.error;
       }
       if(!result.data?.length)throw new Error('Không tìm thấy hóa đơn: '+code);
       if(result.data.length!==1)throw new Error('Mã trùng nhiều hóa đơn. Vui lòng nhập đúng mã hóa đơn.');
       const row=result.data[0];
       if(row.don_dong_hang===true){say('Đơn '+row.ma_hd+' đã đóng hàng trước đó.','ok');return;}
-      const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
+      const {data,error}=await restrictStaff(supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id)).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
       if(error)throw error;
       if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
       void packingSuccessBeep(); // Chỉ kêu sau khi Supabase xác nhận cập nhật true.
