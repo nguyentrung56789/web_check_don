@@ -272,7 +272,7 @@
 <div id="map"></div>
 
 <div id="employeeLocationInfo" data-state="wait">
-  <strong>GPS hiện tại · cập nhật 5 giây</strong>
+  <strong>GPS hiện tại · gửi tọa độ mới</strong>
   <div class="gps-info-values">
     <span>Mã NV:</span><span id="gpsInfoMaNV">—</span>
     <span>Kinh độ:</span><span id="gpsInfoLng">—</span>
@@ -280,7 +280,7 @@
     <span>Ngày giờ:</span><span id="gpsInfoTime">—</span>
   </div>
   <div id="gpsInfoStatus" role="status">Đang chờ vị trí từ chấm xanh…</div>
-  <div id="gpsSyncStatus" role="status" style="font-size:11px;overflow-wrap:anywhere">Đang kiểm tra quyền ghi Supabase…</div>
+  <div id="gpsSyncStatus" role="status" style="font-size:11px;overflow-wrap:anywhere">Chờ GPS và sự đồng ý chia sẻ…</div>
   <button id="gpsSyncStop" type="button" hidden style="margin-top:5px;border:1px solid #cbd5e1;border-radius:5px;background:white;color:#334155;font:12px system-ui;padding:3px 8px">Dừng chia sẻ</button>
 </div>
 
@@ -1082,7 +1082,7 @@ $('form').onsubmit=async e=>{
   function renderGPSInfo(){
     if (document.hidden) return;
     gpsInfoMaNV.textContent = currentMaNV;
-    gpsInfoTime.textContent = gpsInfoDateFormat.format(new Date());
+    gpsInfoTime.textContent = Number.isFinite(locationLastGPS?.timestamp) ? gpsInfoDateFormat.format(new Date(locationLastGPS.timestamp)) : "—";
     const pos = locationLastGPS;
     const valid = pos && Number.isFinite(lastLng) && Number.isFinite(lastLat) &&
       Math.abs(lastLng)<=180 && Math.abs(lastLat)<=90;
@@ -1101,16 +1101,15 @@ $('form').onsubmit=async e=>{
         "GPS đo cách đây " + age + " giây" + (age>15 ? " · chưa có tọa độ mới" : "");
     }
   }
-  // Dùng lại phiên GPS đã xác thực nếu có. Không tạo tài khoản, không yêu cầu mã kích hoạt ở đây.
+  // Phiên chia sẻ do API cùng website xác thực bằng tài khoản nhân viên hiện có.
+  // Không cần Supabase Auth riêng, không lấy GPS lần thứ hai.
   const gpsSyncStatus = document.getElementById("gpsSyncStatus");
   const gpsSyncStop = document.getElementById("gpsSyncStop");
-  const gpsWriteClient = window.supabase.createClient(supabaseConfig.url,supabaseConfig.anon,{
-    auth:{storageKey:"nc-gps-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
-  });
-  const GPS_CONSENT_KEY = "map-gps-latest-consent-v1:" + currentMaNV;
-  let gpsWriteUid = null, gpsWriteClientActive = null, gpsConsentUntil = 0;
-  let gpsWriteBusy = false, gpsWriteController = null, gpsWriteGeneration = 0;
-  let gpsLastWriteAt = 0, gpsWriteStarting = false, gpsWriteStopped = false;
+  const GPS_CONSENT_KEY = "map-gps-work-consent-v2:" + currentMaNV;
+  let gpsToken = "", gpsConsentUntil = 0, gpsWriteBusy = false;
+  let gpsWriteController = null, gpsWriteGeneration = 0;
+  let gpsLastWriteAt = -Infinity, gpsWriteStarting = false, gpsWriteStopped = false;
+  let gpsLastAttemptFix = -Infinity, gpsPendingTimer = null;
   function syncMessage(message, state="wait"){
     gpsSyncStatus.textContent = message;
     gpsSyncStatus.style.color = state==="ok" ? "#166534" : state==="error" ? "#b91c1c" : "#475569";
@@ -1119,87 +1118,110 @@ $('form').onsubmit=async e=>{
     try { return String(JSON.parse(localStorage.getItem("nv")||"null")?.ma_nv||"").trim()===currentMaNV; }
     catch { return false; }
   }
+  async function gpsApi(body, token="", signal){
+    const headers={"Content-Type":"application/json"};
+    if(token)headers.Authorization="Bearer "+token;
+    const response=await fetch("/api/employee-location",{
+      method:"POST",headers,body:JSON.stringify(body),credentials:"same-origin",cache:"no-store",signal
+    });
+    if(response.status===404)throw Object.assign(new Error("Chưa deploy file api/employee-location.js trên Vercel."),{status:404});
+    let result;try{result=await response.json();}catch{throw new Error("API trả dữ liệu không hợp lệ (HTTP "+response.status+").");}
+    if(!response.ok||result?.ok!==true)throw Object.assign(new Error(result?.error||"HTTP "+response.status),{status:response.status});
+    return result;
+  }
   function pauseGPSWrite(){
     gpsWriteGeneration++;
+    clearTimeout(gpsPendingTimer);gpsPendingTimer=null;
     gpsWriteController?.abort();
   }
   function stopGPSWrite(message="Đã dừng chia sẻ. GPS trên bản đồ vẫn hoạt động."){
-    pauseGPSWrite(); gpsWriteStopped=true; gpsConsentUntil=0; gpsWriteUid=null;
-    gpsWriteClientActive=null; gpsSyncStop.hidden=true;
-    try { sessionStorage.removeItem(GPS_CONSENT_KEY); } catch {}
+    pauseGPSWrite();gpsWriteStopped=true;gpsConsentUntil=0;
+    const token=gpsToken;gpsToken="";gpsSyncStop.hidden=true;
+    try{sessionStorage.removeItem(GPS_CONSENT_KEY);}catch{}
+    if(token)void gpsApi({action:"stop"},token).catch(()=>{});
     syncMessage(message);
   }
   gpsSyncStop.onclick=()=>stopGPSWrite();
   async function prepareGPSWrite(){
-    if(gpsWriteStarting||gpsWriteStopped||gpsWriteUid||document.hidden)return;
+    if(gpsWriteStarting||gpsWriteStopped||gpsToken||document.hidden)return;
+    if(!locationLastGPS||gpsInfoError)return;
     gpsWriteStarting=true;
     const generation=gpsWriteGeneration;
+    const controller=new AbortController();gpsWriteController=controller;
+    const timeout=setTimeout(()=>controller.abort(),12000);
     try{
       if(!currentLoginMatches())throw new Error("Phiên website không còn hợp lệ.");
-      // Chỉ dùng tài khoản đã đăng nhập và có liên kết GPS đúng mã nhân viên.
-      let matched=null;
-      for(const client of [supabase,gpsWriteClient]){
-        const {data:sessionData,error:sessionError}=await client.auth.getSession();
-        if(sessionError||!sessionData?.session)continue;
-        const {data,error}=await client.auth.getUser();
-        if(error||!data?.user)continue;
-        const uid=data.user.id;
-        const account=await client.from("gps_v2_tai_khoan").select("ma_nv,hoat_dong,vai_tro").eq("user_id",uid).maybeSingle();
-        if(account.error)continue;
-        if(account.data?.hoat_dong===true&&account.data.vai_tro==="nhan_vien"&&String(account.data.ma_nv).trim()===currentMaNV){matched={client,uid};break;}
-      }
-      if(generation!==gpsWriteGeneration||document.hidden||gpsWriteStopped)return;
-      if(!matched)throw new Error("Chưa có phiên xác thực Supabase liên kết mã NV. Chưa gửi GPS.");
-      if(!currentLoginMatches())throw new Error("Tài khoản website đã thay đổi.");
-      let saved=null;try{saved=JSON.parse(sessionStorage.getItem(GPS_CONSENT_KEY)||"null");}catch{}
-      if(saved?.uid===matched.uid&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+8*3600000){
-        gpsConsentUntil=saved.until;
-      }else{
-        if(!window.confirm("Bạn đồng ý chia sẻ vị trí công việc của mình lên Supabase mỗi 5 giây khi bản đồ đang mở, tối đa 8 giờ? Bạn có thể dừng bất cứ lúc nào.")){
+      let saved=0;try{saved=Number(sessionStorage.getItem(GPS_CONSENT_KEY)||0);}catch{}
+      if(!(saved>Date.now()&&saved<=Date.now()+8*3600000)){
+        if(!window.confirm("Bạn có đồng ý chia sẻ vị trí công việc của mình cho quản lý được cấp quyền mỗi 5 giây khi bản đồ đang mở, tối đa 8 giờ? Có thể dừng chia sẻ bất kỳ lúc nào.")){
           stopGPSWrite("Chưa đồng ý chia sẻ. Chỉ hiển thị GPS trên thiết bị.");return;
         }
-        gpsConsentUntil=Date.now()+8*3600000;
-        try{sessionStorage.setItem(GPS_CONSENT_KEY,JSON.stringify({uid:matched.uid,until:gpsConsentUntil}));}catch{}
+        saved=Date.now()+8*3600000;
+        try{sessionStorage.setItem(GPS_CONSENT_KEY,String(saved));}catch{}
       }
-      if(generation!==gpsWriteGeneration||document.hidden||!currentLoginMatches())return;
-      gpsWriteUid=matched.uid;gpsWriteClientActive=matched.client;gpsSyncStop.hidden=false;
-      syncMessage("Đang chia sẻ GPS công việc mỗi 5 giây…");
-      void syncEmployeeLocation();
-    }catch(err){syncMessage(err?.message||String(err),"error");}
-    finally{gpsWriteStarting=false;}
+      if(document.hidden||generation!==gpsWriteGeneration||!currentLoginMatches())return;
+      // Xác thực lại qua HTTPS cùng website một lần; không gửi mật khẩu theo mỗi lần lưu GPS.
+      const employee=JSON.parse(localStorage.getItem("nv")||"null");
+      const password=String(employee?.mat_khau||"").trim();
+      if(!password)throw new Error("Phiên đăng nhập hiện tại thiếu thông tin xác thực. Hãy đăng nhập lại website.");
+      syncMessage("Đang xác thực quyền ghi GPS…");
+      const result=await gpsApi({action:"start",ma_nv:currentMaNV,mat_khau:password,consent:true,until:new Date(saved).toISOString()},"",controller.signal);
+      if(typeof result.token!=="string"||result.ma_nv!==currentMaNV||!Number.isFinite(Date.parse(result.until)))throw new Error("Máy chủ chưa xác nhận đúng tài khoản.");
+      if(document.hidden||generation!==gpsWriteGeneration||gpsWriteStopped||!currentLoginMatches()){
+        void gpsApi({action:"stop"},result.token).catch(()=>{});return;
+      }
+      gpsToken=result.token;gpsConsentUntil=Math.min(saved,Date.parse(result.until));gpsSyncStop.hidden=false;
+      syncMessage("Đang chia sẻ tọa độ GPS mới, tối đa 1 lần/5 giây…");
+    }catch(err){if(generation===gpsWriteGeneration&&!document.hidden){gpsWriteStopped=true;syncMessage(err?.message||String(err),"error");}}
+    finally{clearTimeout(timeout);if(gpsWriteController===controller)gpsWriteController=null;gpsWriteStarting=false;if(gpsToken)queueGPSWrite();}
+  }
+  // Chỉ gửi khi watchPosition cung cấp mẫu GPS mới; gộp mẫu trong 5 giây.
+  function queueGPSWrite(){
+    if(document.hidden||gpsWriteStopped||gpsWriteBusy||gpsWriteStarting)return;
+    const fix=locationLastGPS?.timestamp;
+    if(gpsInfoError||!Number.isFinite(fix)||fix<=gpsLastAttemptFix||Date.now()-fix>30000)return;
+    if(!gpsToken){void prepareGPSWrite();return;}
+    if(!currentLoginMatches()||Date.now()>=gpsConsentUntil){stopGPSWrite("Đã hết phiên chia sẻ hoặc tài khoản thay đổi.");return;}
+    const delay=Math.max(0,5000-(Date.now()-gpsLastWriteAt));
+    if(delay>0){
+      if(gpsPendingTimer===null)gpsPendingTimer=setTimeout(()=>{gpsPendingTimer=null;queueGPSWrite();},delay);
+      return;
+    }
+    clearTimeout(gpsPendingTimer);gpsPendingTimer=null;
+    void syncEmployeeLocation();
   }
   async function syncEmployeeLocation(){
-    if(document.hidden||gpsWriteStopped||!gpsWriteUid||!gpsWriteClientActive||gpsWriteBusy)return;
+    if(document.hidden||gpsWriteStopped||gpsWriteBusy)return;
+    if(!gpsToken){void prepareGPSWrite();return;}
     if(!currentLoginMatches()||Date.now()>=gpsConsentUntil){stopGPSWrite("Đã hết phiên chia sẻ hoặc tài khoản thay đổi.");return;}
     if(gpsInfoError||!locationLastGPS||!Number.isFinite(locationLastGPS.timestamp)||Date.now()-locationLastGPS.timestamp>30000||!Number.isFinite(lastLat)||!Number.isFinite(lastLng)||Math.abs(lastLat)>90||Math.abs(lastLng)>180){syncMessage("Chờ tọa độ GPS mới, chưa ghi Supabase.");return;}
-    if(Date.now()-gpsLastWriteAt<4900)return;
+    if(Date.now()-gpsLastWriteAt<5000||locationLastGPS.timestamp<=gpsLastAttemptFix)return;
+    gpsLastAttemptFix=locationLastGPS.timestamp;
     gpsLastWriteAt=Date.now();gpsWriteBusy=true;
     const generation=gpsWriteGeneration;
     const controller=new AbortController();gpsWriteController=controller;
     const timeout=setTimeout(()=>controller.abort(),10000);
     try{
-      const {data:sessionData,error:sessionError}=await gpsWriteClientActive.auth.getSession();
-      if(sessionError||sessionData?.session?.user?.id!==gpsWriteUid){stopGPSWrite("Phiên Supabase đã hết hoặc thay đổi. Đã ngừng gửi.");return;}
-      if(generation!==gpsWriteGeneration||document.hidden||!currentLoginMatches()||Date.now()>=gpsConsentUntil)return;
-      const payload={ma_nv:currentMaNV,kinh_do:lastLng,vi_do:lastLat,ngay_gio:new Date(locationLastGPS.timestamp).toISOString()};
-      const {data,error}=await gpsWriteClientActive.from("lay_vi_tri_nhan_vien").upsert(payload,{onConflict:"ma_nv"}).select("ma_nv,ngay_gio").abortSignal(controller.signal);
-      if(error)throw error;
-      if(!Array.isArray(data)||data.length!==1||String(data[0].ma_nv)!==currentMaNV)throw new Error("Supabase chưa xác nhận bản ghi.");
-      if(generation===gpsWriteGeneration&&!document.hidden)syncMessage("Đã cập nhật Supabase lúc "+gpsInfoDateFormat.format(new Date()),"ok");
+      const result=await gpsApi({action:"save",kinh_do:lastLng,vi_do:lastLat,measured_at:new Date(locationLastGPS.timestamp).toISOString()},gpsToken,controller.signal);
+      if(result.ma_nv!==currentMaNV||!Number.isFinite(Date.parse(result.ngay_gio)))throw new Error("Máy chủ chưa xác nhận đúng bản ghi.");
+      if(generation===gpsWriteGeneration&&!document.hidden)syncMessage("Đã cập nhật Supabase lúc "+gpsInfoDateFormat.format(new Date(result.ngay_gio)),"ok");
     }catch(err){
-      if(generation===gpsWriteGeneration&&!document.hidden)syncMessage("Lỗi ghi Supabase: "+(err?.message||String(err)),"error");
-    }finally{clearTimeout(timeout);if(gpsWriteController===controller)gpsWriteController=null;gpsWriteBusy=false;}
+      if(generation===gpsWriteGeneration&&!document.hidden){
+        if(err.status===401||err.status===403)stopGPSWrite("Phiên ghi GPS đã hết hoặc bị thu hồi. Đã ngừng gửi.");
+        else syncMessage("Lỗi ghi Supabase: "+(err?.message||String(err)),"error");
+      }
+    }finally{clearTimeout(timeout);if(gpsWriteController===controller)gpsWriteController=null;gpsWriteBusy=false;queueGPSWrite();}
   }
-  for(const client of [supabase,gpsWriteClient])client.auth.onAuthStateChange((event,session)=>{
-    if(gpsWriteClientActive===client&&gpsWriteUid&&(event==="SIGNED_OUT"||session?.user?.id!==gpsWriteUid))stopGPSWrite("Phiên Supabase thay đổi. Đã ngừng gửi.");
-  });
   window.addEventListener("storage",()=>{if(!currentLoginMatches())stopGPSWrite("Tài khoản đăng nhập thay đổi. Đã ngừng gửi.");});
 
   function startGPSInfo(){
     if(gpsInfoTimer!==null || document.hidden) return;
     renderGPSInfo();
-    gpsInfoTimer = setInterval(()=>{renderGPSInfo();void syncEmployeeLocation();},5000);
-    if(gpsWriteUid)void syncEmployeeLocation();else void prepareGPSWrite();
+    gpsInfoTimer = setInterval(()=>{
+      renderGPSInfo();
+      if(gpsToken&&Date.now()>=gpsConsentUntil)stopGPSWrite("Đã hết phiên chia sẻ vị trí.");
+    },5000);
+    queueGPSWrite();
   }
   function stopGPSInfo(){
     clearInterval(gpsInfoTimer); gpsInfoTimer=null; pauseGPSWrite();
@@ -1214,11 +1236,12 @@ $('form').onsubmit=async e=>{
     const c = pos.coords;
     if (!Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) ||
         Math.abs(c.latitude)>90 || Math.abs(c.longitude)>180) return;
+    if(!Number.isFinite(pos.timestamp)|| (locationLastGPS && pos.timestamp < locationLastGPS.timestamp))return;
     const firstFix = !locationLastGPS || !!gpsInfoError;
     locationLastGPS = pos;
     gpsInfoError = "";
     lastLat = c.latitude; lastLng = c.longitude;
-    if(firstFix){renderGPSInfo();void syncEmployeeLocation();}
+    if(firstFix)renderGPSInfo();
     const latlng = [lastLat,lastLng];
     if (!userMarker) {
       userMarker = L.marker(latlng, {
@@ -1237,6 +1260,7 @@ $('form').onsubmit=async e=>{
       else map.panTo(latlng,{animate:false});
     }
     drawHeading();
+    queueGPSWrite();
   }
   function startGPS(){
     if (!navigator.geolocation || watchId !== null) return;
@@ -1542,6 +1566,8 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
+
+
 
 
 
