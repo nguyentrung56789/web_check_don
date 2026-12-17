@@ -823,7 +823,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
       <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
-      <button id="btnPrintedFilter" class="btn-action" type="button" data-mode="printed" aria-pressed="true" title="Đang lọc đơn đã in. Bấm để xem đơn chưa quét in.">Đã in</button>
+      <button id="btnPrintedFilter" class="btn-action" type="button" data-mode="printed" aria-pressed="true" title="Đang lọc đơn đã in. Bấm để xem đơn chưa quét in.">Lọc chưa in</button>
       <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
@@ -1851,7 +1851,7 @@ function refreshSelectionUI(){
   filterPacking.setAttribute('aria-pressed',String(packingOnly));
   filterPacking.disabled=selectionBusy;
   const printFilter=selectionEl('btnPrintedFilter');
-  printFilter.textContent=FILTER_PRINTED?'Đã in':'Chưa quét in';
+  printFilter.textContent=FILTER_PRINTED?'Lọc chưa in':'Lọc đã in';
   printFilter.dataset.mode=FILTER_PRINTED?'printed':'unprinted';
   printFilter.setAttribute('aria-pressed',String(FILTER_PRINTED));
   printFilter.title=FILTER_PRINTED?'Đang lọc đơn đã in. Bấm để xem đơn chưa quét in.':'Đang lọc đơn chưa quét in. Bấm để xem đơn đã in.';
@@ -3072,3 +3072,8 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
+
+
+
+
+975
