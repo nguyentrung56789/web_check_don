@@ -279,8 +279,8 @@
     <span>Ngày giờ:</span><span id="gpsInfoTime">—</span>
   </div>
   <div id="gpsInfoStatus" role="status">Đang chờ vị trí từ chấm xanh…</div>
-  <button id="btnTestUpdateMaNV" type="button" style="margin-top:6px;padding:7px 12px;border:0;border-radius:6px;background:#2563eb;color:white;font:600 12px system-ui;cursor:pointer">Update mã NV</button>
-  <div id="testUpdateMaNVStatus" role="status" style="margin-top:5px;font-size:11px;overflow-wrap:anywhere">Bấm nút để thử UPDATE mã nhân viên; không gửi tọa độ.</div>
+  <button id="btnTestUpdateMaNV" type="button" style="margin-top:6px;padding:7px 12px;border:0;border-radius:6px;background:#2563eb;color:white;font:600 12px system-ui;cursor:pointer">Lưu vị trí hiện tại</button>
+  <div id="testUpdateMaNVStatus" role="status" style="margin-top:5px;font-size:11px;overflow-wrap:anywhere">Bấm nút để chia sẻ vị trí hiện tại lên Supabase một lần.</div>
 </div>
 
 <template id="customerFormTemplate"><main><header><span id="title">Form khách hàng</span><button id="close" type="button">✕</button></header><form id="form">
@@ -1065,7 +1065,7 @@ $('form').onsubmit=async e=>{
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
 
-  // Chỉ hiển thị dữ liệu GPS trên màn hình, không gửi lên máy chủ.
+  // Hiển thị GPS; chỉ gửi một lần khi nhân viên bấm Lưu vị trí hiện tại.
   // Dùng chung tọa độ của chấm xanh và mã nhân viên đã được checkLogin xác nhận.
   const gpsInfoPanel = document.getElementById("employeeLocationInfo");
   const gpsInfoMaNV = document.getElementById("gpsInfoMaNV");
@@ -1074,34 +1074,45 @@ $('form').onsubmit=async e=>{
   const gpsInfoTime = document.getElementById("gpsInfoTime");
   const gpsInfoStatus = document.getElementById("gpsInfoStatus");
 
-  // Kiểm tra trực tiếp quyền ghi giống form khách hàng. Chỉ gửi ma_nv,
-  // không gửi GPS, không INSERT bản ghi giả, không gọi API Vercel riêng.
+  // Ghi trực tiếp giống form khách hàng, dùng UPSERT vì bảng có thể chưa có dòng.
+  // Không gọi API Vercel riêng, không lấy GPS lần hai; RLS vẫn áp dụng.
   const btnTestUpdateMaNV = document.getElementById("btnTestUpdateMaNV");
   const testUpdateMaNVStatus = document.getElementById("testUpdateMaNVStatus");
   async function testUpdateMaNV(){
     if (btnTestUpdateMaNV.disabled) return;
     const maNV = String(currentMaNV || "").trim();
     if (!maNV) { testUpdateMaNVStatus.textContent = "Không có mã nhân viên."; return; }
+    if (document.hidden || gpsInfoError || !locationLastGPS ||
+        !Number.isFinite(locationLastGPS.timestamp) || Date.now() - locationLastGPS.timestamp > 30000 ||
+        !Number.isFinite(lastLng) || !Number.isFinite(lastLat) ||
+        Math.abs(lastLng) > 180 || Math.abs(lastLat) > 90) {
+      testUpdateMaNVStatus.textContent = "Chưa có GPS mới. Hãy đợi chấm xanh cập nhật.";
+      return;
+    }
+    let localMa = "";
+    try { localMa = String(JSON.parse(localStorage.getItem("nv") || "null")?.ma_nv || "").trim(); } catch {}
+    if (localMa !== maNV) { testUpdateMaNVStatus.textContent = "Tài khoản đã thay đổi. Hãy mở lại bản đồ."; return; }
+    const payload = {ma_nv: maNV, kinh_do: lastLng, vi_do: lastLat,
+      ngay_gio: new Date(locationLastGPS.timestamp).toISOString()};
     btnTestUpdateMaNV.disabled = true;
     testUpdateMaNVStatus.style.color = "#475569";
-    testUpdateMaNVStatus.textContent = "Đang thử UPDATE trực tiếp vào Supabase…";
+    testUpdateMaNVStatus.textContent = "Đang lưu vị trí trực tiếp vào Supabase…";
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     try {
       const {data: changed, error} = await supabase
         .from("lay_vi_tri_nhan_vien")
-        .update({ma_nv: maNV})
-        .eq("ma_nv", maNV)
+        .upsert(payload, {onConflict: "ma_nv"})
         .select("ma_nv")
         .abortSignal(controller.signal);
       if (error) throw error;
       if (!Array.isArray(changed) || changed.length !== 1 || String(changed[0].ma_nv) !== maNV) {
         testUpdateMaNVStatus.style.color = "#92400e";
-        testUpdateMaNVStatus.textContent = "UPDATE trả về 0 hoặc không đúng 1 dòng. Chưa có bản ghi phù hợp hoặc RLS không cho phép. Không tạo dòng mới.";
+        testUpdateMaNVStatus.textContent = "Supabase chưa xác nhận lưu đúng một dòng. Kiểm tra quyền ghi và RLS.";
         return;
       }
       testUpdateMaNVStatus.style.color = "#166534";
-      testUpdateMaNVStatus.textContent = "UPDATE thành công: " + maNV;
+      testUpdateMaNVStatus.textContent = "Đã lưu vị trí: " + maNV;
     } catch (err) {
       testUpdateMaNVStatus.style.color = "#b91c1c";
       testUpdateMaNVStatus.textContent = "Lỗi Supabase: " + (err?.code ? err.code + " – " : "") + (err?.message || String(err));
