@@ -1090,7 +1090,7 @@ function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(
 function setScanMsg(cls,text){
   const el=document.getElementById('scanMsg');
   if(!text){ el && (el.textContent=''); el && (el.className='state muted'); return; }
-  el && (el.innerHTML=`<b class="${cls}">${text}</b>`, el.className='state');
+  el && (el.innerHTML=`<b class="${cls}">${esc(text)}</b>`, el.className='state');
 }
 
 function renderLocationCell(r){
@@ -1267,52 +1267,64 @@ function getCurrentNVID(){
   return '';
 }
 
+// Tìm theo mã hóa đơn trước, sau đó theo mã vận đơn; phân biệt lỗi truy vấn và mã trùng.
+async function lookupScannedOrder(source, columns, code, packingOnly=false){
+  for(const field of ['ma_hd','ma_vd']){
+    let q=supa.from(source).select(columns).eq(field,code);
+    if(packingOnly) q=q.eq('don_dong_hang',true);
+    const {data,error}=await q.limit(2);
+    if(error) throw new Error('Lỗi truy vấn Supabase: '+(error.message||String(error)));
+    if((data||[]).length>1) throw new Error('Mã trùng nhiều bản ghi. Vui lòng kiểm tra lại mã hóa đơn: '+code);
+    if(data?.length) return data[0];
+  }
+  return null;
+}
+
+function scanError(message){
+  showSlideBanner('❌ '+message,'err');
+  setScanMsg('err',message);
+}
+
 async function checkAndOpenByScan(code){
   try{
     setScanMsg('ok','Đang kiểm tra…');
+    if(!supa){scanError('Supabase chưa sẵn sàng. Vui lòng thử lại.');return;}
+    code=String(code??'').trim();
+    const urlMatch=code.match(/[?&]ma_hd=([^&#]+)/i);
+    if(urlMatch){
+      try{code=decodeURIComponent(urlMatch[1]).trim();}
+      catch{scanError('Mã QR không hợp lệ.');return;}
+    }
+    if(!code){scanError('Vui lòng nhập hoặc quét mã hóa đơn / mã vận đơn.');return;}
 
-    const urlMatch = String(code).match(/[?&]ma_hd=([^&#]+)/i);
-    if (urlMatch) code = decodeURIComponent(urlMatch[1]);
-
-    // 1) Ưu tiên ma_hd
-    let { data } = await supa.from(READ_VIEW).select('ma_hd').eq('don_dong_hang',true).eq('ma_hd', code).maybeSingle();
-
-    // 2) fallback ma_vd
-    if (!data || !data.ma_hd) {
-      const alt = await supa.from(READ_VIEW)
-        .select('ma_hd, ma_vd').eq('don_dong_hang',true)
-        .eq('ma_vd', code)
-        .maybeSingle();
-      if (alt.data && alt.data.ma_hd) {
-        data = { ma_hd: alt.data.ma_hd };
-      } else {
-        showSlideBanner('❌ Không tìm thấy mã hóa đơn / mã vận đơn: ' + esc(code), 'err');
-        setScanMsg('err','Không tìm thấy');
-        return;
+    // Giữ nguyên phạm vi đơn đóng hàng và thứ tự tìm kiếm của luồng cũ.
+    const data=await lookupScannedOrder(READ_VIEW,'ma_hd,ma_vd',code,true);
+    if(!data){
+      // Chỉ kiểm tra bảng gốc để giải thích vì sao không thấy; không mở đơn ngoài phạm vi.
+      const found=await lookupScannedOrder(TABLE,'ma_hd,ma_vd,don_dong_hang',code);
+      if(!found){scanError('Không tìm thấy mã hóa đơn / mã vận đơn: '+code);return;}
+      if(found.don_dong_hang!==true){
+        scanError('Đơn hàng '+(found.ma_hd||code)+' chưa được chuyển đóng hàng.');return;
       }
+      scanError('Đơn hàng '+(found.ma_hd||code)+' đã được chuyển đóng hàng nhưng chưa đọc được từ danh sách. Vui lòng tải lại hoặc kiểm tra quyền truy cập.');return;
     }
+    if(!data.ma_hd){scanError('Đơn hàng thiếu mã hóa đơn: '+code);return;}
 
-    const tenNV = getCurrentNVName();
-    const qs = new URLSearchParams({ ma_hd: data.ma_hd });
-
-    const { data: detail, error: detailError } = await supa.from(READ_VIEW)
+    const tenNV=getCurrentNVName();
+    const qs=new URLSearchParams({ma_hd:data.ma_hd});
+    const {data:detail,error:detailError}=await supa.from(READ_VIEW)
       .select('id_trang_thai,id_trang_thai_giao_hang').eq('don_dong_hang',true)
-      .eq('ma_hd', data.ma_hd)
-      .maybeSingle();
-
-    if(detailError) throw detailError;
-    if (detail?.id_trang_thai === '05') {
-      showSlideBanner('⚠️ Đơn hàng này đã bị hủy — không thể mở chi tiết.', 'err');
-      setScanMsg('err', 'Đơn hàng đã hủy');
-      return;
+      .eq('ma_hd',data.ma_hd).maybeSingle();
+    if(detailError) throw new Error('Lỗi truy vấn Supabase: '+(detailError.message||String(detailError)));
+    if(!detail){scanError('Đơn hàng '+data.ma_hd+' không còn trong danh sách đóng hàng. Vui lòng kiểm tra lại.');return;}
+    if(detail.id_trang_thai==='05'){
+      scanError('Đơn hàng này đã bị hủy — không thể mở chi tiết.');return;
     }
-
-    if (tenNV) qs.set('nv_xn', tenNV);
+    if(tenNV) qs.set('nv_xn',tenNV);
     setScanMsg('ok','Đã tìm thấy — mở chi tiết…');
     openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
-  } catch(err) {
-    showSlideBanner('❌ Lỗi: ' + esc(err.message || err), 'err');
-    setScanMsg('err','Đã xảy ra lỗi');
+  }catch(err){
+    scanError(err?.message||String(err));
   }
 }
 
@@ -2302,18 +2314,11 @@ window.addEventListener('message', (ev) => {
     }
     busy=true;controls();say('Đang kiểm tra '+code+'…');
     try{
-      let result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code).limit(2);
-      if(result.error)throw result.error;
-      if(!result.data?.length){
-        result=await supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code).limit(2);
-        if(result.error)throw result.error;
-      }
-      if(!result.data?.length)throw new Error('Không tìm thấy hóa đơn: '+code);
-      if(result.data.length!==1)throw new Error('Mã trùng nhiều hóa đơn. Vui lòng nhập đúng mã hóa đơn.');
-      const row=result.data[0];
+      const row=await lookupScannedOrder(TABLE,'id,ma_hd,don_dong_hang',code);
+      if(!row)throw new Error('Không tìm thấy mã hóa đơn / mã vận đơn: '+code);
       if(row.don_dong_hang===true){say('Đơn '+row.ma_hd+' đã đóng hàng trước đó.','ok');return;}
       const {data,error}=await supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
-      if(error)throw error;
+      if(error)throw new Error('Lỗi cập nhật Supabase: '+(error.message||String(error)));
       if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
       void packingSuccessBeep(); // Chỉ kêu sau khi Supabase xác nhận cập nhật true.
       count++;el('packingScanCount').textContent='Đã đóng: '+count;
@@ -2362,6 +2367,8 @@ window.addEventListener('message', (ev) => {
 </script>
 </body>
 </html>
+
+
 
 
 
