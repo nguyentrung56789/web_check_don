@@ -1359,19 +1359,77 @@ function bindScanAndButtons(){
   const scan=document.getElementById('scan');
   const btnCheck=document.getElementById('btnCheck');
 
-  if (scan) scan.placeholder = 'Quét mã hóa đơn/mã vận đơn – Quét đã in';
+  if (scan) {
+    scan.placeholder = 'Quét mã hóa đơn/mã vận đơn – Quét đã in';
+    scan.setAttribute('autocapitalize','off');
+    scan.setAttribute('autocorrect','off');
+    scan.spellcheck=false;
+    scan.setAttribute('enterkeyhint','go');
+  }
 
-  scan?.focus();
-  btnCheck?.addEventListener('click', ()=>{ if(scan?.value.trim()) processScan(); else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn – Quét đã in');scan?.focus();} });
-
-  const processScan = ()=>{
-    let code=(scan?.value||'').trim();
-    if(!code){ setScanMsg('err','Vui lòng nhập/quet mã'); scan?.focus(); return; }
-    checkAndOpenByScan(code);
-    if(scan){ scan.value=''; scan.focus(); }
+  // Máy quét giả lập bàn phím: Enter/Tab hoặc chuỗi ký tự nhập rất nhanh.
+  // Không dùng debounce chung cho nhập tay; chỉ tự gửi khi nhận diện được một lượt quét.
+  const SCAN_GAP_MS=100, SCAN_IDLE_MS=320, SCAN_MIN_CHARS=5;
+  let scanTimer=null, previousValue=scan?.value||'', lastInputAt=0;
+  let burstCount=0, burstPossible=false;
+  const normalizeScanCode=value=>String(value??'')
+    .replace(/^[\s\u0000-\u001f\u007f\u200b-\u200d\ufeff]+|[\s\u0000-\u001f\u007f\u200b-\u200d\ufeff]+$/g,'');
+  const clearScanTimer=()=>{clearTimeout(scanTimer);scanTimer=null;};
+  const resetScanBurst=()=>{
+    clearScanTimer();previousValue=scan?.value||'';lastInputAt=0;
+    burstCount=0;burstPossible=false;
   };
-  scan?.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); processScan(); }});
-  scan?.addEventListener('input',()=>{ const v=scan.value; if(v && v.includes('\n')){ scan.value=v.replace(/\s+$/,''); processScan(); }});
+  const looksLikeScan=()=>burstPossible&&burstCount>=SCAN_MIN_CHARS;
+  const processScan=()=>{
+    clearScanTimer();
+    const code=normalizeScanCode(scan?.value);
+    if(!code){resetScanBurst();scan?.focus();return;}
+    if(printScanBusy){
+      resetScanBurst();
+      setScanMsg('err','Đang xử lý mã trước. Mã mới chưa gửi; bấm Check đơn hàng sau khi có kết quả.');
+      return;
+    }
+    if(!supa||!STAFF_PERMISSION_READY){setScanMsg('err','Chưa sẵn sàng kiểm tra đơn hàng.');return;}
+    if(scan){scan.value='';resetScanBurst();scan.focus({preventScroll:true});}
+    void checkAndOpenByScan(code);
+  };
+  scan?.focus({preventScroll:true});
+  btnCheck?.addEventListener('click',()=>{
+    if(normalizeScanCode(scan?.value)) processScan();
+    else {setScanMsg('ok','Sẵn sàng quét mã hóa đơn/mã vận đơn – Quét đã in');scan?.focus();}
+  });
+  scan?.addEventListener('keydown',e=>{
+    if(e.isComposing||e.keyCode===229)return;
+    const enter=e.key==='Enter'||e.code==='NumpadEnter'||e.keyCode===13;
+    const scannerTab=e.key==='Tab'&&!e.shiftKey&&looksLikeScan();
+    if(enter||scannerTab){e.preventDefault();if(!e.repeat)processScan();}
+  });
+  scan?.addEventListener('input',e=>{
+    clearScanTimer();
+    const v=scan.value, now=performance.now();
+    if(e.isComposing){resetScanBurst();return;}
+    // Một chuỗi dán thông thường vẫn cần Enter/nút Check; không tự ghi đơn.
+    if(!v){resetScanBurst();return;}
+    if(v.startsWith(previousValue)&&v.length===previousValue.length+1&&(!e.inputType||e.inputType==='insertText')){
+      if(!previousValue){burstPossible=true;burstCount=1;}
+      else if(burstPossible&&now-lastInputAt<=SCAN_GAP_MS)burstCount++;
+      else {burstPossible=false;burstCount=0;}
+    }else{burstPossible=false;burstCount=0;}
+    previousValue=v;lastInputAt=now;
+    if(looksLikeScan()){
+      scanTimer=setTimeout(()=>{
+        if(document.activeElement===scan&&scan.value===v)processScan();
+      },SCAN_IDLE_MS);
+    }
+  });
+  scan?.addEventListener('blur',resetScanBurst);
+  scan?.addEventListener('paste',e=>{
+    const raw=e.clipboardData?.getData('text/plain')||'';
+    // Một số đầu đọc gửi cả mã và CR/LF bằng thao tác dán.
+    if(/[\r\n\t]+$/.test(raw)&&normalizeScanCode(raw)&&!/[\r\n\t]/.test(normalizeScanCode(raw))){
+      e.preventDefault();scan.value=normalizeScanCode(raw);processScan();
+    }
+  });
 
   const $q=document.getElementById('q');
   if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload({reuseHistory:true}); },250);
@@ -3169,6 +3227,8 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
+
+
 
 
 
