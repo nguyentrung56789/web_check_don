@@ -304,41 +304,14 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
   box-shadow: 0 0 0 2px rgba(105,180,255,.25);
 }
 
-/* Chưa có trạng thái */
-.status-row-select.st-empty{
-  background:#101b34;
-  color:#c9d5ef;
-  border-color:#334a78;
+/* Mỗi ID trạng thái có bảng màu riêng (cả ô đang chọn và option). */
+.status-row-select{
+  background:var(--st-bg,#101b34);
+  color:var(--st-fg,#c9d5ef);
+  border-color:var(--st-border,#334a78);
+  color-scheme:dark;
 }
-
-/* Đã chuyển hoàn */
-.status-row-select.st-return{
-  background:#3a1820;
-  color:#ff9a9a;
-  border-color:#8f3545;
-}
-
-/* Đã kiểm đơn */
-.status-row-select.st-checked{
-  background:#332b10;
-  color:#facc15;
-  border-color:#8f7a1f;
-}
-
-/* Đang giao hàng */
-.status-row-select.st-shipping{
-  background:#102c4b;
-  color:#79c7ff;
-  border-color:#2b75ad;
-}
-
-/* Giao thành công */
-.status-row-select.st-success{
-  background:#103126;
-  color:#9FE870;
-  border-color:#23865e;
-}
-
+.status-row-select option,#filterTrangThai option{font-weight:600;color-scheme:dark}
 .status-row-select:disabled{
   opacity:.65;
   cursor:wait;
@@ -790,6 +763,15 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 .sf-empty{padding:8px;color:var(--muted)}
 @media(max-width:520px){.sf-wrap,.sf-wrap[data-filter="filterTrangThai"]{flex:1 1 125px;min-width:110px;max-width:none}.sf-panel .sf-search{font-size:16px}}
 </style>
+<style id="printed-status-colors">
+#orderTools #btnPrintedFilter[data-mode="printed"]{background:#14532d;color:#bbf7d0;border-color:#22c55e;font-weight:700}
+#orderTools #btnPrintedFilter[data-mode="unprinted"]{background:#78350f;color:#fde68a;border-color:#f59e0b;font-weight:700}
+#orderTools #btnPrintedFilter:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.sf-option.status-colored{background:var(--st-bg);color:var(--st-fg);border:1px solid var(--st-border);margin-bottom:3px}
+.sf-option.status-colored:hover,.sf-option.status-colored:focus-visible{filter:brightness(1.24);outline:1px solid var(--st-fg)}
+.sf-option.status-colored[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--st-fg);font-weight:700}
+.sf-wrap[data-filter="filterTrangThai"] .sf-trigger.status-colored{background:var(--st-bg);color:var(--st-fg);border-color:var(--st-border)}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -841,6 +823,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
       <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
+      <button id="btnPrintedFilter" class="btn-action" type="button" data-mode="printed" aria-pressed="true" title="Đang lọc đơn đã in. Bấm để xem đơn chưa quét in.">Đã in</button>
       <button id="btnPackingOnly" class="btn-action" type="button" aria-pressed="false">Lọc đơn đóng hàng</button>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
@@ -1108,6 +1091,7 @@ const __ACCESS_OK__ = true;
 /* filter trạng thái theo don_hang.id_trang_thai */
 const STATUS_FILTER_KEY = 'dh_filter_status';
 let FILTER_STATUS = ''; // mã text, ví dụ '16'
+let FILTER_PRINTED = true; // mỗi lần mở/F5 luôn mặc định lọc đã có lịch sử 22
 // Không lưu bộ lọc qua F5; chỉ xóa key bộ lọc cũ, không xóa phiên đăng nhập.
 function normStatus(s){ return (s==null ? '' : String(s).trim().toLowerCase()); }
 
@@ -1558,15 +1542,49 @@ function getWebhookUrl(){
   }
 }
 /* ================== TRẠNG THÁI + NÚT "ĐÃ GIAO" ================== */
-function statusClass(val){
-  const s = String(val ?? '').trim();
-
-  if (['5','6',INTERNAL_STATUS.CANCELLED,INTERNAL_STATUS.RETURNED].includes(s)) return 'st-return';
-  if ([INTERNAL_STATUS.PACKED,INTERNAL_STATUS.CHECKED].includes(s)) return 'st-checked';
-  if (['2',INTERNAL_STATUS.SHIPPING].includes(s)) return 'st-shipping';
-  if (['3',INTERNAL_STATUS.DELIVERED].includes(s)) return 'st-success';
-
-  return 'st-empty';
+// [màu nền, màu chữ, màu viền] — phân biệt cả ID KiotViet và nội bộ.
+const STATUS_COLORS = Object.freeze({
+  '':   ['#101b34','#c9d5ef','#334a78'],
+  '1':  ['#422006','#fbbf24','#b45309'], // Chờ xử lý
+  '2':  ['#172554','#93c5fd','#3b82f6'], // Đang giao hàng KiotViet
+  '3':  ['#052e16','#86efac','#16a34a'], // Giao thành công KiotViet
+  '4':  ['#431407','#fdba74','#ea580c'], // Đang chuyển hoàn
+  '5':  ['#500724','#f9a8d4','#db2777'], // Đã chuyển hoàn KiotViet
+  '6':  ['#450a0a','#fca5a5','#dc2626'], // Đã hủy KiotViet
+  '7':  ['#083344','#67e8f9','#0891b2'], // Đang lấy hàng
+  '8':  ['#2e1065','#c4b5fd','#7c3aed'], // Chờ lấy lại
+  '9':  ['#042f2e','#5eead4','#0d9488'], // Đã lấy hàng
+  '10': ['#4a044e','#f0abfc','#c026d3'], // Chờ giao lại
+  '11': ['#1e1b4b','#a5b4fc','#6366f1'], // Chờ chuyển hàng
+  '12': ['#4c0519','#fda4af','#e11d48'], // Chờ chuyển hoàn lại
+  '15': ['#1a2e05','#bef264','#65a30d'], // Đã kiểm tra
+  '16': ['#332b10','#fde047','#ca8a04'], // Đã kiểm đơn
+  '17': ['#0c4a6e','#7dd3fc','#0284c7'], // Đang giao hàng nội bộ
+  '18': ['#103126','#9fe870','#23865e'], // Giao thành công nội bộ
+  '19': ['#35152f','#e9a8ce','#a34a81'], // Đã chuyển hoàn nội bộ
+  '20': ['#3b1017','#ff808b','#a82b42'], // Đã hủy nội bộ
+  '21': ['#123a34','#99f6e4','#2dd4bf'], // Đã đóng hàng
+  '22': ['#26365c','#dbeafe','#818cf8'], // Đã in
+  'delivery_pending':['#37251b','#fdba74','#a16207'],
+  'delivery_success':['#0e3822','#bbf7d0','#22c55e']
+});
+function statusColors(val){
+  const code=String(val??'').trim();
+  if(Object.prototype.hasOwnProperty.call(STATUS_COLORS,code))return STATUS_COLORS[code];
+  if(LEGACY_STATUS[code])return STATUS_COLORS[LEGACY_STATUS[code]];
+  // Mã mới trong danh mục vẫn có màu ổn định mà không phải sửa HTML.
+  let h=0;for(const ch of code)h=(h*31+ch.charCodeAt(0))%360;
+  return [`hsl(${h},45%,17%)`,`hsl(${h},85%,80%)`,`hsl(${h},55%,45%)`];
+}
+function statusColorStyle(val,option=false){
+  const [bg,fg,border]=statusColors(val);
+  return `--st-bg:${bg};--st-fg:${fg};--st-border:${border};${option?`background-color:${bg};color:${fg};`:''}`;
+}
+function applyStatusColor(el,val){
+  const [bg,fg,border]=statusColors(val);
+  el.style.setProperty('--st-bg',bg);
+  el.style.setProperty('--st-fg',fg);
+  el.style.setProperty('--st-border',border);
 }
 
 function canEditOrderStatus(){
@@ -1577,7 +1595,7 @@ let manualStatusSaving = 0;
 function renderStatusCell(ma, val){
   const editable = canEditOrderStatus();
   const raw = (val || '').toString().trim();
-  const cls = statusClass(raw);
+  const colorStyle = statusColorStyle(raw);
 
   // Trong từng đơn KHÔNG có "Tất cả" vì "Tất cả" chỉ dùng cho bộ lọc phía trên.
   // Dòng chưa có trạng thái sẽ hiện "—", bấm vào để chọn trạng thái.
@@ -1585,12 +1603,12 @@ function renderStatusCell(ma, val){
 
   const options = statuses.map(([value, label]) => {
     const selected = value === raw ? ' selected' : '';
-    return `<option value="${esc(value)}"${selected}>${esc(label)}</option>`;
+    return `<option value="${esc(value)}" style="${statusColorStyle(value,true)}"${selected}>${esc(label)}</option>`;
   }).join('');
 
   return `
     <select
-      class="status-row-select ${cls}"
+      class="status-row-select" style="${colorStyle}"
       data-ma="${esc(ma)}"
       data-old-status="${esc(raw)}"
       title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin hoặc Thu ngân được cập nhật trạng thái'}"
@@ -1670,8 +1688,7 @@ async function updateOrderStatusFromDropdown(selectEl){
     selectEl.value = oldStatus;
     selectEl.disabled = true;
     selectEl.dataset.adminLocked = 'true';
-    selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-    selectEl.classList.add(statusClass(oldStatus));
+    applyStatusColor(selectEl,oldStatus);
     showSlideBanner('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.', 'err');
     return;
   }
@@ -1679,12 +1696,12 @@ async function updateOrderStatusFromDropdown(selectEl){
   if (!ma_hd){
     notifyStatusResult('Thiếu mã hóa đơn.',false);
     selectEl.value = oldStatus;
+    applyStatusColor(selectEl,oldStatus);
     return;
   }
 
   // Đổi màu ngay khi người dùng chọn
-  selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-  selectEl.classList.add(statusClass(newStatus));
+  applyStatusColor(selectEl,newStatus);
 
   selectEl.disabled = true;
   manualStatusSaving++;
@@ -1714,8 +1731,7 @@ async function updateOrderStatusFromDropdown(selectEl){
     // Nếu lỗi, đọc lại dữ liệu thật (có thể giao dịch đã hoàn tất nhưng mất kết nối).
     try { await reload(); } catch (_) {}
     selectEl.value = selectEl.dataset.oldStatus || oldStatus;
-    selectEl.classList.remove('st-empty','st-return','st-checked','st-shipping','st-success');
-    selectEl.classList.add(statusClass(selectEl.value));
+    applyStatusColor(selectEl,selectEl.value);
 
     notifyStatusResult(`Đơn ${ma_hd}: không hoàn tất cập nhật ${describeOrderStatus(newStatus||null)}.\n${e.message||e}`,false);
   }finally{
@@ -1834,6 +1850,12 @@ function refreshSelectionUI(){
   filterPacking.textContent=packingOnly?'Bỏ lọc đóng hàng':'Lọc đơn đóng hàng';
   filterPacking.setAttribute('aria-pressed',String(packingOnly));
   filterPacking.disabled=selectionBusy;
+  const printFilter=selectionEl('btnPrintedFilter');
+  printFilter.textContent=FILTER_PRINTED?'Đã in':'Chưa quét in';
+  printFilter.dataset.mode=FILTER_PRINTED?'printed':'unprinted';
+  printFilter.setAttribute('aria-pressed',String(FILTER_PRINTED));
+  printFilter.title=FILTER_PRINTED?'Đang lọc đơn đã in. Bấm để xem đơn chưa quét in.':'Đang lọc đơn chưa quét in. Bấm để xem đơn đã in.';
+  printFilter.disabled=selectionBusy;
   selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
   const packingBtn=selectionEl('btnPacking');
   for(const c of checks){if(c.checked)selectedPacking.set(c.value,c.dataset.packed==='true');}
@@ -1936,6 +1958,7 @@ function bindViewRouteButton(){
     if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
   });
   selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
+  selectionEl('btnPrintedFilter').addEventListener('click',()=>{FILTER_PRINTED=!FILTER_PRINTED;resetToPage1();refreshSelectionUI();reload();});
   selectionEl('btnPackingOnly').addEventListener('click',()=>{packingOnly=!packingOnly;resetToPage1();refreshSelectionUI();reload();});
   selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
   selectionEl('btnPacking').addEventListener('click',transferPacking);
@@ -2027,7 +2050,7 @@ function renderStatusFilterOptions(statusList){
 
   sel.innerHTML = fixedStatuses
     .map(([value, label]) =>
-      `<option value="${esc(value)}"${value === FILTER_STATUS ? ' selected' : ''}>${esc(label)}</option>`
+      `<option value="${esc(value)}" style="${statusColorStyle(value,true)}"${value === FILTER_STATUS ? ' selected' : ''}>${esc(label)}</option>`
     )
     .join('');
 }
@@ -2095,9 +2118,9 @@ function applyListFilters(query, searchText){
     const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
     if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
   }
-  // Luôn chỉ hiển thị đơn có ID trạng thái dương (TEXT), kể cả khi chọn Tất cả.
-  // Chỉ áp dụng cho danh sách; không áp dụng cho quét tìm đơn chưa in.
-  query=query.in('id_trang_thai',positiveStatusIds());
+  // Lọc in theo lịch sử: không loại đơn NULL (đơn chưa quét in có thể chưa có trạng thái).
+  // Giữ nguyên phạm vi mã dương của bộ lọc nhóm giao hàng cũ.
+  if(isDeliveryFilter(FILTER_STATUS)) query=query.in('id_trang_thai',positiveStatusIds());
   if(FILTER_STATUS && !isDeliveryFilter(FILTER_STATUS)) query=query.eq('id_trang_thai',FILTER_STATUS);
   if(STAFF_CAN_MANAGE_ORDERS && effectiveSellerId()!=='') query=query.eq('id_nv',effectiveSellerId());
   if(FILTER_NV_QUET!=='') query=query.eq('id_nhan_vien',FILTER_NV_QUET);
@@ -2141,33 +2164,65 @@ function applyDeliveryHistoryFilter(query,mode,history){
   }
   return ids?query.or(`id_trang_thai.in.${success},ma_hd.in.(${ids})`):query.in('id_trang_thai',DELIVERY_SUCCESS_IDS);
 }
-async function fetchDeliveryPage(searchText,mode,history,range,signal){
-  // Truy vấn trực tiếp trước phân trang; nếu lịch sử quá dài, tránh URL quá lớn
-  // bằng cách đọc các trang chỉ gồm khóa/trạng thái, rồi tải chi tiết trang cần xem.
-  const historyLength=[...history].reduce((n,id)=>n+encodeURIComponent(JSON.stringify(id)).length+3,0);
-  if(historyLength<=4000){
-    let q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
-    q=applyDeliveryHistoryFilter(q,mode,history).order('ngay',{ascending:false}).order('id',{ascending:false});
-    return await q.range(range.from,range.to).abortSignal(signal).throwOnError();
+// Lịch sử in giống điều kiện quét: chỉ có bản ghi giao_hang ID 22 mới là đã in.
+// Dùng view lịch sử đã có sẵn để giữ đúng phạm vi nhân viên bán.
+async function readPrintedHistory(signal){
+  const printed=new Set(),size=500;
+  for(let offset=0;;offset+=size){
+    let q=restrictStaff(supa.from('sql_don_hang_lich_sugiao_hang').select('ma_hd'));
+    if(STAFF_CAN_MANAGE_ORDERS && effectiveSellerId()!=='') q=q.eq('id_nv',effectiveSellerId());
+    const {data,error}=await q.eq('id_trang_thai',INTERNAL_STATUS.PRINTED)
+      .order('ma_hd',{ascending:true}).range(offset,offset+size-1).abortSignal(signal);
+    if(error) throw error;
+    for(const row of data||[]) if(row.ma_hd) printed.add(String(row.ma_hd));
+    if((data||[]).length<size) break;
   }
-  let count=0; const pageIds=[],size=500;
+  return printed;
+}
+function historyUrlLength(history){
+  return [...history].reduce((n,id)=>n+encodeURIComponent(JSON.stringify(id)).length+3,0);
+}
+function matchesPrintFilter(row,history,printedOnly){
+  return history.has(String(row.ma_hd??''))===printedOnly;
+}
+function applyPrintedHistoryFilter(query,history,printedOnly){
+  const ids=[...history].map(id=>JSON.stringify(id)).join(',');
+  if(!ids) return query; // trường hợp đã in + rỗng được xử lý trước khi gọi.
+  // Dùng or riêng để giữ các bộ lọc khác; các nhóm or được AND với nhau.
+  return printedOnly?query.or(`ma_hd.in.(${ids})`):query.or(`ma_hd.is.null,ma_hd.not.in.(${ids})`);
+}
+async function fetchFilteredOrderPage(searchText,mode,delivered,printed,printedOnly,range,signal){
+  if(printedOnly && !printed.size) return {data:[],count:0};
+  const deliveryMode=isDeliveryFilter(mode);
+  const matches=row=>matchesPrintFilter(row,printed,printedOnly)&&(!deliveryMode||matchesDeliveryGroup(row,delivered,mode));
+  // Khi danh sách lịch sử ngắn, lọc trên server trước phân trang.
+  // Khi dài, tránh URL quá dài bằng cách lấy khóa nhẹ, đếm chính xác rồi lấy chi tiết trang.
+  const length=historyUrlLength(printed)+(deliveryMode?historyUrlLength(delivered):0);
+  if(length<=4000){
+    let q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
+    q=applyPrintedHistoryFilter(q,printed,printedOnly);
+    if(deliveryMode) q=applyDeliveryHistoryFilter(q,mode,delivered);
+    return await q.order('ngay',{ascending:false}).order('id',{ascending:false})
+      .range(range.from,range.to).abortSignal(signal).throwOnError();
+  }
+  let count=0;const pageIds=[],size=500;
   for(let offset=0;;offset+=size){
     const q=applyListFilters(supa.from(READ_VIEW).select('id,ma_hd,id_trang_thai'),searchText);
     const {data,error}=await q.order('ngay',{ascending:false}).order('id',{ascending:false})
       .range(offset,offset+size-1).abortSignal(signal);
     if(error) throw error;
     for(const row of data||[]){
-      if(!matchesDeliveryGroup(row,history,mode)) continue;
-      if(count>=range.from&&count<=range.to) pageIds.push(row.id);
+      if(!matches(row))continue;
+      if(count>=range.from&&count<=range.to)pageIds.push(row.id);
       count++;
     }
-    if((data||[]).length<size) break;
+    if((data||[]).length<size)break;
   }
-  if(!pageIds.length) return {data:[],count};
+  if(!pageIds.length)return {data:[],count};
   const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS),searchText);
   const {data,error}=await q.in('id',pageIds).order('ngay',{ascending:false}).order('id',{ascending:false}).abortSignal(signal);
-  if(error) throw error;
-  return {data:(data||[]).filter(row=>matchesDeliveryGroup(row,history,mode)),count};
+  if(error)throw error;
+  return {data:(data||[]).filter(matches),count};
 }
 // Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
 function applyOrderTypeFilter(query, type){
@@ -2286,19 +2341,15 @@ async function reload({silent=false}={}){
     setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
   }
   const { from: rFrom, to: rTo } = getPageRange();
-  const mode=FILTER_STATUS;
+  const mode=FILTER_STATUS, printedOnly=FILTER_PRINTED;
   let data, count;
   try{
-    let res;
-    if(isDeliveryFilter(mode)){
-      const history=await readDeliveredHistory(controller.signal);
-      if(version!==reloadVersion) return;
-      res=await fetchDeliveryPage(qtxt,mode,history,{from:rFrom,to:rTo},controller.signal);
-    }else{
-      const q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),qtxt)
-        .order('ngay',{ascending:false}).order('id',{ascending:false});
-      res=await q.range(rFrom,rTo).abortSignal(controller.signal).throwOnError();
-    }
+    const [printed,delivered]=await Promise.all([
+      readPrintedHistory(controller.signal),
+      isDeliveryFilter(mode)?readDeliveredHistory(controller.signal):Promise.resolve(new Set())
+    ]);
+    if(version!==reloadVersion)return;
+    const res=await fetchFilteredOrderPage(qtxt,mode,delivered,printed,printedOnly,{from:rFrom,to:rTo},controller.signal);
     if (version !== reloadVersion) return;
     data  = res.data || [];
     count = res.count ?? 0;
@@ -2316,7 +2367,7 @@ async function reload({silent=false}={}){
   }
 
   if (!data.length){
-    if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Không có dữ liệu.</td></tr>';
+    if(tb) tb.innerHTML=`<tr><td colspan="14" class="empty">${printedOnly?'Không có đơn đã in phù hợp.':'Không có đơn chưa quét in phù hợp.'}</td></tr>`;
     refreshSelectionUI();
     showRefreshSuccess(version);
     return;
@@ -2367,6 +2418,7 @@ async function reload({silent=false}={}){
 function resetFiltersOnPageLoad(){
   try{localStorage.removeItem(STATUS_FILTER_KEY);}catch{}
   FILTER_STATUS='';
+  FILTER_PRINTED=true;
   FILTER_LOAI_DON='';
   FILTER_NV_QUET='';
   FILTER_NV=STAFF_CAN_MANAGE_ORDERS?'':STAFF_OWN_ID;
@@ -2739,6 +2791,7 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
       if(opt.hidden||!(fold(opt.textContent).includes(query)||fold(opt.value).includes(query)))continue;
       const btn=document.createElement('button');btn.type='button';btn.className='sf-option';
       btn.disabled=opt.disabled||!!opt.parentElement?.disabled;
+      if(w.select.id==='filterTrangThai'){btn.classList.add('status-colored');applyStatusColor(btn,opt.value);}
       const selected=opt.index===w.select.selectedIndex;
       btn.setAttribute('aria-pressed',String(selected));
       const name=document.createElement('span');name.textContent=opt.textContent;btn.append(name);
@@ -2751,6 +2804,7 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
     const opt=w.select.options[w.select.selectedIndex];
     w.caption.textContent=opt?.textContent||'Tất cả';w.trigger.title=opt?.textContent||w.label;
     w.trigger.disabled=w.select.disabled;
+    if(w.select.id==='filterTrangThai'){w.trigger.classList.add('status-colored');applyStatusColor(w.trigger,opt?.value||'');}
     if(active===w){if(w.select.disabled)close(w);else render(w);}
   }
   function open(w){
@@ -3018,5 +3072,3 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
-
-
