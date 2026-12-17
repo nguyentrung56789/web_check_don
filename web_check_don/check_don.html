@@ -311,7 +311,7 @@ th.col-trang-thai, td[data-cell="trang_thai"] {
   border-color:var(--st-border,#334a78);
   color-scheme:dark;
 }
-.status-row-select option,#filterTrangThai option{font-weight:600;color-scheme:dark}
+.status-row-select option{font-weight:600;color-scheme:dark}
 .status-row-select:disabled{
   opacity:.65;
   cursor:wait;
@@ -759,6 +759,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 .sf-option{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;text-align:left;border:0;border-radius:5px;background:transparent;color:var(--txt);font:inherit;padding:8px 9px;cursor:pointer;overflow-wrap:anywhere}
 .sf-option:hover,.sf-option:focus-visible{background:#20345e;outline:none}
 .sf-option[aria-pressed="true"]{background:#18345a;color:var(--head-txt);font-weight:600}
+#filterTrangThaiSearchPanel .sf-option{font-weight:400;color:var(--txt)}
+#filterTrangThaiSearchPanel .sf-option[aria-pressed="true"]{background:#20345e;color:var(--txt);font-weight:400}
 .sf-option:disabled{opacity:.5;cursor:default}
 .sf-empty{padding:8px;color:var(--muted)}
 @media(max-width:520px){.sf-wrap,.sf-wrap[data-filter="filterTrangThai"]{flex:1 1 125px;min-width:110px;max-width:none}.sf-panel .sf-search{font-size:16px}}
@@ -767,10 +769,6 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #orderTools #btnPrintedFilter[data-mode="printed"]{background:#14532d;color:#bbf7d0;border-color:#22c55e;font-weight:700}
 #orderTools #btnPrintedFilter[data-mode="unprinted"]{background:#78350f;color:#fde68a;border-color:#f59e0b;font-weight:700}
 #orderTools #btnPrintedFilter:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.sf-option.status-colored{background:var(--st-bg);color:var(--st-fg);border:1px solid var(--st-border);margin-bottom:3px}
-.sf-option.status-colored:hover,.sf-option.status-colored:focus-visible{filter:brightness(1.24);outline:1px solid var(--st-fg)}
-.sf-option.status-colored[aria-pressed="true"]{box-shadow:inset 0 0 0 1px var(--st-fg);font-weight:700}
-.sf-wrap[data-filter="filterTrangThai"] .sf-trigger.status-colored{background:var(--st-bg);color:var(--st-fg);border-color:var(--st-border)}
 </style>
 </head>
 <body>
@@ -968,6 +966,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
+const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
+let fastViewUnavailable = false;
 const VIEW_COLS = 'id,ngay,id_kh,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,chi_nhanh,dien_thoai,nv_giao_hang,ngay_chuan_bi_don,ngay_check_don,ngay_di_giao,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,url_anh,id_trang_thai,ma_vd,ten_nv,dien_thoai_nv,id_trang_thai_giao_hang,trang_thai,ngay_trang_thai,id_nhan_vien,created_at_giao_hang,nv_quet,thong_tin_checkin,don_dong_hang,don_hang';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
@@ -1069,16 +1069,16 @@ function updatePagerUI(){
 }
 function bindPager(){
   document.getElementById('pgPrev')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE>1){ CURRENT_PAGE--; reload(); }
+    if (CURRENT_PAGE>1){ CURRENT_PAGE--; reload({reuseHistory:true}); }
   });
   document.getElementById('pgNext')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE<totalPages()){ CURRENT_PAGE++; reload(); }
+    if (CURRENT_PAGE<totalPages()){ CURRENT_PAGE++; reload({reuseHistory:true}); }
   });
   document.getElementById('pgSize')?.addEventListener('change', ()=>{
     const v = parseInt(document.getElementById('pgSize').value,10) || 100;
     PAGE_SIZE = v;
     resetToPage1();
-    reload();
+    reload({reuseHistory:true});
   });
   updatePagerUI();
 }
@@ -1361,28 +1361,28 @@ function bindScanAndButtons(){
   scan?.addEventListener('input',()=>{ const v=scan.value; if(v && v.includes('\n')){ scan.value=v.replace(/\s+$/,''); processScan(); }});
 
   const $q=document.getElementById('q');
-  if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload(); },300);
+  if($q) $q.oninput=debounce(()=>{ resetToPage1(); reload({reuseHistory:true}); },250);
 
 
   const selTT = document.getElementById('filterTrangThai');
   selTT?.addEventListener('change', ()=>{
     FILTER_STATUS = selTT.value;  // mã trạng thái dạng text
-    resetToPage1(); reload();
+    resetToPage1(); reload({reuseHistory:true});
   });
 
   document.getElementById('filterNhanVien')?.addEventListener('change', e=>{
     if(!STAFF_PERMISSION_READY || !STAFF_CAN_MANAGE_ORDERS){e.target.value=STAFF_OWN_ID; e.target.disabled=true; return;}
     if (FILTER_NV === e.target.value) return;
-    FILTER_NV=e.target.value; resetToPage1(); reload();
+    FILTER_NV=e.target.value; resetToPage1(); reload({reuseHistory:true});
   });
   document.getElementById('filterNVQuet')?.addEventListener('change', e=>{
     if(!STAFF_PERMISSION_READY || FILTER_NV_QUET===e.target.value) return;
-    FILTER_NV_QUET=e.target.value; resetToPage1(); reload();
+    FILTER_NV_QUET=e.target.value; resetToPage1(); reload({reuseHistory:true});
   });
   document.getElementById('filterLoaiDon')?.addEventListener('change', e=>{
     if (FILTER_LOAI_DON === e.target.value) return;
     FILTER_LOAI_DON = e.target.value;
-    resetToPage1(); reload();
+    resetToPage1(); reload({reuseHistory:true});
   });
   document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
 }
@@ -1619,6 +1619,7 @@ function renderStatusCell(ma, val){
 
 // UPDATE và INSERT trực tiếp vào table; không gọi RPC.
 async function saveStatusWithHistory(ma_hd, newStatus){
+  invalidateOrderHistory();
   // Chặn thay đổi trạng thái thủ công, kể cả khi gọi trực tiếp hàm.
   if(!canEditOrderStatus()) throw new Error('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.');
   const ma_nv = getCurrentNVID();
@@ -1867,7 +1868,7 @@ function refreshSelectionUI(){
   packingBtn.title=mode==='mixed'?'Vui lòng chỉ chọn đơn đã đóng hàng hoặc đơn chưa đóng hàng.':'';
   selectionEl('selectionCount').textContent=`Đã chọn ${selectedOrders.size} đơn`;
 }
-function changeSelection(){refreshSelectionUI();if(selectedOnly){resetToPage1();reload();}}
+function changeSelection(){refreshSelectionUI();if(selectedOnly){resetToPage1();reload({reuseHistory:true});}}
 function renderPacking(r){return r?.don_dong_hang===true?'<span class="packing-label">Đơn đóng hàng</span>':'';}
 function batchesOf(arr,size=100){const out=[];for(let i=0;i<arr.length;i+=size)out.push(arr.slice(i,i+size));return out;}
 async function openSelectedRoute(){
@@ -1957,9 +1958,9 @@ function bindViewRouteButton(){
   for(const id of ['selectPage','selectPageMobile'])selectionEl(id).addEventListener('change',e=>{
     if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
   });
-  selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
-  selectionEl('btnPrintedFilter').addEventListener('click',()=>{FILTER_PRINTED=!FILTER_PRINTED;resetToPage1();refreshSelectionUI();reload();});
-  selectionEl('btnPackingOnly').addEventListener('click',()=>{packingOnly=!packingOnly;resetToPage1();refreshSelectionUI();reload();});
+  selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload({reuseHistory:true});});
+  selectionEl('btnPrintedFilter').addEventListener('click',()=>{FILTER_PRINTED=!FILTER_PRINTED;resetToPage1();refreshSelectionUI();reload({reuseHistory:true});});
+  selectionEl('btnPackingOnly').addEventListener('click',()=>{packingOnly=!packingOnly;resetToPage1();refreshSelectionUI();reload({reuseHistory:true});});
   selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
   selectionEl('btnPacking').addEventListener('click',transferPacking);
   selectionEl('btnToggleHeader').addEventListener('click',()=>{
@@ -2050,7 +2051,7 @@ function renderStatusFilterOptions(statusList){
 
   sel.innerHTML = fixedStatuses
     .map(([value, label]) =>
-      `<option value="${esc(value)}" style="${statusColorStyle(value,true)}"${value === FILTER_STATUS ? ' selected' : ''}>${esc(label)}</option>`
+      `<option value="${esc(value)}" ${value === FILTER_STATUS ? ' selected' : ''}>${esc(label)}</option>`
     )
     .join('');
 }
@@ -2301,6 +2302,37 @@ async function loadScannerOptions(){
     console.error('Lỗi tải NV quét:',e);
   }
 }
+// Cache ngắn trong RAM của tab, chỉ dùng khi đổi bộ lọc; không lưu localStorage.
+const historyCache = new Map();
+const HISTORY_TTL_MS = 8000;
+let historyGeneration = 0;
+function invalidateOrderHistory(){ historyGeneration++; historyCache.clear(); }
+async function getOrderHistory(kind,signal,reuse){
+  const key=JSON.stringify([kind,STAFF_CAN_MANAGE_ORDERS,effectiveSellerId()]);
+  const cached=historyCache.get(key);
+  if(reuse && cached && Date.now()-cached.at < HISTORY_TTL_MS) return cached.data;
+  const generation=historyGeneration;
+  const data=await (kind==='printed'?readPrintedHistory(signal):readDeliveredHistory(signal));
+  if(!signal.aborted && generation===historyGeneration){
+    if(historyCache.size>=16)historyCache.clear();
+    historyCache.set(key,{data,at:Date.now()});
+  }
+  return data;
+}
+async function fetchOrderPageFast(searchText,mode,printedOnly,range,signal){
+  const scoped=!STAFF_CAN_MANAGE_ORDERS || effectiveSellerId()!=='';
+  const printCol=scoped?'dh_printed_seller':'dh_printed_any';
+  const deliveredCol=scoped?'dh_delivered_seller':'dh_delivered_any';
+  let q=applyListFilters(supa.from(FAST_READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
+  q=q.eq(printCol,printedOnly);
+  if(mode==='delivery_pending')q=q.not('id_trang_thai','in','(3,18)').eq(deliveredCol,false);
+  if(mode==='delivery_success')q=q.or(`id_trang_thai.in.(3,18),${deliveredCol}.eq.true`);
+  return await q.order('ngay',{ascending:false}).order('id',{ascending:false})
+    .range(range.from,range.to).abortSignal(signal).throwOnError();
+}
+function missingFastView(error){
+  return ['PGRST205','PGRST204','42P01','42703','42501'].includes(String(error?.code||''));
+}
 let reloadVersion = 0;
 let reloadController = null;
 let refreshSuccessTimer = null;
@@ -2317,7 +2349,8 @@ function showRefreshSuccess(version){
   document.getElementById('sbMsg')?.classList.add('refresh-success');
   refreshSuccessTimer=setTimeout(clearRefreshSuccess,1000);
 }
-async function reload({silent=false}={}){
+async function reload({silent=false,reuseHistory=false}={}){
+  if(!reuseHistory)invalidateOrderHistory();
   const version = ++reloadVersion;
   clearRefreshSuccess();
   reloadController?.abort();
@@ -2344,12 +2377,25 @@ async function reload({silent=false}={}){
   const mode=FILTER_STATUS, printedOnly=FILTER_PRINTED;
   let data, count;
   try{
-    const [printed,delivered]=await Promise.all([
-      readPrintedHistory(controller.signal),
-      isDeliveryFilter(mode)?readDeliveredHistory(controller.signal):Promise.resolve(new Set())
-    ]);
-    if(version!==reloadVersion)return;
-    const res=await fetchFilteredOrderPage(qtxt,mode,delivered,printed,printedOnly,{from:rFrom,to:rTo},controller.signal);
+    let res;
+    if(!fastViewUnavailable){
+      try{
+        res=await fetchOrderPageFast(qtxt,mode,printedOnly,{from:rFrom,to:rTo},controller.signal);
+      }catch(error){
+        if(controller.signal.aborted || version!==reloadVersion)return;
+        if(!missingFastView(error))throw error;
+        fastViewUnavailable=true;
+        console.info('[FILTER] Chưa có view lọc nhanh hoặc chưa có quyền; dùng cách lọc cũ.');
+      }
+    }
+    if(!res){
+      const [printed,delivered]=await Promise.all([
+        getOrderHistory('printed',controller.signal,reuseHistory),
+        isDeliveryFilter(mode)?getOrderHistory('delivered',controller.signal,reuseHistory):Promise.resolve(new Set())
+      ]);
+      if(version!==reloadVersion)return;
+      res=await fetchFilteredOrderPage(qtxt,mode,delivered,printed,printedOnly,{from:rFrom,to:rTo},controller.signal);
+    }
     if (version !== reloadVersion) return;
     data  = res.data || [];
     count = res.count ?? 0;
@@ -2659,6 +2705,7 @@ async function init(loginUser){
   let pendingRefresh = false, refreshTimer = null, stopped = false;
   function scheduleRefresh(){
     if (stopped) return;
+    invalidateOrderHistory();
     pendingRefresh = true;
     if (refreshTimer !== null) return;
     refreshTimer = setTimeout(flushRefresh, 450);
@@ -2791,7 +2838,6 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
       if(opt.hidden||!(fold(opt.textContent).includes(query)||fold(opt.value).includes(query)))continue;
       const btn=document.createElement('button');btn.type='button';btn.className='sf-option';
       btn.disabled=opt.disabled||!!opt.parentElement?.disabled;
-      if(w.select.id==='filterTrangThai'){btn.classList.add('status-colored');applyStatusColor(btn,opt.value);}
       const selected=opt.index===w.select.selectedIndex;
       btn.setAttribute('aria-pressed',String(selected));
       const name=document.createElement('span');name.textContent=opt.textContent;btn.append(name);
@@ -2804,7 +2850,6 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
     const opt=w.select.options[w.select.selectedIndex];
     w.caption.textContent=opt?.textContent||'Tất cả';w.trigger.title=opt?.textContent||w.label;
     w.trigger.disabled=w.select.disabled;
-    if(w.select.id==='filterTrangThai'){w.trigger.classList.add('status-colored');applyStatusColor(w.trigger,opt?.value||'');}
     if(active===w){if(w.select.disabled)close(w);else render(w);}
   }
   function open(w){
@@ -3076,4 +3121,5 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 
 
 
-975
+
+
