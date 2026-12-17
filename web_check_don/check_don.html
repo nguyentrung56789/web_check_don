@@ -770,6 +770,12 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #orderTools #btnPrintedFilter[data-mode="unprinted"]{background:#78350f;color:#fde68a;border-color:#f59e0b;font-weight:700}
 #orderTools #btnPrintedFilter:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 </style>
+<style id="pager-fixed-footer">
+#pager{position:relative;bottom:auto;left:auto;right:auto;z-index:7;flex:0 0 auto;min-width:0;margin-top:0!important;border:1px solid #22345c;border-radius:8px;box-shadow:none}
+#pager .btn-action:not(:disabled){cursor:pointer;pointer-events:auto}
+#pager .btn-action:disabled{opacity:.4;cursor:default}
+#pager[aria-busy="true"] #pgInfo{color:var(--brand)}
+</style>
 </head>
 <body>
 <div id="slideBanner" class="slide-banner"></div>
@@ -875,11 +881,12 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
           <tr><td colspan="14" class="empty">Chưa có dữ liệu.</td></tr>
         </tbody>
       </table>
+    </div><!-- grid: chỉ vùng bảng cuộn -->
 
       <div id="pager" style="display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:10px;flex-wrap:wrap">
         <div style="display:flex;align-items:center;gap:10px">
-          <button id="pgPrev" class="btn-action">« Trước</button>
-          <button id="pgNext" class="btn-action">Sau »</button>
+          <button id="pgPrev" class="btn-action" type="button">« Trước</button>
+          <button id="pgNext" class="btn-action" type="button">Sau »</button>
         </div>
 
         <div style="display:flex;align-items:center;gap:10px">
@@ -889,11 +896,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
             <option selected>100</option>
             <option>200</option>
           </select>
-          <span id="pgInfo" class="muted">Trang 1/1 — 0 bản ghi</span>
+          <span id="pgInfo" class="muted" role="status" aria-live="polite">Trang 1/1 — 0 bản ghi</span>
         </div>
       </div>
-
-    </div>
   </div>
 </div>
 
@@ -1041,6 +1046,12 @@ const FALLBACK_WEBHOOK_URL = 'https://n8n.clawbot.io.vn/webhook/hoadon';
 let PAGE_SIZE = 100;     // mặc định, có thể đổi ở #pgSize
 let CURRENT_PAGE = 1;    // 1-based
 let TOTAL_COUNT = 0;     // tổng theo bộ lọc hiện tại
+let PAGER_BUSY = false;
+function setPagerBusy(busy){
+  PAGER_BUSY=busy;
+  document.getElementById('pager')?.setAttribute('aria-busy',String(busy));
+  updatePagerUI();
+}
 
 function totalPages(){ return Math.max(1, Math.ceil(TOTAL_COUNT / PAGE_SIZE)); }
 function getPageRange(){
@@ -1061,19 +1072,21 @@ function updatePagerUI(){
   const info = document.getElementById('pgInfo');
   const prev = document.getElementById('pgPrev');
   const next = document.getElementById('pgNext');
-  if(info) info.textContent = `Trang ${CURRENT_PAGE}/${totalPages()} — ${TOTAL_COUNT} bản ghi`;
-  if(prev) prev.disabled = (CURRENT_PAGE<=1);
-  if(next) next.disabled = (CURRENT_PAGE>=totalPages());
+  if(info) info.textContent = PAGER_BUSY ? `Đang tải trang ${CURRENT_PAGE}…` : `Trang ${CURRENT_PAGE}/${totalPages()} — ${TOTAL_COUNT} bản ghi`;
+  if(prev) prev.disabled = PAGER_BUSY || CURRENT_PAGE<=1;
+  if(next) next.disabled = PAGER_BUSY || CURRENT_PAGE>=totalPages();
   const sizeSel = document.getElementById('pgSize');
   if(sizeSel && sizeSel.value !== String(PAGE_SIZE)) sizeSel.value = String(PAGE_SIZE);
 }
 function bindPager(){
-  document.getElementById('pgPrev')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE>1){ CURRENT_PAGE--; reload({reuseHistory:true}); }
-  });
-  document.getElementById('pgNext')?.addEventListener('click', ()=>{
-    if (CURRENT_PAGE<totalPages()){ CURRENT_PAGE++; reload({reuseHistory:true}); }
-  });
+  function goPage(target){
+    if(PAGER_BUSY || !Number.isInteger(target) || target<1 || target>totalPages() || target===CURRENT_PAGE)return;
+    CURRENT_PAGE=target;
+    document.querySelector('.grid')?.scrollTo({top:0,behavior:'auto'});
+    void reload({reuseHistory:true});
+  }
+  document.getElementById('pgPrev')?.addEventListener('click', ()=>goPage(CURRENT_PAGE-1));
+  document.getElementById('pgNext')?.addEventListener('click', ()=>goPage(CURRENT_PAGE+1));
   document.getElementById('pgSize')?.addEventListener('change', ()=>{
     const v = parseInt(document.getElementById('pgSize').value,10) || 100;
     PAGE_SIZE = v;
@@ -2192,6 +2205,19 @@ function applyPrintedHistoryFilter(query,history,printedOnly){
   // Dùng or riêng để giữ các bộ lọc khác; các nhóm or được AND với nhau.
   return printedOnly?query.or(`ma_hd.in.(${ids})`):query.or(`ma_hd.is.null,ma_hd.not.in.(${ids})`);
 }
+// Truy vấn theo bộ lọc và đếm chính xác; không coi count=null là 0.
+async function fetchCountedPage(makeQuery,range,signal){
+  const res=await makeQuery(false).order('ngay',{ascending:false}).order('id',{ascending:false})
+    .range(range.from,range.to).abortSignal(signal);
+  const outOfRange=res.status===416 || res.error?.code==='PGRST103';
+  if(res.error && !outOfRange)throw res.error;
+  if(!res.error && Number.isInteger(res.count) && res.count>=0)return res;
+  const total=await makeQuery(true).abortSignal(signal);
+  if(total.error)throw total.error;
+  if(!Number.isInteger(total.count) || total.count<0)throw new Error('Supabase không trả về tổng số đơn hàng. Vui lòng tải lại.');
+  if(outOfRange && range.from<total.count)throw res.error || new Error('Không đọc được trang đơn hàng.');
+  return {data:res.data||[],count:total.count};
+}
 async function fetchFilteredOrderPage(searchText,mode,delivered,printed,printedOnly,range,signal){
   if(printedOnly && !printed.size) return {data:[],count:0};
   const deliveryMode=isDeliveryFilter(mode);
@@ -2200,11 +2226,12 @@ async function fetchFilteredOrderPage(searchText,mode,delivered,printed,printedO
   // Khi dài, tránh URL quá dài bằng cách lấy khóa nhẹ, đếm chính xác rồi lấy chi tiết trang.
   const length=historyUrlLength(printed)+(deliveryMode?historyUrlLength(delivered):0);
   if(length<=4000){
-    let q=applyListFilters(supa.from(READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
-    q=applyPrintedHistoryFilter(q,printed,printedOnly);
-    if(deliveryMode) q=applyDeliveryHistoryFilter(q,mode,delivered);
-    return await q.order('ngay',{ascending:false}).order('id',{ascending:false})
-      .range(range.from,range.to).abortSignal(signal).throwOnError();
+    return await fetchCountedPage(head=>{
+      let q=applyListFilters(supa.from(READ_VIEW).select(head?'id':VIEW_COLS,{count:'exact',head}),searchText);
+      q=applyPrintedHistoryFilter(q,printed,printedOnly);
+      if(deliveryMode) q=applyDeliveryHistoryFilter(q,mode,delivered);
+      return q;
+    },range,signal);
   }
   let count=0;const pageIds=[],size=500;
   for(let offset=0;;offset+=size){
@@ -2323,12 +2350,13 @@ async function fetchOrderPageFast(searchText,mode,printedOnly,range,signal){
   const scoped=!STAFF_CAN_MANAGE_ORDERS || effectiveSellerId()!=='';
   const printCol=scoped?'dh_printed_seller':'dh_printed_any';
   const deliveredCol=scoped?'dh_delivered_seller':'dh_delivered_any';
-  let q=applyListFilters(supa.from(FAST_READ_VIEW).select(VIEW_COLS,{count:'exact'}),searchText);
-  q=q.eq(printCol,printedOnly);
-  if(mode==='delivery_pending')q=q.not('id_trang_thai','in','(3,18)').eq(deliveredCol,false);
-  if(mode==='delivery_success')q=q.or(`id_trang_thai.in.(3,18),${deliveredCol}.eq.true`);
-  return await q.order('ngay',{ascending:false}).order('id',{ascending:false})
-    .range(range.from,range.to).abortSignal(signal).throwOnError();
+  return await fetchCountedPage(head=>{
+    let q=applyListFilters(supa.from(FAST_READ_VIEW).select(head?'id':VIEW_COLS,{count:'exact',head}),searchText);
+    q=q.eq(printCol,printedOnly);
+    if(mode==='delivery_pending')q=q.not('id_trang_thai','in','(3,18)').eq(deliveredCol,false);
+    if(mode==='delivery_success')q=q.or(`id_trang_thai.in.(3,18),${deliveredCol}.eq.true`);
+    return q;
+  },range,signal);
 }
 function missingFastView(error){
   return ['PGRST205','PGRST204','42P01','42703','42501'].includes(String(error?.code||''));
@@ -2359,6 +2387,7 @@ async function reload({silent=false,reuseHistory=false}={}){
   const tb=document.getElementById('tbody');
   if(!supa || !STAFF_PERMISSION_READY){ if(tb) tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>'; return; }
 
+  setPagerBusy(true);
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
 
   // Realtime giữ nguyên trạng thái hiển thị trong khi tải dữ liệu ngầm.
@@ -2371,7 +2400,7 @@ async function reload({silent=false,reuseHistory=false}={}){
 
   if(selectedOnly && !selectedOrders.size){
     if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa chọn hóa đơn nào.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
-    setTotalCount(0);setState(true,'sẵn sàng');refreshSelectionUI();return;
+    setTotalCount(0);setPagerBusy(false);setState(true,'sẵn sàng');refreshSelectionUI();return;
   }
   const { from: rFrom, to: rTo } = getPageRange();
   const mode=FILTER_STATUS, printedOnly=FILTER_PRINTED;
@@ -2398,7 +2427,8 @@ async function reload({silent=false,reuseHistory=false}={}){
     }
     if (version !== reloadVersion) return;
     data  = res.data || [];
-    count = res.count ?? 0;
+    count = res.count;
+    if(!Number.isInteger(count) || count<0)throw new Error('Không xác định được tổng số bản ghi.');
     setTotalCount(count);
     if (rFrom >= count && count > 0) return reload({silent});
     setState(true,'sẵn sàng');
@@ -2409,7 +2439,10 @@ async function reload({silent=false,reuseHistory=false}={}){
     refreshSelectionUI();
     return;
   } finally {
-    if (version === reloadVersion && tb) { tb.removeAttribute("aria-busy"); tb.inert = false; }
+    if (version === reloadVersion) {
+      if(tb){tb.removeAttribute("aria-busy");tb.inert=false;}
+      setPagerBusy(false);
+    }
   }
 
   if (!data.length){
@@ -3117,7 +3150,6 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
-
 
 
 
