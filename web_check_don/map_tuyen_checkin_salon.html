@@ -1,8 +1,5 @@
 
 
-
-
-
 <!doctype html>
 <html lang="vi">
 <head>
@@ -206,6 +203,9 @@
         max-height:48vh;
       }
     }
+    #btnAddLocation{position:fixed;top:104px;left:58px;z-index:2000;height:40px;padding:0 14px;border:0;border-radius:9px;background:#16a34a;color:white;font:700 14px system-ui;cursor:pointer;box-shadow:0 4px 10px #0003}
+    #btnAddLocation:disabled{opacity:.55;cursor:default}
+    @media(max-width:640px){#btnAddLocation{top:106px;left:54px;height:38px}}
     #gpsBtn.following { background:#2563eb; color:white; }
     .gps-direction { background:transparent; border:0; }
     .gps-arrow { width:36px; height:36px; display:block; transform-origin:center; }
@@ -213,6 +213,17 @@
     .gps-arrow .arrow-shape { display:none; }
     .gps-arrow.has-heading .arrow-shape { display:block; }
     .gps-arrow.has-heading .dot-shape { display:none; }
+  
+    #employeeLocationInfo{position:fixed;left:10px;bottom:24px;z-index:2000;box-sizing:border-box;max-width:calc(100% - 20px);padding:8px 11px;background:#fff;border:1px solid #cbd5e1;border-radius:9px;box-shadow:0 2px 8px #0002;color:#334155;font:12px/1.5 system-ui;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+    #employeeLocationInfo[data-state="ok"]{border-color:#86efac}
+    #employeeLocationInfo[data-state="warn"]{border-color:#f59e0b}
+    #employeeLocationInfo[data-state="error"]{border-color:#ef4444}
+    #employeeLocationInfo strong{color:#166534;font-size:12px}
+    #employeeLocationInfo .gps-info-values{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:0 9px}
+    #employeeLocationInfo .gps-info-values span:nth-child(even){font-weight:650;color:#111827}
+    #employeeLocationInfo #gpsInfoStatus{color:#64748b;font-size:11px}
+    #employeeLocationInfo[data-state="warn"] #gpsInfoStatus{color:#92400e}
+    #employeeLocationInfo[data-state="error"] #gpsInfoStatus{color:#b91c1c}
   </style>
 </head>
 
@@ -257,7 +268,21 @@
 </div>
 
 <button id="gpsBtn">📍</button>
+<button id="btnAddLocation" type="button" disabled>＋ Thêm vị trí</button>
 <div id="map"></div>
+
+<div id="employeeLocationInfo" data-state="wait">
+  <strong>GPS hiện tại · cập nhật 5 giây</strong>
+  <div class="gps-info-values">
+    <span>Mã NV:</span><span id="gpsInfoMaNV">—</span>
+    <span>Kinh độ:</span><span id="gpsInfoLng">—</span>
+    <span>Vĩ độ:</span><span id="gpsInfoLat">—</span>
+    <span>Ngày giờ:</span><span id="gpsInfoTime">—</span>
+  </div>
+  <div id="gpsInfoStatus" role="status">Đang chờ vị trí từ chấm xanh…</div>
+  <div id="gpsSyncStatus" role="status" style="font-size:11px;overflow-wrap:anywhere">Đang kiểm tra quyền ghi Supabase…</div>
+  <button id="gpsSyncStop" type="button" hidden style="margin-top:5px;border:1px solid #cbd5e1;border-radius:5px;background:white;color:#334155;font:12px system-ui;padding:3px 8px">Dừng chia sẻ</button>
+</div>
 
 <template id="customerFormTemplate"><main><header><span id="title">Form khách hàng</span><button id="close" type="button">✕</button></header><form id="form">
 <div class="row"><div class="field"><label for="ma_kh">Mã KH</label><input id="ma_kh" readonly></div><div class="field"><label for="dien_thoai">Điện thoại</label><input id="dien_thoai" type="tel"></div></div>
@@ -268,7 +293,8 @@
 <div class="row"><button id="save" type="submit" disabled>Lưu cập nhật</button><button id="gps" type="button" disabled>Lấy vị trí</button></div><small>Đọc dữ liệu từ sql_nv_checkin_khach_hang · Lưu theo mã khách hàng (ma_kh).</small><div id="msg" role="status">Đang tải dữ liệu...</div></form></main>
 </template>
 <script>
-if (new URLSearchParams(location.search).has("ma_kh")) {
+const formParams = new URLSearchParams(location.search);
+if (formParams.has("ma_kh") || formParams.get("add") === "1") {
   const template = document.getElementById("customerFormTemplate");
   const content = template.content.cloneNode(true);
   document.body.replaceChildren(content);
@@ -280,9 +306,16 @@ if (new URLSearchParams(location.search).has("ma_kh")) {
 const $=id=>document.getElementById(id);const msg=(t,c='')=>{$('msg').textContent=t;$('msg').className=c};
 $('close').onclick=()=>{window.close(); if(!window.closed) location.href='./map_tuyen_checkin_salon.html';};
 if(typeof window.checkLogin!=='function'||!await window.checkLogin())throw new Error('Chưa đăng nhập');
-const key = (new URLSearchParams(location.search).get('ma_kh') || '').trim();
-$('title').textContent = key ? 'Form khách hàng — Mã KH: ' + key : 'Form khách hàng — thiếu mã KH';
-if (!key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản đồ mới.');
+let key = (formParams.get('ma_kh') || '').trim();
+let adding = formParams.get('add') === '1' && !key;
+$('title').textContent = adding ? 'Form khách hàng — Thêm vị trí' : (key ? 'Form khách hàng — Mã KH: ' + key : 'Form khách hàng — thiếu mã KH');
+if (!adding && !key) throw new Error('Thiếu ma_kh trên URL. Hãy mở lại từ bản đồ mới.');
+if (adding) {
+  $('ma_kh').readOnly=false;
+  $('ma_kh').placeholder='Để trống: tự sinh mã';
+  $('save').textContent='Lưu thêm';
+  $('Da_mua_hang').value='';
+}
   const internalKey = typeof window.getInternalKey === "function"
     ? String(window.getInternalKey() ?? "").trim()
     : "";
@@ -400,10 +433,13 @@ function syncButtons(){
   $('gps').disabled = !loaded || saving || locating;
 }
 async function load(){
-  const {data,error} = await supabase.from(READ_VIEW)
-    .select(columns).eq('ma_kh',key).single();
-  if(error) throw error;
-  if(!data || String(data.ma_kh)!==key) throw new Error('Không tìm thấy đúng mã khách hàng.');
+  let data = {};
+  if (!adding) {
+    const result = await supabase.from(READ_VIEW).select(columns).eq('ma_kh',key).single();
+    if(result.error) throw result.error;
+    data = result.data;
+    if(!data || String(data.ma_kh)!==key) throw new Error('Không tìm thấy đúng mã khách hàng.');
+  }
   const {data:staff,error:staffError} = await supabase.from('kv_nhan_vien')
     .select('ma_nv,ten_nv').eq('hoat_dong',true).order('ten_nv');
   if(staffError) throw staffError;
@@ -424,8 +460,8 @@ async function load(){
     else sel.add(new Option(name || 'Chưa tìm thấy tên ('+current+')',current));
   }
   sel.value=current;
-  $('title').textContent='Form khách hàng — Mã KH: '+key;
-  loaded=true;syncButtons();msg('Đã tải dữ liệu.','ok');
+  $('title').textContent=adding?'Form khách hàng — Thêm vị trí':'Form khách hàng — Mã KH: '+key;
+  loaded=true;syncButtons();msg(adding?'Nhập thông tin khách hàng mới, lấy vị trí rồi bấm Lưu thêm.':'Đã tải dữ liệu.',adding?'':'ok');
 }
 await load();
 $('gps').onclick=()=>{
@@ -434,7 +470,7 @@ $('gps').onclick=()=>{
   locating=true;syncButtons();msg('Đang lấy vị trí...');
   navigator.geolocation.getCurrentPosition(p=>{
     $('lat').value=String(p.coords.latitude);$('lng').value=String(p.coords.longitude);
-    locating=false;syncButtons();msg('Đã lấy vị trí. Bấm Lưu cập nhật để lưu.','ok');
+    locating=false;syncButtons();msg('Đã lấy vị trí. Bấm '+(adding?'Lưu thêm':'Lưu cập nhật')+' để lưu.','ok');
   },e=>{locating=false;syncButtons();msg(e.message,'err');},{enableHighAccuracy:true,timeout:15000,maximumAge:0});
 };
 $('form').onsubmit=async e=>{
@@ -453,6 +489,35 @@ $('form').onsubmit=async e=>{
     for(const [f,max] of [['lat',90],['lng',180]])
       if(payload[f]!==''&&(!Number.isFinite(Number(payload[f]))||Math.abs(Number(payload[f]))>max))
         throw new Error('Tọa độ không hợp lệ: '+f);
+    if (adding) {
+      if(!payload.ten_kh) throw new Error('Vui lòng nhập tên khách hàng.');
+      if(!payload.ma_nv) throw new Error('Vui lòng chọn nhân viên.');
+      if(!payload.lat || !payload.lng || Number(payload.lat)===0 || Number(payload.lng)===0)
+        throw new Error('Vui lòng nhập hoặc lấy tọa độ hợp lệ.');
+      // Mã theo mẫu hiện có: ma_nv_yyyyMMddHHmmss (giờ Việt Nam).
+      const stamp = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date()).replace(/\D/g,'');
+      const newKey = $('ma_kh').value.trim() || payload.ma_nv+'_'+stamp;
+      const {data:matches,error:checkError}=await supabase.from(WRITE_TABLE).select('ma_kh').eq('ma_kh',newKey).limit(1);
+      if(checkError) throw checkError;
+      if(matches?.length) throw new Error('Mã khách hàng đã tồn tại. Hãy nhập mã khác hoặc để trống để tự sinh mã mới.');
+      const {data:created,error}=await supabase.from(WRITE_TABLE).insert({...payload,ma_kh:newKey,con_hoat_dong:true}).select('ma_kh');
+      if(error) throw new Error(error.code==='23505'?'Mã khách hàng đã tồn tại. Hãy thử mã khác.':error.message);
+      if(created?.length!==1 || String(created[0].ma_kh)!==newKey) throw new Error('Không xác nhận được bản ghi mới. Kiểm tra lại trước khi lưu thêm.');
+      saved=true;
+      // Chuyển sang chế độ sửa sau khi tạo, tránh INSERT lần thứ hai.
+      key=newKey; adding=false;
+      $('ma_kh').value=key; $('ma_kh').readOnly=true;
+      $('ma_kh').placeholder=''; $('save').textContent='Lưu cập nhật';
+      $('title').textContent='Form khách hàng — Mã KH: '+key;
+      try {
+        const url=new URL(location.href);
+        url.searchParams.delete('add');url.searchParams.set('ma_kh',key);
+        history.replaceState(null,'',url.href);
+      }catch{}
+      try{window.opener?.postMessage({type:'SALON_LOCATION_ADDED',ma_kh:key},location.origin);}catch{}
+      msg('Đã lưu thêm vị trí khách hàng thành công.','ok');
+      return;
+    }
     // Kiểm tra mã khách hàng trước khi UPDATE; không sử dụng cột id.
     const {data:matches,error:checkError}=await supabase.from(WRITE_TABLE)
       .select('ma_kh').eq('ma_kh',key).limit(2);
@@ -891,6 +956,11 @@ $('form').onsubmit=async e=>{
     }
   }
 
+  let customerFormWindow = null;
+  window.addEventListener('message', e=>{
+    if(e.origin!==location.origin || !customerFormWindow || e.source!==customerFormWindow) return;
+    if(e.data?.type==='SALON_LOCATION_ADDED' && e.data.ma_kh) location.reload();
+  });
   function openCustomerForm(url){
     const sw = window.screen.availWidth || window.screen.width || window.innerWidth || 430;
     const sh = window.screen.availHeight || window.screen.height || window.innerHeight || 760;
@@ -899,12 +969,20 @@ $('form').onsubmit=async e=>{
     const left = Math.max(0, Math.round((sw - w) / 2));
     const top = Math.max(0, Math.round((sh - h) / 2));
 
-    window.open(
+    customerFormWindow = window.open(
       url,
       "formKhachHang",
       `width=${w},height=${h},left=${left},top=${top},resizable=yes,scrollbars=yes`
     );
+    if(!customerFormWindow) location.assign(url);
   }
+  const addLocationButton = document.getElementById('btnAddLocation');
+  addLocationButton.addEventListener('click', ()=>{
+    const url=new URL(location.pathname,location.origin);
+    url.searchParams.set('add','1');
+    openCustomerForm(url.href);
+  });
+  addLocationButton.disabled=false;
 
   document.addEventListener("click", e => {
     const formBtn = e.target.closest("[data-form-link]");
@@ -987,9 +1065,160 @@ $('form').onsubmit=async e=>{
       compassStarted = true;
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
+
+  // Hiển thị và đồng bộ GPS của chính nhân viên có phiên xác thực hợp lệ.
+  // Dùng chung tọa độ của chấm xanh và mã nhân viên đã được checkLogin xác nhận.
+  const gpsInfoPanel = document.getElementById("employeeLocationInfo");
+  const gpsInfoMaNV = document.getElementById("gpsInfoMaNV");
+  const gpsInfoLng = document.getElementById("gpsInfoLng");
+  const gpsInfoLat = document.getElementById("gpsInfoLat");
+  const gpsInfoTime = document.getElementById("gpsInfoTime");
+  const gpsInfoStatus = document.getElementById("gpsInfoStatus");
+  const gpsInfoDateFormat = new Intl.DateTimeFormat("vi-VN", {
+    timeZone:"Asia/Ho_Chi_Minh", day:"2-digit", month:"2-digit", year:"numeric",
+    hour:"2-digit", minute:"2-digit", second:"2-digit", hourCycle:"h23"
+  });
+  let locationLastGPS = null, gpsInfoError = "", gpsInfoTimer = null;
+  function renderGPSInfo(){
+    if (document.hidden) return;
+    gpsInfoMaNV.textContent = currentMaNV;
+    gpsInfoTime.textContent = gpsInfoDateFormat.format(new Date());
+    const pos = locationLastGPS;
+    const valid = pos && Number.isFinite(lastLng) && Number.isFinite(lastLat) &&
+      Math.abs(lastLng)<=180 && Math.abs(lastLat)<=90;
+    gpsInfoLng.textContent = valid ? lastLng.toFixed(7) : "—";
+    gpsInfoLat.textContent = valid ? lastLat.toFixed(7) : "—";
+    if (gpsInfoError) {
+      gpsInfoPanel.dataset.state = "error";
+      gpsInfoStatus.textContent = gpsInfoError + (valid ? " · tọa độ cuối cùng" : "");
+    } else if (!valid) {
+      gpsInfoPanel.dataset.state = "wait";
+      gpsInfoStatus.textContent = "Đang chờ vị trí từ chấm xanh…";
+    } else {
+      const age = Number.isFinite(pos.timestamp) ? Math.max(0,Math.floor((Date.now()-pos.timestamp)/1000)) : null;
+      gpsInfoPanel.dataset.state = age===null || age>15 ? "warn" : "ok";
+      gpsInfoStatus.textContent = age===null ? "Vị trí cuối cùng · chưa rõ giờ đo" :
+        "GPS đo cách đây " + age + " giây" + (age>15 ? " · chưa có tọa độ mới" : "");
+    }
+  }
+  // Dùng lại phiên GPS đã xác thực nếu có. Không tạo tài khoản, không yêu cầu mã kích hoạt ở đây.
+  const gpsSyncStatus = document.getElementById("gpsSyncStatus");
+  const gpsSyncStop = document.getElementById("gpsSyncStop");
+  const gpsWriteClient = window.supabase.createClient(supabaseConfig.url,supabaseConfig.anon,{
+    auth:{storageKey:"nc-gps-auth-v1",persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
+  });
+  const GPS_CONSENT_KEY = "map-gps-latest-consent-v1:" + currentMaNV;
+  let gpsWriteUid = null, gpsWriteClientActive = null, gpsConsentUntil = 0;
+  let gpsWriteBusy = false, gpsWriteController = null, gpsWriteGeneration = 0;
+  let gpsLastWriteAt = 0, gpsWriteStarting = false, gpsWriteStopped = false;
+  function syncMessage(message, state="wait"){
+    gpsSyncStatus.textContent = message;
+    gpsSyncStatus.style.color = state==="ok" ? "#166534" : state==="error" ? "#b91c1c" : "#475569";
+  }
+  function currentLoginMatches(){
+    try { return String(JSON.parse(localStorage.getItem("nv")||"null")?.ma_nv||"").trim()===currentMaNV; }
+    catch { return false; }
+  }
+  function pauseGPSWrite(){
+    gpsWriteGeneration++;
+    gpsWriteController?.abort();
+  }
+  function stopGPSWrite(message="Đã dừng chia sẻ. GPS trên bản đồ vẫn hoạt động."){
+    pauseGPSWrite(); gpsWriteStopped=true; gpsConsentUntil=0; gpsWriteUid=null;
+    gpsWriteClientActive=null; gpsSyncStop.hidden=true;
+    try { sessionStorage.removeItem(GPS_CONSENT_KEY); } catch {}
+    syncMessage(message);
+  }
+  gpsSyncStop.onclick=()=>stopGPSWrite();
+  async function prepareGPSWrite(){
+    if(gpsWriteStarting||gpsWriteStopped||gpsWriteUid||document.hidden)return;
+    gpsWriteStarting=true;
+    const generation=gpsWriteGeneration;
+    try{
+      if(!currentLoginMatches())throw new Error("Phiên website không còn hợp lệ.");
+      // Chỉ dùng tài khoản đã đăng nhập và có liên kết GPS đúng mã nhân viên.
+      let matched=null;
+      for(const client of [supabase,gpsWriteClient]){
+        const {data:sessionData,error:sessionError}=await client.auth.getSession();
+        if(sessionError||!sessionData?.session)continue;
+        const {data,error}=await client.auth.getUser();
+        if(error||!data?.user)continue;
+        const uid=data.user.id;
+        const account=await client.from("gps_v2_tai_khoan").select("ma_nv,hoat_dong,vai_tro").eq("user_id",uid).maybeSingle();
+        if(account.error)continue;
+        if(account.data?.hoat_dong===true&&account.data.vai_tro==="nhan_vien"&&String(account.data.ma_nv).trim()===currentMaNV){matched={client,uid};break;}
+      }
+      if(generation!==gpsWriteGeneration||document.hidden||gpsWriteStopped)return;
+      if(!matched)throw new Error("Chưa có phiên xác thực Supabase liên kết mã NV. Chưa gửi GPS.");
+      if(!currentLoginMatches())throw new Error("Tài khoản website đã thay đổi.");
+      let saved=null;try{saved=JSON.parse(sessionStorage.getItem(GPS_CONSENT_KEY)||"null");}catch{}
+      if(saved?.uid===matched.uid&&Number.isFinite(saved.until)&&saved.until>Date.now()&&saved.until<=Date.now()+8*3600000){
+        gpsConsentUntil=saved.until;
+      }else{
+        if(!window.confirm("Bạn đồng ý chia sẻ vị trí công việc của mình lên Supabase mỗi 5 giây khi bản đồ đang mở, tối đa 8 giờ? Bạn có thể dừng bất cứ lúc nào.")){
+          stopGPSWrite("Chưa đồng ý chia sẻ. Chỉ hiển thị GPS trên thiết bị.");return;
+        }
+        gpsConsentUntil=Date.now()+8*3600000;
+        try{sessionStorage.setItem(GPS_CONSENT_KEY,JSON.stringify({uid:matched.uid,until:gpsConsentUntil}));}catch{}
+      }
+      if(generation!==gpsWriteGeneration||document.hidden||!currentLoginMatches())return;
+      gpsWriteUid=matched.uid;gpsWriteClientActive=matched.client;gpsSyncStop.hidden=false;
+      syncMessage("Đang chia sẻ GPS công việc mỗi 5 giây…");
+      void syncEmployeeLocation();
+    }catch(err){syncMessage(err?.message||String(err),"error");}
+    finally{gpsWriteStarting=false;}
+  }
+  async function syncEmployeeLocation(){
+    if(document.hidden||gpsWriteStopped||!gpsWriteUid||!gpsWriteClientActive||gpsWriteBusy)return;
+    if(!currentLoginMatches()||Date.now()>=gpsConsentUntil){stopGPSWrite("Đã hết phiên chia sẻ hoặc tài khoản thay đổi.");return;}
+    if(gpsInfoError||!locationLastGPS||!Number.isFinite(locationLastGPS.timestamp)||Date.now()-locationLastGPS.timestamp>30000||!Number.isFinite(lastLat)||!Number.isFinite(lastLng)||Math.abs(lastLat)>90||Math.abs(lastLng)>180){syncMessage("Chờ tọa độ GPS mới, chưa ghi Supabase.");return;}
+    if(Date.now()-gpsLastWriteAt<4900)return;
+    gpsLastWriteAt=Date.now();gpsWriteBusy=true;
+    const generation=gpsWriteGeneration;
+    const controller=new AbortController();gpsWriteController=controller;
+    const timeout=setTimeout(()=>controller.abort(),10000);
+    try{
+      const {data:sessionData,error:sessionError}=await gpsWriteClientActive.auth.getSession();
+      if(sessionError||sessionData?.session?.user?.id!==gpsWriteUid){stopGPSWrite("Phiên Supabase đã hết hoặc thay đổi. Đã ngừng gửi.");return;}
+      if(generation!==gpsWriteGeneration||document.hidden||!currentLoginMatches()||Date.now()>=gpsConsentUntil)return;
+      const payload={ma_nv:currentMaNV,kinh_do:lastLng,vi_do:lastLat,ngay_gio:new Date(locationLastGPS.timestamp).toISOString()};
+      const {data,error}=await gpsWriteClientActive.from("lay_vi_tri_nhan_vien").upsert(payload,{onConflict:"ma_nv"}).select("ma_nv,ngay_gio").abortSignal(controller.signal);
+      if(error)throw error;
+      if(!Array.isArray(data)||data.length!==1||String(data[0].ma_nv)!==currentMaNV)throw new Error("Supabase chưa xác nhận bản ghi.");
+      if(generation===gpsWriteGeneration&&!document.hidden)syncMessage("Đã cập nhật Supabase lúc "+gpsInfoDateFormat.format(new Date()),"ok");
+    }catch(err){
+      if(generation===gpsWriteGeneration&&!document.hidden)syncMessage("Lỗi ghi Supabase: "+(err?.message||String(err)),"error");
+    }finally{clearTimeout(timeout);if(gpsWriteController===controller)gpsWriteController=null;gpsWriteBusy=false;}
+  }
+  for(const client of [supabase,gpsWriteClient])client.auth.onAuthStateChange((event,session)=>{
+    if(gpsWriteClientActive===client&&gpsWriteUid&&(event==="SIGNED_OUT"||session?.user?.id!==gpsWriteUid))stopGPSWrite("Phiên Supabase thay đổi. Đã ngừng gửi.");
+  });
+  window.addEventListener("storage",()=>{if(!currentLoginMatches())stopGPSWrite("Tài khoản đăng nhập thay đổi. Đã ngừng gửi.");});
+
+  function startGPSInfo(){
+    if(gpsInfoTimer!==null || document.hidden) return;
+    renderGPSInfo();
+    gpsInfoTimer = setInterval(()=>{renderGPSInfo();void syncEmployeeLocation();},5000);
+    if(gpsWriteUid)void syncEmployeeLocation();else void prepareGPSWrite();
+  }
+  function stopGPSInfo(){
+    clearInterval(gpsInfoTimer); gpsInfoTimer=null; pauseGPSWrite();
+  }
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden) stopGPSInfo(); else startGPSInfo();
+  });
+  window.addEventListener("pagehide",stopGPSInfo);
+  window.addEventListener("pageshow",startGPSInfo);
+
   function showGPS(pos){
     const c = pos.coords;
+    if (!Number.isFinite(c.latitude) || !Number.isFinite(c.longitude) ||
+        Math.abs(c.latitude)>90 || Math.abs(c.longitude)>180) return;
+    const firstFix = !locationLastGPS || !!gpsInfoError;
+    locationLastGPS = pos;
+    gpsInfoError = "";
     lastLat = c.latitude; lastLng = c.longitude;
+    if(firstFix){renderGPSInfo();void syncEmployeeLocation();}
     const latlng = [lastLat,lastLng];
     if (!userMarker) {
       userMarker = L.marker(latlng, {
@@ -1014,6 +1243,9 @@ $('form').onsubmit=async e=>{
     watchId = navigator.geolocation.watchPosition(showGPS, err => {
       console.warn("[GPS]",err.message);
       gpsBtn.title = "GPS: " + err.message;
+      gpsInfoError = "GPS: " + err.message;
+      if (err.code === 1) locationLastGPS=null;
+      renderGPSInfo();
       if (err.code === 1) {
         navigator.geolocation.clearWatch(watchId); watchId = null;
         alert("Hãy cho phép truy cập vị trí trong trình duyệt để sử dụng GPS.");
@@ -1037,6 +1269,9 @@ $('form').onsubmit=async e=>{
   updateButton();
   startCompass();
   startGPS();
+  // Dùng chung watchPosition của bản đồ; không tạo thêm luồng định vị.
+  startGPSInfo();
+
   if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
 
   const nvMulti = document.getElementById("nvMulti");
@@ -1307,5 +1542,7 @@ $('form').onsubmit=async e=>{
 
 </body>
 </html>
+
+
 
 
