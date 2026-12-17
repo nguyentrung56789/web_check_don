@@ -816,8 +816,8 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <input id="q" autocomplete="off" class="grow" placeholder="Nhập ma_hd / tên KH…" />
       <span class="right-end update-controls">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
-        <input id="capDate" autocomplete="off" type="date" />
-        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false"><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
+        <input id="capDate" autocomplete="off" type="date" disabled />
+        <button id="btnCapNhatDon" class="btn-action" type="button" aria-busy="false" disabled><span id="updateButtonLabel">⚡ Cập nhật đơn hàng</span><span class="update-spinner" aria-hidden="true"></span></button>
       </span>
     </div>
 
@@ -1985,14 +1985,30 @@ function bindViewRouteButton(){
 
 /* ================== CẬP NHẬT ĐƠN HÀNG (WEBHOOK) ================== */
 let invoiceUpdateBusy = false;
+// Mọi nhân viên đã đăng nhập và được xác định quyền trang đều được cập nhật hóa đơn.
+// Không phụ thuộc quyền Admin/Thu ngân; chỉ khóa khi chưa sẵn sàng hoặc đang gửi.
+function syncInvoiceUpdateControls(){
+  const ready = STAFF_PERMISSION_READY === true && !!supa;
+  const date = document.getElementById('capDate');
+  const btn = document.getElementById('btnCapNhatDon');
+  if(date){
+    date.readOnly = false;
+    date.disabled = !ready || invoiceUpdateBusy;
+    date.setAttribute('aria-disabled', String(date.disabled));
+  }
+  if(btn){
+    btn.disabled = !ready || invoiceUpdateBusy;
+    btn.setAttribute('aria-disabled', String(btn.disabled));
+    btn.setAttribute('aria-busy', String(invoiceUpdateBusy));
+  }
+}
 async function onCapNhatDon(){
   if(invoiceUpdateBusy) return;
   if(!supa || !STAFF_PERMISSION_READY){showSlideBanner('Chưa xác định quyền nhân viên','err');return;}
   const ymd = getCapDateISO();
-  const btn = document.getElementById('btnCapNhatDon');
   const label = document.getElementById('updateButtonLabel');
   invoiceUpdateBusy = true;
-  if(btn){btn.disabled=true;btn.setAttribute('aria-busy','true');}
+  syncInvoiceUpdateControls();
   if(label) label.textContent='Đang cập nhật…';
   setState(true,'đang cập nhật…');
   let webhookCompleted = false;
@@ -2046,7 +2062,7 @@ async function onCapNhatDon(){
     // Luôn trả nút về trạng thái bình thường khi request kết thúc.
     // Không tự gửi lại webhook nếu lỗi.
     invoiceUpdateBusy=false;
-    if(btn){btn.disabled=false;btn.setAttribute('aria-busy','false');}
+    syncInvoiceUpdateControls();
     if(label) label.textContent='⚡ Cập nhật đơn hàng';
   }
 }
@@ -2116,6 +2132,7 @@ async function initStaffPermission(loginUser){
   if(!STAFF_CAN_MANAGE_ORDERS && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
   FILTER_NV=STAFF_CAN_MANAGE_ORDERS?'':STAFF_OWN_ID;
   STAFF_PERMISSION_READY=true;
+  syncInvoiceUpdateControls();
 }
 // Luôn áp dụng quyền nhân viên, kể cả khi chọn tất cả, đơn đã chọn,
 // lọc đóng hàng, phân trang, tải lại và thao tác trên đơn.
@@ -2514,6 +2531,7 @@ function resetFiltersOnPageLoad(){
   const seller=document.getElementById('filterNhanVien');
   if(seller){seller.value=FILTER_NV;if(!STAFF_CAN_MANAGE_ORDERS)seller.disabled=true;}
   const date=document.getElementById('capDate');if(date)date.value=todayYMD();
+  syncInvoiceUpdateControls();
   const header=document.getElementById('orderHeader');if(header)header.hidden=false;
   const toggle=document.getElementById('btnToggleHeader');
   if(toggle){toggle.textContent='Thu nhỏ ▴';toggle.setAttribute('aria-expanded','true');}
@@ -2966,6 +2984,7 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 
     // Tính năng giao diện bổ sung: không được làm gián đoạn đăng nhập hoặc tải đơn.
     if (supa && STAFF_PERMISSION_READY) {
+      syncInvoiceUpdateControls();
       try { window.initSearchableOrderFilters?.(); }
       catch (filterError) { console.warn('[FILTER] Không khởi tạo được combo tìm kiếm:', filterError); }
     }
