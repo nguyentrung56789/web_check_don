@@ -282,6 +282,16 @@
   </div>
   <div id="gpsInfoStatus" role="status">Đang chờ vị trí từ chấm xanh…</div>
   <div id="gpsSyncStatus" role="status" style="font-size:11px;overflow-wrap:anywhere">Chờ GPS và quyền ghi trực tiếp Supabase…</div>
+  <details id="gpsAuthTest" hidden style="margin-top:5px;max-width:320px">
+    <summary style="cursor:pointer;font-weight:650">Đăng nhập tài khoản thử nghiệm GPS</summary>
+    <form id="gpsAuthTestForm" style="display:grid;gap:5px;margin-top:6px">
+      <input id="gpsAuthEmail" type="email" autocomplete="username" placeholder="Email Auth đã tạo" aria-label="Email Auth" required style="width:100%;box-sizing:border-box;padding:6px">
+      <input id="gpsAuthPassword" type="password" autocomplete="current-password" placeholder="Mật khẩu Auth" aria-label="Mật khẩu Auth" required style="width:100%;box-sizing:border-box;padding:6px">
+      <label style="display:flex;align-items:flex-start;gap:5px"><input id="gpsAuthConsent" type="checkbox" required><span>Tôi đồng ý lưu vị trí công việc, mã NV, thời gian và loại máy khi bản đồ đang hiển thị, tối đa 1 lần/5 giây trong 8 giờ. Có thể dừng bất kỳ lúc nào.</span></label>
+      <button id="gpsAuthSubmit" type="submit" style="padding:6px;background:#166534;color:white;border:0;border-radius:5px">Đăng nhập và tự lưu GPS</button>
+      <span id="gpsAuthMessage" role="status" style="color:#b91c1c"></span>
+    </form>
+  </details>
   <button id="gpsSyncStop" type="button" hidden style="margin-top:5px;border:1px solid #cbd5e1;border-radius:5px;background:white;color:#334155;font:12px system-ui;padding:3px 8px">Dừng chia sẻ</button>
 </div>
 
@@ -304,8 +314,15 @@ let mapIdentityPromise = null;
 function readMapSession(key) {
   try { return JSON.parse(sessionStorage.getItem(key) || "null"); } catch { return null; }
 }
+function legacyMapCode() {
+  try { return String(JSON.parse(localStorage.getItem("nv")||"null")?.ma_nv||"").trim(); } catch { return ""; }
+}
 async function resolveMapIdentity() {
   const work = readMapSession(GPS_WORK_LOGIN);
+  if(work?.requiresLegacy && legacyMapCode()!==work.ma_nv) {
+    sessionStorage.removeItem(GPS_WORK_LOGIN); sessionStorage.removeItem(GPS_WORK_CONSENT);
+    return resolveMapIdentity();
+  }
   if (work && work.uid && work.ma_nv && Number.isFinite(work.until) && work.until > Date.now()) {
     const res = await fetch("/api/getConfig", {headers:{"x-internal-key":window.getInternalKey?.()||""},cache:"no-store"});
     if (!res.ok) throw new Error("Không lấy được cấu hình Supabase");
@@ -313,7 +330,11 @@ async function resolveMapIdentity() {
     if (!cfg.url || !cfg.anon) throw new Error("Thiếu cấu hình Supabase URL/anon");
     gpsAuthClient = window.supabase.createClient(cfg.url, cfg.anon, {auth:{storageKey:GPS_AUTH_STORAGE,storage:sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
     const {data,error} = await gpsAuthClient.auth.getUser();
-    if(error || data?.user?.id !== work.uid) throw new Error("Phiên đăng nhập Supabase không còn hợp lệ. Đăng nhập lại từ trang đăng nhập.");
+    if(error || data?.user?.id !== work.uid) {
+      sessionStorage.removeItem(GPS_WORK_LOGIN); sessionStorage.removeItem(GPS_WORK_CONSENT);
+      gpsAuthClient=null;
+      return resolveMapIdentity();
+    }
     const account = await gpsAuthClient.from("gps_v2_tai_khoan").select("ma_nv,ten_nv,hoat_dong,vai_tro").eq("user_id",work.uid).maybeSingle();
     if(account.error || !account.data || account.data.hoat_dong!==true || account.data.vai_tro!=="nhan_vien" || String(account.data.ma_nv).trim()!==String(work.ma_nv).trim()) throw new Error("Tài khoản chưa được cấp quyền GPS hoặc đã ngừng hoạt động.");
     return { ...account.data, gps_uid:work.uid };
@@ -1160,6 +1181,48 @@ $('form').onsubmit=async e=>{
   const gpsSyncStatus = document.getElementById("gpsSyncStatus");
   const gpsSyncStop = document.getElementById("gpsSyncStop");
   const gpsWriteClient = gpsAuthClient;
+  const gpsAuthTest = document.getElementById("gpsAuthTest");
+  if (!gpsWriteClient || !loginOk.gps_uid || !readMapSession(GPS_WORK_CONSENT)) {
+    gpsAuthTest.hidden = false;
+  }
+  document.getElementById("gpsAuthTestForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = document.getElementById("gpsAuthSubmit");
+    const message = document.getElementById("gpsAuthMessage");
+    const password = document.getElementById("gpsAuthPassword");
+    const email = document.getElementById("gpsAuthEmail");
+    if(button.disabled || !document.getElementById("gpsAuthConsent").checked) return;
+    button.disabled = true; message.textContent = "Đang xác thực…";
+    let client = null, signedIn = false;
+    try {
+      client = gpsAuthClient || window.supabase.createClient(supabaseConfig.url, supabaseConfig.anon, {
+        auth:{storageKey:GPS_AUTH_STORAGE,storage:sessionStorage,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
+      });
+      const {data,error} = await client.auth.signInWithPassword({email:email.value.trim(),password:password.value});
+      password.value="";
+      if(error || !data?.user?.id) throw new Error("Email hoặc mật khẩu Auth không hợp lệ.");
+      signedIn=true;
+      const verified=await client.auth.getUser();
+      const uid=data.user.id;
+      if(verified.error || verified.data?.user?.id!==uid) throw new Error("Không xác minh được tài khoản Auth.");
+      const account=await client.from("gps_v2_tai_khoan").select("ma_nv,hoat_dong,vai_tro").eq("user_id",uid).maybeSingle();
+      if(account.error) throw account.error;
+      if(!account.data || account.data.hoat_dong!==true || account.data.vai_tro!=="nhan_vien" || String(account.data.ma_nv).trim()!==currentMaNV) {
+        throw new Error("Tài khoản Auth không được liên kết với mã NV đang mở bản đồ.");
+      }
+      const work={uid,ma_nv:currentMaNV,until:Date.now()+8*3600000,requiresLegacy:!loginOk.gps_uid || !!readMapSession(GPS_WORK_LOGIN)?.requiresLegacy};
+      sessionStorage.setItem(GPS_WORK_LOGIN,JSON.stringify(work));
+      sessionStorage.setItem(GPS_WORK_CONSENT,JSON.stringify(work));
+      message.textContent="Đã xác thực. Đang mở lại bản đồ…";
+      location.reload();
+    } catch(err) {
+      password.value="";
+      if(signedIn && client) { try { await client.auth.signOut({scope:"local"}); } catch {} }
+      sessionStorage.removeItem(GPS_WORK_LOGIN); sessionStorage.removeItem(GPS_WORK_CONSENT);
+      message.textContent=err?.message||"Không xác thực được";
+      button.disabled=false;
+    }
+  });
   const GPS_CONSENT_KEY = GPS_WORK_CONSENT;
   let gpsWriteUid = null, gpsWriteClientActive = null, gpsConsentUntil = 0;
   let gpsWriteBusy = false, gpsWriteController = null, gpsWriteGeneration = 0;
@@ -1172,7 +1235,7 @@ $('form').onsubmit=async e=>{
   function currentLoginMatches(){
     const w=readMapSession(GPS_WORK_LOGIN);
     const c=readMapSession(GPS_WORK_CONSENT);
-    return !!(gpsWriteClient && loginOk.gps_uid && w?.uid===loginOk.gps_uid && w.ma_nv===currentMaNV && w.until>Date.now() && c?.uid===w.uid && c.ma_nv===currentMaNV && c.until>Date.now());
+    return !!(gpsWriteClient && loginOk.gps_uid && w?.uid===loginOk.gps_uid && w.ma_nv===currentMaNV && w.until>Date.now() && (!w.requiresLegacy || legacyMapCode()===currentMaNV) && c?.uid===w.uid && c.ma_nv===currentMaNV && c.until>Date.now());
   }
   function pauseGPSWrite(){
     gpsWriteGeneration++;
@@ -1181,7 +1244,7 @@ $('form').onsubmit=async e=>{
   }
   function stopGPSWrite(message="Đã dừng chia sẻ. GPS trên bản đồ vẫn hoạt động."){
     pauseGPSWrite(); gpsWriteStopped=true; gpsConsentUntil=0; gpsWriteUid=null;
-    gpsWriteClientActive=null; gpsSyncStop.hidden=true;
+    gpsWriteClientActive=null; gpsSyncStop.hidden=true; gpsAuthTest.hidden=false;
     try { sessionStorage.removeItem(GPS_CONSENT_KEY); } catch {}
     syncMessage(message);
   }
@@ -1199,7 +1262,7 @@ $('form').onsubmit=async e=>{
     gpsWriteStarting=true;
     const generation=gpsWriteGeneration;
     try {
-      if(!gpsWriteClient||!loginOk.gps_uid){stopGPSWrite("Chưa có quyền ghi từ phiên đăng nhập. GPS chỉ hiển thị, chưa lưu Supabase.");return;}
+      if(!gpsWriteClient||!loginOk.gps_uid){stopGPSWrite("GPS đã sẵn sàng. Chưa có phiên Auth; mở mục đăng nhập thử nghiệm bên dưới để lưu.");return;}
       if(!currentLoginMatches()){stopGPSWrite("Chưa đồng ý chia sẻ GPS tại trang đăng nhập hoặc phiên đã hết hạn.");return;}
       const {data,error}=await gpsWriteClient.auth.getUser();
       if(error||data?.user?.id!==loginOk.gps_uid){stopGPSWrite("Phiên xác thực không hợp lệ.");return;}
@@ -1214,7 +1277,7 @@ $('form').onsubmit=async e=>{
       gpsConsentUntil=Math.min(consent.until,serverUntil);
       gpsWriteUid=loginOk.gps_uid;
       gpsWriteClientActive=gpsWriteClient;
-      gpsSyncStop.hidden=false;
+      gpsSyncStop.hidden=false; gpsAuthTest.hidden=true;
       syncMessage("Đang chia sẻ GPS công việc, thời điểm đo và loại máy lên Supabase · tối đa 1 lần/5 giây…");
     }catch(err){stopGPSWrite("Không thể mở phiên ghi GPS: "+(err?.message||String(err)));}
     finally{gpsWriteStarting=false;if(gpsWriteUid)queueGPSWrite();}
@@ -1264,7 +1327,7 @@ $('form').onsubmit=async e=>{
     renderGPSInfo();
     gpsInfoTimer = setInterval(()=>{
       renderGPSInfo();
-      if(gpsWriteUid&&Date.now()>=gpsConsentUntil)stopGPSWrite("Đã hết phiên chia sẻ vị trí.");
+      if(gpsWriteUid&&(!currentLoginMatches()||Date.now()>=gpsConsentUntil))stopGPSWrite("Đã hết phiên chia sẻ hoặc tài khoản thay đổi.");
     },5000);
     queueGPSWrite();
   }
