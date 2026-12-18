@@ -753,7 +753,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-18-current-order-pending-count-non-cod-only';
+window.APP_GIAO_HANG_BUILD = '2026-12-18-current-order-pending-count-non-cod-multiple-only';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1142,7 +1142,7 @@ async function showCustomerPendingAfterScan(maKh,savedAt=0){
     // Đếm sau khi lưu trạng thái để đơn vừa giao thành công không còn được tính.
     const counts=await loadCustomerPendingCounts([{ma_kh:kh}]);
     const count=counts.get(kh);
-    const message=count>0?'⚠ Lưu ý: Khách hàng này còn '+count+' đơn chưa giao hàng':'';
+    const message=count>1?'⚠ Lưu ý: Khách hàng này còn '+count+' đơn chưa giao hàng':'';
     if(message&&savedAt){
       // Cho banner lưu thành công hiện đủ thời gian trước khi chuyển sang lưu ý.
       const remaining=SCAN_SUCCESS_NOTICE_MS-(Date.now()-savedAt);
@@ -2371,7 +2371,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new 
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${pendingCounts.has(ma_kh)?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
+        <span>KH: ${(pendingCounts.get(ma_kh)??0)>1?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
         <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
