@@ -1,16 +1,6 @@
 
 
 
-
-
-
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -583,6 +573,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #scan{font-size:14px;padding:9px 10px;border-radius:9px;min-width:0;width:100%}
 #scan::placeholder{font-size:13px}
 #scanMsg{margin:0!important;font-size:12px}#scanMsg:empty{display:none}
+/* Thông báo lỗi quét: căn giữa, chữ đỏ, biểu tượng cảnh báo. */
+#scanMsg.scan-error{width:100%;text-align:center;color:#ff5252;font-size:14px;line-height:1.45;padding:4px 8px;overflow-wrap:anywhere}
+#scanMsg.scan-error b.err{color:#ff5252;font-weight:700}
+#scanMsg .scan-warning-icon{color:inherit;font-size:1.15em;vertical-align:baseline;margin-right:4px}
 #q{min-width:0;width:100%;padding:8px 10px}
 #sbState{gap:6px;font-size:12px;margin:0;min-width:0}
 #filterTrangThai,#filterNhanVien,#pgSize{min-width:0;height:32px;padding:5px 7px;font:inherit;color:var(--txt);background:#111b3a;border:1px solid var(--line);border-radius:7px}
@@ -776,7 +770,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
 
     </div>
-    <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
+    <div id="scanMsg" class="state muted" style="margin-top:6px;" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <div class="top search-row">
       <input id="q" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
@@ -1090,7 +1084,9 @@ function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(
 function setScanMsg(cls,text){
   const el=document.getElementById('scanMsg');
   if(!text){ el && (el.textContent=''); el && (el.className='state muted'); return; }
-  el && (el.innerHTML=`<b class="${cls}">${esc(text)}</b>`, el.className='state');
+  const isError=cls==='err';
+  const icon=isError?'<span class="scan-warning-icon" aria-hidden="true">⚠︎</span> ':'';
+  el && (el.innerHTML=`<b class="${cls}">${icon}${esc(text)}</b>`, el.className=isError?'state scan-error':'state');
 }
 
 function renderLocationCell(r){
