@@ -753,7 +753,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-18-current-order-pending-count-notice-sequence';
+window.APP_GIAO_HANG_BUILD = '2026-12-18-current-order-pending-count-non-cod-only';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1109,7 +1109,7 @@ function resetCustomerWarning(code,mode,force=false){
   if(customerNotice){customerNotice.hidden=true;customerNotice.textContent='';}
 }
 
-// Chỉ đếm theo don_hang.id_trang_thai hiện tại: NULL hoặc khác 18.
+// Chỉ đếm đơn KHÔNG COD (ma_vd IS NULL) có trạng thái hiện tại NULL hoặc khác 3,18.
 // Lấy theo lô khách hàng, không phụ thuộc bộ lọc nhân viên, ngày hay trạng thái đang xem.
 async function loadCustomerPendingCounts(rows){
   await supabaseReady;
@@ -1119,14 +1119,14 @@ async function loadCustomerPendingCounts(rows){
     const batch=codes.slice(i,i+50);
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
-      const {data,error}=await supa.from(TABLE_DON).select('id,ma_kh,ma_hd,id_trang_thai')
-        .in('ma_kh',batch).or('id_trang_thai.is.null,id_trang_thai.neq.18')
+      const {data,error}=await supa.from(TABLE_DON).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
+        .in('ma_kh',batch).is('ma_vd',null).or('id_trang_thai.is.null,id_trang_thai.not.in.(3,18)')
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       if(error)throw error;
       for(const r of data||[]){
         const ma=safeTrim(r.ma_hd);
         // Kiểm tra lại điều kiện và đếm mỗi mã hóa đơn một lần.
-        if(ma&&safeTrim(r.id_trang_thai)!=='18')grouped.get(safeTrim(r.ma_kh))?.add(ma);
+        if(ma&&r.ma_vd===null&&!['3','18'].includes(safeTrim(r.id_trang_thai)))grouped.get(safeTrim(r.ma_kh))?.add(ma);
       }
       if((data||[]).length<500)break;
     }
@@ -1632,7 +1632,7 @@ function rememberPending(ma, row){pendingHistory.set(ma,row);try{localStorage.se
 function getPending(ma){if(pendingHistory.has(ma))return pendingHistory.get(ma);try{return JSON.parse(localStorage.getItem(pendingKey(ma))||'null');}catch{return null;}}
 function clearPending(ma){pendingHistory.delete(ma);try{localStorage.removeItem(pendingKey(ma));}catch{}}
 async function loadOrder(ma){
-  const rows=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id,id_trang_thai,ma_kh');
+  const rows=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id,id_trang_thai,ma_kh,ma_vd');
   if(rows.length!==1) throw new Error(rows.length?'Mã hóa đơn bị trùng':'Không tìm thấy hóa đơn');
   return rows[0];
 }
@@ -1674,7 +1674,8 @@ async function doSaveByMode(codeScanned){
     if(!idNv)throw new Error('Nhân viên chưa có id_nv. Vui lòng kiểm tra danh mục nhân viên.');
     if(mode==='hang'){
       const row=await loadOrder(code);
-      scannedCustomer=safeTrim(row.ma_kh);
+      // Chỉ kiểm tra lưu ý số đơn nếu hóa đơn vừa quét không COD.
+      scannedCustomer=row.ma_vd===null?safeTrim(row.ma_kh):'';
       await saveHistoryPending(code,row,idNv);
       const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
       if(!next){
@@ -1709,7 +1710,7 @@ async function doSaveByMode(codeScanned){
       if(orderRows.length!==1)throw new Error(orderRows.length?'Mã hóa đơn bị trùng':'Không tìm thấy hóa đơn trong don_hang');
       const row=orderRows[0];
       if(safeTrim(row.ma_vd)!==code)throw new Error('Mã vận đơn của hóa đơn đã thay đổi. Vui lòng quét lại.');
-      scannedCustomer=safeTrim(row.ma_kh);
+      // Quét mã vận đơn (COD): giữ nguyên lưu và lịch sử, không hiện lưu ý số đơn.
       const cur=safeTrim(row.id_trang_thai);
       const packedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_hd:`eq.${ma}`,id_trang_thai:'eq.21',limit:1},'ma_hd');
       // Đã đóng hàng nếu trạng thái hiện tại là 21 HOẶC đã có lịch sử 21.
@@ -2482,6 +2483,8 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
 
 
 
