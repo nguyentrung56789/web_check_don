@@ -779,7 +779,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
 
     <div class="top search-row">
-      <input id="q" class="grow" placeholder="Nhập ma_hd / tên KH…" />
+      <input id="q" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
     </div>
 
 
@@ -1320,6 +1320,14 @@ async function checkAndOpenByScan(code){
     if(detail.id_trang_thai==='05'){
       scanError('Đơn hàng này đã bị hủy — không thể mở chi tiết.');return;
     }
+    // Chỉ cho phép mở form xác nhận nếu hóa đơn đã có lịch sử Đã in (22).
+    // Không dùng trạng thái hiện tại vì đơn có thể đã chuyển sang trạng thái khác.
+    const {data:printedHistory,error:printedError}=await supa.from('giao_hang')
+      .select('ma_hd').eq('ma_hd',data.ma_hd).eq('id_trang_thai','22').limit(1);
+    if(printedError) throw new Error('Không kiểm tra được lịch sử Đã in: '+(printedError.message||String(printedError)));
+    if(!printedHistory?.length){
+      scanError('Đơn hàng '+data.ma_hd+' chưa có lịch sử Đã in (22) — không được xác nhận đơn.');return;
+    }
     if(tenNV) qs.set('nv_xn',tenNV);
     setScanMsg('ok','Đã tìm thấy — mở chi tiết…');
     openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
@@ -1727,7 +1735,10 @@ function renderStatusFilterOptions(statusList){
 
 async function fetchDistinctStatuses(qtxt, from, to){
   let q = supa.from(READ_VIEW).select('id_trang_thai').eq('don_dong_hang',true);
-  if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
+  if(qtxt){
+    const safe = qtxt.replace(/["\\(),%_*]/g, " ").trim();
+    if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ma_vd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
+  }
   const { data } = await q;
   const set = new Set((data||[]).map(r => statusLabel(r).trim()).filter(Boolean));
   return [...set];
@@ -1797,7 +1808,7 @@ async function reload(){
 
   if(!selectedOnly && qtxt){
     const safe = qtxt.replace(/["\\(),%_*]/g, " ").trim();
-    if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
+    if(safe){ const pattern = '"%'+safe+'%"'; q=q.or(`ma_hd.ilike.${pattern},ma_vd.ilike.${pattern},ten_kh.ilike.${pattern}`); }
   }
 
 
@@ -2367,6 +2378,8 @@ window.addEventListener('message', (ev) => {
 </script>
 </body>
 </html>
+
+
 
 
 
