@@ -554,6 +554,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #scan{font-size:14px;padding:9px 10px;border-radius:9px;min-width:0;width:100%}
 #scan::placeholder{font-size:13px}
 #scanMsg{margin:0!important;font-size:12px}#scanMsg:empty{display:none}
+/* Thông báo lỗi quét: căn giữa, chữ đỏ, biểu tượng cảnh báo. */
+#scanMsg.scan-error{width:100%;text-align:center;color:#ff5252;font-size:14px;line-height:1.45;padding:4px 8px;overflow-wrap:anywhere}
+#scanMsg.scan-error b.err{color:#ff5252;font-weight:700}
+#scanMsg .scan-warning-icon{color:inherit;font-size:1.15em;vertical-align:baseline;margin-right:4px}
 #q{min-width:0;width:100%;padding:8px 10px}
 #sbState{gap:6px;font-size:12px;margin:0;min-width:0}
 #sbState .right-end{gap:6px;flex-wrap:wrap;min-width:0}
@@ -810,10 +814,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnCheck" class="btn-action">Check đơn hàng</button>
 
     </div>
-    <div id="scanMsg" class="state muted" style="margin-top:6px;"></div>
+    <div id="scanMsg" class="state muted" style="margin-top:6px;" role="status" aria-live="polite" aria-atomic="true"></div>
 
     <div class="top search-update-row">
-      <input id="q" autocomplete="off" class="grow" placeholder="Nhập ma_hd / tên KH…" />
+      <input id="q" autocomplete="off" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
       <span class="right-end update-controls">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
         <input id="capDate" autocomplete="off" type="date" disabled />
@@ -1209,7 +1213,20 @@ function debounce(fn,ms){ let t; return (...a)=>{ clearTimeout(t); t=setTimeout(
 function setScanMsg(cls,text){
   const el=document.getElementById('scanMsg');
   if(!text){ el && (el.textContent=''); el && (el.className='state muted'); return; }
-  if(el){const b=document.createElement('b');b.className=cls;b.textContent=String(text);el.replaceChildren(b);el.className='state';}
+  if(el){
+    const isError=cls==='err';
+    const b=document.createElement('b');
+    b.className=cls;
+    if(isError){
+      const icon=document.createElement('span');
+      icon.className='scan-warning-icon';
+      icon.setAttribute('aria-hidden','true');
+      icon.textContent='⚠︎';
+      b.append(icon,' ',String(text));
+    }else b.textContent=String(text);
+    el.replaceChildren(b);
+    el.className=isError?'state scan-error':'state';
+  }
 }
 
 function renderLocationCell(r){
@@ -2110,7 +2127,10 @@ function renderStatusFilterOptions(statusList){
 
 async function fetchDistinctStatuses(qtxt, from, to){
   let q = restrictStaff(supa.from(READ_VIEW).select('id_trang_thai'));
-  if(qtxt) q = q.or(`ma_hd.ilike.%${qtxt}%,ten_kh.ilike.%${qtxt}%`);
+  if(qtxt){
+    const safe=qtxt.replace(/["\\(),%_*]/g,' ').trim();
+    if(safe){const pattern='"%'+safe+'%"';q=q.or(`ma_hd.ilike.${pattern},ma_vd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
+  }
   const { data } = await q;
   const set = new Set((data||[]).map(r => statusLabel(r).trim()).filter(Boolean));
   return [...set];
@@ -2170,7 +2190,7 @@ function applyListFilters(query, searchText){
   if(selectedOnly) query=query.in('ma_hd',[...selectedOrders]);
   if(searchText){
     const safe=searchText.replace(/["\\(),%_*]/g,' ').trim();
-    if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
+    if(safe){const pattern='"%'+safe+'%"';query=query.or(`ma_hd.ilike.${pattern},ma_vd.ilike.${pattern},ten_kh.ilike.${pattern}`);}
   }
   // Lọc in theo lịch sử: không loại đơn NULL (đơn chưa quét in có thể chưa có trạng thái).
   // Giữ nguyên phạm vi mã dương của bộ lọc nhóm giao hàng cũ.
@@ -3192,6 +3212,8 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
+
+
 
 
 
