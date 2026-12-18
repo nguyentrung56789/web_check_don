@@ -115,6 +115,16 @@
     #statusText.info-ok { background:#dcfce7; color:#166534; border-color:#86efac; }
     #statusText.info-err { background:#fee2e2; color:#991b1b; border-color:#fca5a5; }
     #statusText.info-warn { background:#fef3c7; color:#92400e; border-color:#fcd34d; }
+    #customerPendingNotice {
+      margin-top:6px; padding:8px 10px; border:1px solid #fca5a5;
+      border-radius:8px; background:#fee2e2; color:#b91c1c;
+      font-size:14px; font-weight:800; text-align:center;
+      white-space:normal; overflow-wrap:anywhere;
+    }
+    #customerPendingNotice[hidden] { display:none !important; }
+    #ordersList .order .order-pending-count {
+      color:#b91c1c; font-weight:800; white-space:nowrap;
+    }
     /* Tiêu đề sheet chỉ còn một hàng điều khiển. */
     #ordersHeader { padding:4px 8px 7px; }
     #ordersHeader .grip { margin:3px auto 5px; }
@@ -318,6 +328,7 @@
         >
           Trạng thái giao hàng
         </div>
+        <div id="customerPendingNotice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
       </div>
 
       <div class="card">
@@ -742,7 +753,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-16-searchable-scanner-tel';
+window.APP_GIAO_HANG_BUILD = '2026-12-18-current-order-pending-count-notice-sequence';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1086,6 +1097,67 @@ async function sbPatch(table,filterObj,bodyObj){
     body:JSON.stringify(bodyObj)
   });
   if(!res.ok)throw new Error(await res.text());return res.json();
+}
+
+/* ===== Đếm số đơn phải giao từ trạng thái hiện tại trong don_hang ===== */
+const customerNotice=document.getElementById('customerPendingNotice');
+let customerWarningCode='';
+function resetCustomerWarning(code,mode,force=false){
+  const key=mode+':'+code;
+  if(!force&&customerWarningCode===key)return;
+  customerWarningCode=key;
+  if(customerNotice){customerNotice.hidden=true;customerNotice.textContent='';}
+}
+
+// Chỉ đếm theo don_hang.id_trang_thai hiện tại: NULL hoặc khác 18.
+// Lấy theo lô khách hàng, không phụ thuộc bộ lọc nhân viên, ngày hay trạng thái đang xem.
+async function loadCustomerPendingCounts(rows){
+  await supabaseReady;
+  const codes=[...new Set(rows.map(r=>safeTrim(r.ma_kh)).filter(Boolean))];
+  const counts=new Map();
+  for(let i=0;i<codes.length;i+=50){
+    const batch=codes.slice(i,i+50);
+    const grouped=new Map(batch.map(k=>[k,new Set()]));
+    for(let offset=0;;offset+=500){
+      const {data,error}=await supa.from(TABLE_DON).select('id,ma_kh,ma_hd,id_trang_thai')
+        .in('ma_kh',batch).or('id_trang_thai.is.null,id_trang_thai.neq.18')
+        .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
+      if(error)throw error;
+      for(const r of data||[]){
+        const ma=safeTrim(r.ma_hd);
+        // Kiểm tra lại điều kiện và đếm mỗi mã hóa đơn một lần.
+        if(ma&&safeTrim(r.id_trang_thai)!=='18')grouped.get(safeTrim(r.ma_kh))?.add(ma);
+      }
+      if((data||[]).length<500)break;
+    }
+    for(const [key,orders] of grouped)counts.set(key,orders.size);
+  }
+  return counts;
+}
+const SCAN_SUCCESS_NOTICE_MS=1800;
+async function showCustomerPendingAfterScan(maKh,savedAt=0){
+  const kh=safeTrim(maKh);
+  if(!kh)return;
+  try{
+    // Đếm sau khi lưu trạng thái để đơn vừa giao thành công không còn được tính.
+    const counts=await loadCustomerPendingCounts([{ma_kh:kh}]);
+    const count=counts.get(kh);
+    const message=count>0?'⚠ Lưu ý: Khách hàng này còn '+count+' đơn chưa giao hàng':'';
+    if(message&&savedAt){
+      // Cho banner lưu thành công hiện đủ thời gian trước khi chuyển sang lưu ý.
+      const remaining=SCAN_SUCCESS_NOTICE_MS-(Date.now()-savedAt);
+      if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+    }
+    if(customerNotice){customerNotice.textContent=message;customerNotice.hidden=!message;}
+    // Nếu lưu thất bại hoặc đơn bị chặn, giữ banner lỗi/nghiệp vụ hiện có.
+    if(message&&savedAt)showSlide(message,'err',6000);
+  }catch(e){
+    console.warn('[GIAO HÀNG] Không kiểm tra được số đơn phải giao:',e);
+    if(customerNotice){
+      customerNotice.textContent='⚠ Không kiểm tra được số đơn chưa giao của khách hàng';
+      customerNotice.hidden=false;
+    }
+  }
 }
 
 /* ===== Lấy mã khách theo mã hóa đơn ===== */
@@ -1560,7 +1632,7 @@ function rememberPending(ma, row){pendingHistory.set(ma,row);try{localStorage.se
 function getPending(ma){if(pendingHistory.has(ma))return pendingHistory.get(ma);try{return JSON.parse(localStorage.getItem(pendingKey(ma))||'null');}catch{return null;}}
 function clearPending(ma){pendingHistory.delete(ma);try{localStorage.removeItem(pendingKey(ma));}catch{}}
 async function loadOrder(ma){
-  const rows=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id,id_trang_thai');
+  const rows=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id,id_trang_thai,ma_kh');
   if(rows.length!==1) throw new Error(rows.length?'Mã hóa đơn bị trùng':'Không tìm thấy hóa đơn');
   return rows[0];
 }
@@ -1587,8 +1659,11 @@ async function doSaveByMode(codeScanned){
   const mode=MODE;
   const code=safeTrim(codeScanned||(mode==='hang'?madon?.value:mavd?.value));
   if(!code){playScanBeep('error');setInfo('err','Thiếu mã');showSlide('THIẾU MÃ','err');return;}
+  resetCustomerWarning(code,mode);
   if(mode==='vd' && isRecentlyPacked(code)){showAlreadyPacked();return;}
   if(mode!=='vd' && isBlocked(code)){playScanBeep('duplicate');setInfo('warn','Mã này vừa quét rồi — chờ 2 phút.');showSlide('MÃ VỪA QUÉT — CHỜ 2 PHÚT','warn');vibrate([60,40,60]);return;}
+  resetCustomerWarning(code,mode,true);
+  let scannedCustomer='',savedAt=0;
   savingDelivery=true;const save=$('#saveBtn');if(save)save.disabled=true;
   try{
     await supabaseReady;await loadStatusCatalog();
@@ -1598,7 +1673,9 @@ async function doSaveByMode(codeScanned){
     const idNv=safeTrim(employee[0].id_nv);
     if(!idNv)throw new Error('Nhân viên chưa có id_nv. Vui lòng kiểm tra danh mục nhân viên.');
     if(mode==='hang'){
-      const row=await loadOrder(code);await saveHistoryPending(code,row,idNv);
+      const row=await loadOrder(code);
+      scannedCustomer=safeTrim(row.ma_kh);
+      await saveHistoryPending(code,row,idNv);
       const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
       if(!next){
         renderStatus(statusName(cur));
@@ -1615,7 +1692,7 @@ async function doSaveByMode(codeScanned){
         return;
       }
       await updateAndLog(code,row,next,idNv);
-      const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide(name.toUpperCase(),'ok');playScanBeep(next==='18'?'delivered':'shipping');vibrate([80,60,80]);markScanned(code);
+      const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide('LƯU THÀNH CÔNG — '+name.toUpperCase(),'ok');savedAt=Date.now();playScanBeep(next==='18'?'delivered':'shipping');vibrate([80,60,80]);markScanned(code);
       if(next==='18')window.__openCheckinByMaHd?.(code);
     }else{
       // Tra cứu mã vận đơn trước tiên trong view lịch sử đã tạo.
@@ -1628,10 +1705,11 @@ async function doSaveByMode(codeScanned){
       if(otherRows.length)throw new Error('Mã vận đơn trùng ở nhiều hóa đơn. Vui lòng kiểm tra dữ liệu.');
       // Sau khi tìm được hóa đơn, đọc trạng thái HIỆN TẠI từ don_hang.
       // id_trang_thai của view là trạng thái lịch sử, không phải trạng thái hiện tại.
-      const orderRows=await sbSelect(TABLE_DON,{ma_hd:`eq.${ma}`,limit:2},'id,ma_hd,ma_vd,id_trang_thai');
+      const orderRows=await sbSelect(TABLE_DON,{ma_hd:`eq.${ma}`,limit:2},'id,ma_hd,ma_vd,id_trang_thai,ma_kh');
       if(orderRows.length!==1)throw new Error(orderRows.length?'Mã hóa đơn bị trùng':'Không tìm thấy hóa đơn trong don_hang');
       const row=orderRows[0];
       if(safeTrim(row.ma_vd)!==code)throw new Error('Mã vận đơn của hóa đơn đã thay đổi. Vui lòng quét lại.');
+      scannedCustomer=safeTrim(row.ma_kh);
       const cur=safeTrim(row.id_trang_thai);
       const packedRows=await sbSelect(PACK_HISTORY_VIEW,{ma_hd:`eq.${ma}`,id_trang_thai:'eq.21',limit:1},'ma_hd');
       // Đã đóng hàng nếu trạng thái hiện tại là 21 HOẶC đã có lịch sử 21.
@@ -1672,10 +1750,13 @@ async function doSaveByMode(codeScanned){
         if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
         clearPending(ma);
       }
-      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('ĐÃ ĐÓNG HÀNG','ok');playScanBeep('packed');vibrate([80,60,80]);markPacked(code);
+      renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('LƯU THÀNH CÔNG — ĐÃ ĐÓNG HÀNG','ok');savedAt=Date.now();playScanBeep('packed');vibrate([80,60,80]);markPacked(code);
     }
   }catch(e){playScanBeep('error');setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
-  finally{savingDelivery=false;if(save)save.disabled=false;}
+  finally{
+    try{if(scannedCustomer)await showCustomerPendingAfterScan(scannedCustomer,savedAt);}
+    finally{savingDelivery=false;if(save)save.disabled=false;}
+  }
 }
 
 /* ===== onScan: không chờ âm thanh, giữ khóa ghi đơn ===== */
@@ -1685,6 +1766,7 @@ async function onScan(res){
   const code=safeTrim(res.getText?.()??res.text);if(!code||code===last||scanLock)return;
   const packed=MODE==='vd'&&isRecentlyPacked(code),blocked=MODE!=='vd'&&isBlocked(code);
   if(packed||blocked){
+    resetCustomerWarning(code,MODE);
     const key=MODE+':'+code;
     if(lastDuplicateNotice===key&&Date.now()-lastDuplicateAt<2000)return;
     lastDuplicateNotice=key;lastDuplicateAt=Date.now();
@@ -2162,11 +2244,16 @@ async function loadOrders(){
       'id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang'
     );
     if(seq!==ordersLoadSeq)return;
+    const pendingCountsPromise=loadCustomerPendingCounts(rows||[])
+      .then(counts=>({counts,error:null}))
+      .catch(error=>{console.warn('Không tải được số đơn phải giao:',error);return {counts:new Map(),error};});
     let valid=new Map(),mapError=null;
     try{valid=await loadMappableCustomers(rows||[]);}catch(e){mapError=e;console.warn('Không kiểm tra được vị trí bản đồ:',e);}
     if(seq!==ordersLoadSeq)return;
     let contacts=new Map(),contactError=null;
     try{contacts=await loadCustomerContacts(rows||[]);}catch(e){contactError=e;console.warn('Không tải được điện thoại/địa chỉ khách hàng:',e);}
+    if(seq!==ordersLoadSeq)return;
+    const {counts:pendingCounts,error:pendingCountError}=await pendingCountsPromise;
     if(seq!==ordersLoadSeq)return;
     TOTAL_ITEMS = typeof total==='number' ? total : (rows?.length||0);
     setOrdersFilterCount(total);
@@ -2174,9 +2261,9 @@ async function loadOrders(){
     if (PAGING.info) PAGING.info.textContent = `Trang ${CURRENT_PAGE}/${TOTAL_PAGES}`;
     PAGING.prev.disabled = CURRENT_PAGE<=1;
     PAGING.next.disabled = CURRENT_PAGE>=TOTAL_PAGES;
-    renderOrders(rows||[],valid,contacts);
+    renderOrders(rows||[],valid,contacts,pendingCounts);
     ordersLoaded=true;
-    if(mapError||contactError)showSlide([mapError?'CHƯA KIỂM TRA ĐƯỢC VỊ TRÍ — TẠM ẨN LINK BẢN ĐỒ':'',contactError?'CHƯA TẢI ĐƯỢC ĐIỆN THOẠI/ĐỊA CHỈ KHÁCH HÀNG':''].filter(Boolean).join(' | '),'warn');
+    if(mapError||contactError||pendingCountError)showSlide([mapError?'CHƯA KIỂM TRA ĐƯỢC VỊ TRÍ — TẠM ẨN LINK BẢN ĐỒ':'',contactError?'CHƯA TẢI ĐƯỢC ĐIỆN THOẠI/ĐỊA CHỈ KHÁCH HÀNG':'',pendingCountError?'CHƯA KIỂM TRA ĐƯỢC SỐ ĐƠN PHẢI GIAO':''].filter(Boolean).join(' | '),'warn');
   }catch(e){
     if(seq!==ordersLoadSeq)return;
     setOrdersFilterCount(null);
@@ -2256,7 +2343,7 @@ async function confirmListDelivery(row,button){
     if(button.isConnected){button.disabled=false;button.textContent='Đang giao hàng ▾';}
   }
 }
-function renderOrders(rows,valid=new Map(),contacts=new Map()){
+function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new Map()){
   if(!ordersList)return;
   ordersList.innerHTML='';
   if(!rows.length){ordersEmpty&&(ordersEmpty.style.display='block');return;}
@@ -2283,7 +2370,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map()){
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${escapeOrderText(r.ten_kh||'')}</span>
+        <span>KH: ${pendingCounts.has(ma_kh)?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
         <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
@@ -2395,6 +2482,8 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
 </script>
 </body>
 </html>
+
+
 
 
 
