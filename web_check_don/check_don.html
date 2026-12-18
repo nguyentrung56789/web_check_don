@@ -629,7 +629,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #notifyBell::after{content:none!important}
 @media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}
 </style>
-<style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}</style>
+<style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}
+.customer-pending-count{color:#b91c1c;font-weight:800;white-space:nowrap}
+</style>
 <style id="customer-map-popup">
 #customerMapDialog{box-sizing:border-box;width:min(1100px,96vw);height:90dvh;max-height:94dvh;max-width:96vw;margin:auto;padding:8px;background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;overflow:hidden;color-scheme:light}
 #customerMapDialog::backdrop{background:rgba(0,0,0,.68)}
@@ -2184,6 +2186,69 @@ function restrictStaff(query){
   return STAFF_CAN_MANAGE_ORDERS?query:query.eq('id_nv',STAFF_OWN_ID);
 }
 function effectiveSellerId(){return STAFF_CAN_MANAGE_ORDERS?FILTER_NV:STAFF_OWN_ID;}
+// Đếm số hóa đơn phải giao trực tiếp theo trạng thái HIỆN TẠI của don_hang.
+// Đồng nhất màn hình giao hàng: NULL hoặc khác 18, không dùng lịch sử.
+// Không giới hạn bởi bộ lọc ngày/trạng thái/nhân viên; vẫn tuân thủ quyền xem của tài khoản.
+let customerPendingCounts=new Map();
+async function loadCustomerPendingCounts(rows,signal){
+  const codes=[...new Set(rows.map(r=>String(r.ma_kh??'').trim()).filter(Boolean))];
+  const counts=new Map();
+  for(let i=0;i<codes.length;i+=50){
+    const batch=codes.slice(i,i+50);
+    const grouped=new Map(batch.map(k=>[k,new Set()]));
+    for(let offset=0;;offset+=500){
+      let q=restrictStaff(supa.from(TABLE).select('id,ma_kh,ma_hd,id_trang_thai'))
+        .in('ma_kh',batch).or('id_trang_thai.is.null,id_trang_thai.neq.18')
+        .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
+      if(signal)q=q.abortSignal(signal);
+      const {data,error}=await q;
+      if(error)throw error;
+      for(const r of data||[]){
+        const ma=String(r.ma_hd??'').trim();
+        if(ma&&String(r.id_trang_thai??'').trim()!=='18')
+          grouped.get(String(r.ma_kh??'').trim())?.add(ma);
+      }
+      if((data||[]).length<500)break;
+    }
+    for(const [key,orders] of grouped)counts.set(key,orders.size);
+  }
+  return counts;
+}
+function renderCustomerName(r){
+  const kh=String(r.ma_kh??'').trim();
+  const count=customerPendingCounts.get(kh);
+  return (Number.isInteger(count)?`<span class="customer-pending-count" title="Số đơn phải giao của khách hàng">(${count} đơn)</span> `:'')+esc(r.ten_kh||'');
+}
+// Cập nhật số đếm cho mọi dòng của cùng khách nếu trạng thái thay đổi ngay trên bảng.
+const customerCountRefreshSeq=new Map();
+async function refreshCustomerPendingCount(r){
+  const kh=String(r?.ma_kh??'').trim();
+  if(!kh)return;
+  const version=reloadVersion;
+  const seq=(customerCountRefreshSeq.get(kh)||0)+1;
+  customerCountRefreshSeq.set(kh,seq);
+  try{
+    const counts=await loadCustomerPendingCounts([{ma_kh:kh}]);
+    if(version!==reloadVersion||customerCountRefreshSeq.get(kh)!==seq)return;
+    const count=counts.get(kh);
+    if(!Number.isInteger(count))return;
+    customerPendingCounts.set(kh,count);
+    document.querySelectorAll('#tbody tr[data-kh]').forEach(tr=>{
+      if(tr.dataset.kh!==kh)return;
+      const cell=tr.querySelector('[data-cell="ten_kh"]');
+      if(!cell)return;
+      let el=cell.querySelector('.customer-pending-count');
+      if(!el){
+        el=document.createElement('span');
+        el.className='customer-pending-count';
+        el.title='Số đơn phải giao của khách hàng';
+        cell.prepend(el,document.createTextNode(' '));
+      }
+      el.textContent='('+count+' đơn)';
+    });
+  }catch(error){console.warn('Không cập nhật được số đơn phải giao:',error);}
+}
+
 function applyListFilters(query, searchText){
   query=restrictStaff(query);
   if(packingOnly) query=query.eq('don_dong_hang',true);
@@ -2489,6 +2554,16 @@ async function reload({silent=false,reuseHistory=false}={}){
     data  = res.data || [];
     count = res.count;
     if(!Number.isInteger(count) || count<0)throw new Error('Không xác định được tổng số bản ghi.');
+    // Tải số đếm theo lô khách trên trang, không gọi riêng cho từng dòng.
+    try{
+      const counts=await loadCustomerPendingCounts(data,controller.signal);
+      if(version!==reloadVersion||controller.signal.aborted)return;
+      customerPendingCounts=counts;
+    }catch(error){
+      if(version!==reloadVersion||controller.signal.aborted)return;
+      customerPendingCounts=new Map();
+      console.warn('Không tải được số đơn phải giao:',error);
+    }
     setTotalCount(count);
     if (rFrom >= count && count > 0) return reload({silent});
     setState(true,'sẵn sàng');
@@ -2531,7 +2606,7 @@ async function reload({silent=false,reuseHistory=false}={}){
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
-        <td data-cell="ten_kh" data-label="Tên KH">${esc(r.ten_kh||'')}</td>
+        <td data-cell="ten_kh" data-label="Tên KH">${renderCustomerName(r)}</td>
         <td data-cell="nv_ban" data-label="NV bán">${esc(sellerName(r))}</td>
         <td data-cell="tong_tien" data-label="Tổng tiền" class="right">${r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : ''}</td>
         <td data-cell="trang_thai" data-label="Trạng thái">${renderStatusCell(maRaw, r.id_trang_thai)}</td>
@@ -2772,7 +2847,9 @@ async function init(loginUser){
     const cNVXN    = tr.querySelector('[data-cell="nv_quet"]');
 
     if (cNgay)    cNgay.innerHTML    = fmtDateHTML(r.ngay);
-    if (cTen)     cTen.textContent   = (r.ten_kh||'');
+    if (cTen)     cTen.innerHTML     = renderCustomerName(r);
+    tr.dataset.kh=String(r.ma_kh??'').trim();
+    void refreshCustomerPendingCount(r);
     if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
     if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, r.id_trang_thai);
     if (cNgayXN)  cNgayXN.innerHTML  = fmtDateHTML(r.ngay_trang_thai);
@@ -3212,6 +3289,8 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 </body>
 </html>
+
+
 
 
 
