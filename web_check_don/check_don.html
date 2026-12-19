@@ -1063,7 +1063,7 @@ button.customer-pending-count:focus-visible{outline:2px solid #f87171;outline-of
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
 <script>
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-window.CHECK_DON_BUILD='2026-12-19-check-don-v6-white-pending-popup';
+window.CHECK_DON_BUILD='2026-12-19-check-don-v7-packing-printed-history';
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
@@ -3417,7 +3417,7 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
 </script>
 <dialog id="packingScanDialog" aria-labelledby="packingScanTitle">
   <div class="ps-head"><h2 id="packingScanTitle">Quét đóng hàng</h2><button id="packingScanClose" class="btn-action" type="button">Đóng ×</button></div>
-  <form id="packingScanForm" class="ps-form"><input id="packingScanInput" placeholder="Quét hoặc nhập mã hóa đơn" autocomplete="off" enterkeyhint="go" aria-label="Mã hóa đơn hoặc mã vận đơn"><button id="packingScanSubmit" type="submit">Xác nhận</button></form>
+  <form id="packingScanForm" class="ps-form"><input id="packingScanInput" placeholder="Quét hoặc nhập mã hóa đơn" autocomplete="off" enterkeyhint="go" aria-label="Mã hóa đơn"><button id="packingScanSubmit" type="submit">Xác nhận</button></form>
   <div class="ps-tools"><button id="packingCameraStart" class="btn-action" type="button">Bật camera</button><button id="packingCameraStop" class="btn-action" type="button" disabled>Tắt camera</button><span id="packingScanCount" class="muted">Đã đóng: 0</span></div>
   <div id="packingReader"></div>
   <p id="packingCameraMsg" class="muted" role="status">Cho phép camera để quét QR.</p>
@@ -3485,24 +3485,54 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
       lastCameraCode=code;lastCameraAt=now;
     }
     busy=true;manualStatusSaving++;controls();say('Đang kiểm tra '+code+'…');
+    let refreshNeeded=false;
     try{
-      let result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_hd',code)).limit(2);
+      // Quét đóng hàng CHỈ tìm theo ma_hd, không fallback sang ma_vd.
+      const result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang,id_trang_thai').eq('ma_hd',code)).limit(2);
       if(result.error)throw result.error;
-      if(!result.data?.length){
-        result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,don_dong_hang').eq('ma_vd',code)).limit(2);
-        if(result.error)throw result.error;
-      }
-      if(!result.data?.length)throw new Error('Không tìm thấy hóa đơn: '+code);
+      if(!result.data?.length)throw new Error('Không tìm thấy mã hóa đơn: '+code+'. Chỉ chấp nhận mã hóa đơn (ma_hd).');
       if(result.data.length!==1)throw new Error('Mã trùng nhiều hóa đơn. Vui lòng nhập đúng mã hóa đơn.');
-      const row=result.data[0];
-      if(row.don_dong_hang===true){say('Đơn '+row.ma_hd+' đã đóng hàng trước đó.','ok');return;}
-      const {data,error}=await restrictStaff(supa.from(TABLE).update({don_dong_hang:true}).eq('id',row.id)).or('don_dong_hang.eq.false,don_dong_hang.is.null').select('id,ma_hd,don_dong_hang');
-      if(error)throw error;
-      if(data?.length!==1||data[0].don_dong_hang!==true)throw new Error('Chưa xác nhận cập nhật. Kiểm tra quyền RLS hoặc trạng thái đơn.');
-      void packingSuccessBeep(); // Chỉ kêu sau khi Supabase xác nhận cập nhật true.
-      count++;el('packingScanCount').textContent='Đã đóng: '+count;
-      say('✓ '+row.ma_hd+' — Đã đóng hàng','ok');
-      const ma=String(row.ma_hd);
+      const row=result.data[0],ma=String(row.ma_hd);
+      const printed=statusId(INTERNAL_STATUS.PRINTED);
+      const hasPrintedHistory=async()=>{
+        const {data,error}=await supa.from('giao_hang').select('ma_hd,id_trang_thai')
+          .eq('ma_hd',ma).eq('id_trang_thai',printed).limit(1);
+        if(error)throw new Error('Không kiểm tra được lịch sử Đã in: '+(error.message||error));
+        return !!data?.length;
+      };
+      const wasPacked=row.don_dong_hang===true;
+      const alreadyPrinted=await hasPrintedHistory();
+      if(wasPacked&&alreadyPrinted){say('Đơn '+ma+' đã đóng hàng và có lịch sử Đã in trước đó.','ok');return;}
+      const idNv=String(STAFF_OWN_ID??'').trim();
+      if(!alreadyPrinted&&(!idNv||!getCurrentNVID()))throw new Error('Không xác định được mã người quét. Vui lòng đăng nhập lại.');
+      if(!wasPacked||String(row.id_trang_thai??'').trim()!==printed){
+        // Cập nhật cùng lúc cờ đóng hàng và trạng thái Đã in (22) trong don_hang.
+        // So sánh trạng thái/cờ cũ để không ghi đè một thao tác vừa được thiết bị khác cập nhật.
+        let q=restrictStaff(supa.from(TABLE).update({don_dong_hang:true,id_trang_thai:printed}).eq('id',row.id).eq('ma_hd',ma));
+        q=wasPacked?q.eq('don_dong_hang',true):q.or('don_dong_hang.eq.false,don_dong_hang.is.null');
+        q=row.id_trang_thai===null?q.is('id_trang_thai',null):q.eq('id_trang_thai',row.id_trang_thai);
+        refreshNeeded=true;
+        const {data,error}=await q.select('id,ma_hd,don_dong_hang,id_trang_thai');
+        if(error)throw error;
+        if(data?.length!==1||data[0].don_dong_hang!==true||String(data[0].id_trang_thai??'').trim()!==printed)
+          throw new Error('Chưa xác nhận cập nhật đóng hàng và Đã in. Đơn có thể vừa thay đổi, vui lòng kiểm tra và quét lại.');
+      }
+      // Chỉ INSERT lịch sử 22 nếu chưa có; quét lại có thể bổ sung lịch sử còn thiếu.
+      if(!alreadyPrinted){
+        refreshNeeded=true;
+        try{
+          if(!await hasPrintedHistory()){
+            const timestamp=new Date(Date.now()+7*3600000).toISOString().slice(0,-1);
+            const {error}=await supa.from('giao_hang').insert({
+              ma_hd:ma,id_trang_thai:printed,id_nhan_vien:idNv,ngay_trang_thai:timestamp
+            });
+            if(error&&!(error.code==='23505'&&await hasPrintedHistory()))throw error;
+          }
+          if(!await hasPrintedHistory())throw new Error('Chưa đọc được bản ghi lịch sử Đã in (22).');
+        }catch(e){
+          throw new Error('Đơn '+ma+' đã cập nhật đóng hàng và trạng thái Đã in nhưng chưa xác nhận được lịch sử Đã in. Quét lại mã hóa đơn để bổ sung. '+(e.message||e));
+        }
+      }
       selectedPacking.set(ma,true);
       const tr=document.querySelector(`#tbody tr[data-ma="${CSS.escape(ma)}"]`);
       if(tr){
@@ -3510,10 +3540,15 @@ window.initSearchableOrderFilters = function initSearchableFilters(){
         const cell=tr.querySelector('[data-cell="don_hang"]');if(cell)cell.innerHTML=renderPacking({don_dong_hang:true});
         refreshSelectionUI();
       }
-      // Kết thúc quét ngay sau khi DB xác nhận; Realtime gom các lượt rồi tải nền.
-      window.requestOrderListRefresh?.();
+      void packingSuccessBeep(); // Chỉ thành công khi đã xác nhận đóng hàng, trạng thái và lịch sử 22.
+      if(!wasPacked){count++;el('packingScanCount').textContent='Đã đóng: '+count;}
+      say(wasPacked?'✓ '+ma+' — Đã bổ sung lịch sử Đã in':'✓ '+ma+' — Đã đóng hàng và có lịch sử Đã in','ok');
     }catch(e){say(e.message||String(e),'err');}
-    finally{busy=false;manualStatusSaving=Math.max(0,manualStatusSaving-1);controls();if(dialog.open&&!fromCamera){input.value='';input.focus();}}
+    finally{
+      busy=false;manualStatusSaving=Math.max(0,manualStatusSaving-1);controls();
+      if(refreshNeeded)window.requestOrderListRefresh?.();
+      if(dialog.open&&!fromCamera){input.value='';input.focus();}
+    }
   }
   async function startCamera(){
     if(cameraBusy||running||!dialog.open)return;
