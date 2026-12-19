@@ -172,11 +172,16 @@ body{background:#f8fafc;min-height:100vh;min-height:100dvh}
 #deliveryEmbedClose{border:1px solid #cbd5e1;border-radius:6px;background:#fff;padding:6px 10px;font:inherit}
 #deliveryEmbedFrame{width:100%;border:0;flex:1 1 auto;min-height:0}
 @media(max-width:480px){#ordersBody{padding:5px 8px}#ordersPaging{justify-content:space-between!important}#ordersPaging #pgPrev,#ordersPaging #pgNext{padding:5px 6px!important}#ordersPaging #pgInfo{min-width:60px!important}}
+html.delivery-embedded .delivery-top{display:none}
+html.delivery-embedded #ordersHeader{padding-top:7px}
 @media(prefers-reduced-motion:reduce){#detailSheet{transition:none}}
 
 </style>
 </head>
 <body>
+<script>
+if(window.parent!==window&&new URLSearchParams(location.search).get('embed')==='1')document.documentElement.classList.add('delivery-embedded');
+</script>
   <!-- SHEET ĐƠN HÀNG -->
   <div id="ordersWrap" class="sheet-wrap">
     <div
@@ -572,7 +577,13 @@ function closeSheet(wrap,sheet){
   clearTimeout(wrap._closeTimer);
   wrap._closeTimer=setTimeout(()=>{if(!wrap._sheetOpen)wrap.style.display='none';},260);
 }
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&detailWrap._sheetOpen)closeSheet(detailWrap,detailSheet);});
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(detailWrap._sheetOpen){closeSheet(detailWrap,detailSheet);return;}
+  if(document.documentElement.classList.contains('delivery-embedded')&&!document.getElementById('deliveryEmbedDialog').open&&!e.defaultPrevented){
+    window.parent.postMessage({type:'close-delivery-page'},location.origin);
+  }
+});
 
 
 const datePreset=$('#ordersDatePreset'),dateCustom=$('#ordersDateCustom'),dateFrom=$('#ordersDateFrom'),dateTo=$('#ordersDateTo'),dateApply=$('#ordersDateApply'),dateLabel=$('#ordersDateRange');
