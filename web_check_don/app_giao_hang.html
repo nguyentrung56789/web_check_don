@@ -753,7 +753,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v2-sheet-first';
+window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v3-non-cod';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1109,7 +1109,12 @@ function resetCustomerWarning(code,mode,force=false){
   if(customerNotice){customerNotice.hidden=true;customerNotice.textContent='';}
 }
 
-// Chỉ đếm đơn KHÔNG COD (ma_vd IS NULL) có trạng thái hiện tại NULL hoặc khác 3,18.
+// Đơn KHÔNG COD gồm ma_vd NULL hoặc đúng chuỗi rỗng; loại mã vận đơn có giá trị.
+const NON_COD_FILTER='ma_vd.is.null,ma_vd.eq.""';
+const isNonCodOrder=row=>row?.ma_vd===null||row?.ma_vd==='';
+const isDeliveredOrder=row=>['3','18'].includes(safeTrim(row?.id_trang_thai));
+const showPendingCount=(row,count)=>isNonCodOrder(row)&&!isDeliveredOrder(row)&&count>1;
+// Chỉ đếm đơn chưa giao: trạng thái NULL hoặc khác 3,18.
 // Lấy theo lô khách hàng, không phụ thuộc bộ lọc nhân viên, ngày hay trạng thái đang xem.
 async function loadCustomerPendingCounts(rows,signal){
   await supabaseReady;
@@ -1121,14 +1126,14 @@ async function loadCustomerPendingCounts(rows,signal){
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
       const query=supa.from(TABLE_DON).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
-        .in('ma_kh',batch).is('ma_vd',null).or('id_trang_thai.is.null,id_trang_thai.not.in.(3,18)')
+        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       const {data,error}=await (signal?query.abortSignal(signal):query);
       if(error)throw error;
       for(const r of data||[]){
         const ma=safeTrim(r.ma_hd);
         // Kiểm tra lại điều kiện và đếm mỗi mã hóa đơn một lần.
-        if(ma&&r.ma_vd===null&&!['3','18'].includes(safeTrim(r.id_trang_thai)))grouped.get(safeTrim(r.ma_kh))?.add(ma);
+        if(ma&&isNonCodOrder(r)&&!isDeliveredOrder(r))grouped.get(safeTrim(r.ma_kh))?.add(ma);
       }
       if((data||[]).length<500)break;
     }
@@ -1710,7 +1715,7 @@ async function doSaveByMode(codeScanned){
     if(mode==='hang'){
       const row=firstRows;
       // Chỉ kiểm tra lưu ý số đơn nếu hóa đơn vừa quét không COD.
-      scannedCustomer=row.ma_vd===null?safeTrim(row.ma_kh):'';
+      scannedCustomer=isNonCodOrder(row)?safeTrim(row.ma_kh):'';
       await saveHistoryPending(code,row,idNv);
       const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
       if(!next){
@@ -2180,7 +2185,7 @@ function orderSearchPattern(value){
 }
 function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   if(!scope)throw new Error('Chưa xác định quyền người quét.');
-  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:'(ma_vd.is.null,ma_vd.eq."")'};
+  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:`(${NON_COD_FILTER})`};
   if(status && !Object.prototype.hasOwnProperty.call(SHORT_ORDER_STATUS,status))throw new Error('Trạng thái lọc không hợp lệ.');
   if(status)params.id_trang_thai=`eq.${status}`;
   const scanner=scope.admin?safeTrim(selected):scope.ownId;
@@ -2405,7 +2410,7 @@ async function runOrdersLoad(seq,signal,background){
     const [,scope]=await Promise.all([loadStatusCatalog(),prepareOrdersScanner()]);
     if(!isCurrent())return;
     const search=safeTrim(ordersSearch?.value),status=safeTrim(statusFilter.value),scanner=ordersScannerFilter.value;
-    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang';
+    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,ngay_chuan_bi_don,thong_tin_checkin,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang,ma_vd';
     const readPage=()=>sbSelectWithCount(ORDERS_READ_VIEW,buildOrdersParams(scope,status,(CURRENT_PAGE-1)*PAGE_SIZE,PAGE_SIZE,scanner,search),fields,signal);
     let {rows,total}=await readPage();
     if(!isCurrent())return;
@@ -2424,7 +2429,7 @@ async function runOrdersLoad(seq,signal,background){
     // Lượt nền giữ DOM hiện tại đến khi có bộ dữ liệu mới đầy đủ, tránh mất icon bản đồ và số đếm.
     if(!background)renderOrders(rows,new Map(),new Map(),new Map(),false);
     const [mapResult,contactResult,countResult]=await Promise.allSettled([
-      loadMappableCustomers(rows,signal),loadCustomerContacts(rows,signal),loadCustomerPendingCounts(rows,signal)
+      loadMappableCustomers(rows,signal),loadCustomerContacts(rows,signal),loadCustomerPendingCounts(rows.filter(r=>isNonCodOrder(r)&&!isDeliveredOrder(r)),signal)
     ]);
     if(!isCurrent())return;
     const valid=mapResult.status==='fulfilled'?mapResult.value:new Map();
@@ -2487,7 +2492,7 @@ async function confirmListDelivery(row,button){
     const current=orders[0];
     await saveHistoryPending(ma,current,idNv);
     if(safeTrim(current.id_trang_thai)!=='17')throw new Error('Đơn không còn ở trạng thái Đang giao hàng. Tải lại danh sách.');
-    if(safeTrim(current.ma_vd))throw new Error('Đơn có mã vận đơn, không thuộc danh sách giao nội bộ.');
+    if(!isNonCodOrder(current))throw new Error('Đơn có mã vận đơn, không thuộc danh sách giao nội bộ.');
     const history=await sbSelect('giao_hang',{ma_hd:'eq.'+ma,id_trang_thai:'in.(17,18)'},'id_trang_thai,id_nhan_vien');
     const assigned=history.filter(h=>safeTrim(h.id_trang_thai)==='17');
     if(assigned.length!==1||safeTrim(assigned[0].id_nhan_vien)!==idNv)throw new Error('Chỉ nhân viên đã quét đi giao mới được xác nhận giao thành công.');
@@ -2544,7 +2549,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new 
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${(pendingCounts.get(ma_kh)??0)>1?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
+        <span>KH: ${showPendingCount(r,pendingCounts.get(ma_kh)??0)?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
         <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
