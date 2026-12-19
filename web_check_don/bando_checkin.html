@@ -118,7 +118,6 @@
 
   <!-- Panel lọc -->
   <div class="map-controls">
-    <input type="date" id="dateFilter" />
     <select id="shiftFilter">
       <option value="">Cả ngày</option>
       <option value="morning">Sáng</option>
@@ -160,7 +159,6 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
   baseLayer.on('load', ()=>{ if(tilesLoaded>0) tileStatus.hidden=true; });
   baseLayer.addTo(map);
 
-  const dateFilter   = document.getElementById('dateFilter');
   const shiftFilter  = document.getElementById('shiftFilter');
   const nvFilter     = document.getElementById('nvFilter');
   const countBadge   = document.getElementById('countBadge');
@@ -220,7 +218,7 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
     const lng = parseFloat(r.lng);
     if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180) return;
 
-    const { ymd, hour } = parseNgay(r.ngay);
+    const { hour } = parseNgay(r.ngay);
     const stt = idx + 1;
 
     const icon = L.divIcon({
@@ -279,7 +277,7 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
     markers.push(mk);
     points.push({
       row:r, marker:mk,
-      dateYmd:ymd, hour,
+      hour,
       ma_nv:r.ma_nv || "",
       stt
     });
@@ -304,7 +302,6 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
   });
 
   function applyFilter(){
-    const fDate = dateFilter.value || "";
     const fShift= shiftFilter.value;
     const fNv   = nvFilter.value;
 
@@ -312,8 +309,6 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
 
     points.forEach(p=>{
       let ok=true;
-
-      if(fDate && p.dateYmd!==fDate) ok=false;
 
       if(ok && fShift){
         if(p.hour!=null){
@@ -345,7 +340,6 @@ const ROW_CACHE_KEY = 'nv_checkin_last_rows';
     resetMeasure();
   }
 
-  dateFilter.addEventListener("change", applyFilter);
   shiftFilter.addEventListener("change", applyFilter);
   nvFilter.addEventListener("change", applyFilter);
 
