@@ -726,6 +726,17 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <style id="search-update-layout">
 .search-update-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .search-update-row #q{flex:1 1 220px;width:auto;min-width:0}
+.search-update-row .order-search-actions{display:flex;flex:1 1 280px;align-items:center;gap:6px;min-width:0}
+.search-update-row .order-search-actions #q{flex:1 1 0;width:0;min-width:0}
+#btnRefreshOrderList,#btnOpenDeliveryPage{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;white-space:nowrap;flex-shrink:0;text-decoration:none;box-sizing:border-box}
+#btnRefreshOrderList{width:38px;padding:5px;color:var(--brand);border:1px solid var(--line);background:var(--panel);border-radius:8px}
+#btnOpenDeliveryPage{padding:7px 9px;color:var(--txt);border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600}
+#btnRefreshOrderList svg,#btnOpenDeliveryPage svg{width:19px;height:19px;flex:none}
+#btnRefreshOrderList:disabled{opacity:.65;cursor:wait}
+#btnRefreshOrderList[aria-busy="true"] svg{animation:checkDonRefreshSpin .8s linear infinite}
+@keyframes checkDonRefreshSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#btnRefreshOrderList[aria-busy="true"] svg{animation:none}}
+@media(max-width:600px){.search-update-row .order-search-actions{flex:1 1 100%}#btnOpenDeliveryPage{font-size:12px;padding:6px}}
 .search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
 .search-update-row #btnCapNhatDon{white-space:nowrap}
 #orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
@@ -823,7 +834,11 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
     <div id="scanCustomerPendingNotice" role="status" aria-live="polite" hidden></div>
 
     <div class="top search-update-row">
-      <input id="q" autocomplete="off" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
+      <div class="order-search-actions">
+        <input id="q" autocomplete="off" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
+        <button id="btnRefreshOrderList" type="button" title="Làm mới danh sách đơn hàng" aria-label="Làm mới danh sách đơn hàng" aria-busy="false" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg></button>
+        <a id="btnOpenDeliveryPage" class="btn-action" href="./check_giao_hang.html" target="_blank" rel="noopener noreferrer" title="Mở danh sách đơn giao hàng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 3h15v13H1zM16 8h4l3 3v5h-7"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>Giao hàng</a>
+      </div>
       <span class="right-end update-controls">
         <label for="capDate" class="inline-label">Ngày cập nhật:</label>
         <input id="capDate" autocomplete="off" type="date" disabled />
@@ -980,7 +995,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
 <script>
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-window.CHECK_DON_BUILD='2026-12-19-check-don-fast-v2-admin-non-cod';
+window.CHECK_DON_BUILD='2026-12-19-check-don-fast-v3-delivery-link';
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
@@ -1451,6 +1466,20 @@ function bindScanAndButtons(){
     resetToPage1(); reload({reuseHistory:true});
   });
   document.getElementById('btnCapNhatDon')?.addEventListener('click', onCapNhatDon);
+  // Làm mới danh sách từ Supabase, không gọi webhook KiotViet và không đổi bộ lọc/trang.
+  const refresh=document.getElementById('btnRefreshOrderList');
+  if(refresh){
+    refresh.disabled=false;
+    refresh.addEventListener('click',async()=>{
+      if(refresh.disabled||!STAFF_PERMISSION_READY||!supa)return;
+      if(manualStatusSaving>0||selectionBusy||invoiceUpdateBusy){
+        window.requestOrderListRefresh?.();return;
+      }
+      refresh.disabled=true;refresh.setAttribute('aria-busy','true');
+      try{await reload({silent:true});if(document.getElementById('sbMsg')?.classList.contains('ok'))showRefreshSuccess(reloadVersion);}
+      finally{refresh.disabled=false;refresh.setAttribute('aria-busy','false');}
+    });
+  }
 }
 
 /* ================== CHECK ================== */
