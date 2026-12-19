@@ -51,6 +51,27 @@ async function getSupabaseLib(){
   const CHECKIN_DATE_COL = 'ngay';
   const SESSION_IMG_KEY = 'CHECKIN_IMAGE_PAYLOAD';
   const CHECKIN_BROWSER_DONE_KEY = 'CHECKIN_BROWSER_DONE_V1';
+  const DIRECT_PENDING_KEY = 'CHECKIN_DIRECT_PENDING_V1';
+
+  // This branch must not be deployed until the n8n IF is configured.
+  function getDirectShotId(){
+    const shot = new URLSearchParams(location.search).get('shot_id');
+    return shot && /^\d{10,17}$/.test(shot) ? shot : null;
+  }
+  function getDirectPending(){
+    try {
+      const p = JSON.parse(sessionStorage.getItem(DIRECT_PENDING_KEY) || 'null');
+      return p && p.shot_id === getDirectShotId() ? p : null;
+    } catch { return null; }
+  }
+  function setDirectPending(ma_kh, shot_id, saved){
+    const p = {ma_kh, shot_id, saved: !!saved};
+    sessionStorage.setItem(DIRECT_PENDING_KEY, JSON.stringify(p));
+    return p;
+  }
+  function clearDirectPending(){
+    sessionStorage.removeItem(DIRECT_PENDING_KEY);
+  }
 
   let SB = null;
   let CURRENT = null;
@@ -74,9 +95,10 @@ async function getSupabaseLib(){
     const qp = new URLSearchParams(location.search);
     const latRaw = qp.get('lat') ?? qp.get('latitude');
     const lngRaw = qp.get('lng') ?? qp.get('long') ?? qp.get('lon') ?? qp.get('longitude');
+    if (latRaw == null || lngRaw == null || !String(latRaw).trim() || !String(lngRaw).trim()) return null;
     const lat = Number(latRaw);
     const lng = Number(lngRaw);
-    if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+    if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) return { lat, lng };
     return null;
   }
 
@@ -315,7 +337,7 @@ async function getSupabaseLib(){
     return url;
   }
 
-  async function postWebhook(payload){
+  async function postWebhook(payload, allowGetFallback = true){
     if (!window.configReady){
       throw new Error(
         'Không tìm thấy configReady. Kiểm tra internal_key.js và config.js.'
@@ -356,7 +378,7 @@ async function getSupabaseLib(){
         };
       }
 
-      if (res.status !== 405){
+      if (res.status !== 405 || !allowGetFallback){
         return {
           ok:false,
           status:res.status,
@@ -364,6 +386,7 @@ async function getSupabaseLib(){
         };
       }
     }catch(e){
+      if (!allowGetFallback) return {ok:false,status:0,text:String(e)};
       console.warn('POST webhook lỗi, thử GET:', e);
     }
 
@@ -464,7 +487,6 @@ async function getSupabaseLib(){
     const url = String(window.getConfig('url') || '').trim();
 
     const key = String(
-      window.getConfig('role') ||
       window.getConfig('anon') ||
       ''
     ).trim();
@@ -475,7 +497,7 @@ async function getSupabaseLib(){
 
     if (!key){
       throw new Error(
-        'Thiếu SUPABASE_ROLE hoặc SUPABASE_ANON_KEY từ config.js'
+        'Thiếu SUPABASE_ANON_KEY từ config.js'
       );
     }
 
@@ -535,9 +557,11 @@ async function getSupabaseLib(){
         `<tr><td colspan="4" class="muted">Không có dữ liệu</td></tr>`;
     } else {
       const html = rows.map(r => {
-        const disabledByCustomer = r.checkedToday === true;
+        const pending = getDirectPending();
+        const canRetry = pending?.ma_kh === String(r.ma_kh);
+        const disabledByCustomer = !canRetry && r.checkedToday === true;
         const disabledByBrowser = isBrowserCheckinDone();
-        const disabled = disabledByCustomer || disabledByBrowser;
+        const disabled = disabledByCustomer || disabledByBrowser || (!!pending && !canRetry);
 
         const title = disabledByCustomer
           ? 'Khách này đã check-in hôm nay'
@@ -604,6 +628,19 @@ async function getSupabaseLib(){
     openModal('edit', row);
   }
 
+  async function saveDirectCheckin(payload, requestId){
+    const {data,error} = await SB.rpc('save_salon_checkin_direct', {
+      p_ma_kh: String(payload.ma_kh),
+      p_ma_nv: String(payload.ma_nv),
+      p_lat: payload.lat,
+      p_lng: payload.lng,
+      p_request_id: requestId
+    });
+    if (error) throw new Error('Supabase: ' + error.message);
+    if (!data?.saved) throw new Error('Supabase chưa xác nhận lưu check-in');
+    return data;
+  }
+
   async function onMaKHClick(ma_kh){
     if (!ma_kh) return;
 
@@ -628,9 +665,27 @@ async function getSupabaseLib(){
       return;
     }
 
+    const shotId = getDirectShotId();
+    if (!shotId){
+      toast('Thiếu mã lượt chụp. Vui lòng chụp lại ảnh.', 'err');
+      return;
+    }
+    const pending = getDirectPending();
+    if (pending && pending.ma_kh !== String(ma_kh)){
+      toast(`Hãy gửi lại webhook cho KH ${pending.ma_kh} trước.`, 'err');
+      return;
+    }
+    const requestId = 'web:' + AUTH_NV.ma_nv + ':' + shotId;
     checkinBusy = true;
     pendingCheckins.add(ma_kh);
-    setBrowserCheckinDone();
+    let dbSaved = !!pending?.saved;
+    try{ setDirectPending(String(ma_kh), shotId, dbSaved); }
+    catch(err){
+      checkinBusy = false;
+      pendingCheckins.delete(ma_kh);
+      toast('Không thể lưu mã lượt check-in trên trình duyệt.', 'err');
+      return;
+    }
 
     const currentBtn = document.querySelector(`.ma-kh-btn[data-id="${cssEscapeSafe(ma_kh)}"]`);
 
@@ -660,9 +715,20 @@ async function getSupabaseLib(){
         image_b64:  img?.image_b64  || ''
       };
 
-      const res = await postWebhook(payload);
+      // The request ID is stable across retries, so the RPC never increments twice.
+      const saved = await saveDirectCheckin(payload, requestId);
+      dbSaved = true;
+      setDirectPending(String(ma_kh), shotId, true);
+      const res = await postWebhook({
+        ...payload,
+        supabase_saved: true,
+        checkin_request_id: requestId,
+        ngay: saved.ngay
+      }, false);
 
       if (res.ok){
+        setBrowserCheckinDone();
+        clearDirectPending();
         toast(`✅ ĐÃ CHECK IN KH: ${ma_kh}`,'ok');
 
         if (currentBtn){
@@ -684,22 +750,24 @@ async function getSupabaseLib(){
     } catch(err){
       console.error(err);
       clearBrowserCheckinDone();
-
-      $$('#tbody .ma-kh-btn.ma-kh-disabled').forEach(btn=>{
+      // Keep the pending customer on an ambiguous network error as well: the
+      // same request can be safely retried, but another customer must not be used.
+      $('#tbody .ma-kh-btn.ma-kh-disabled').forEach(btn=>{
         const txt = btn.textContent.trim();
 
         if (txt === 'Đang gửi...') btn.textContent = ma_kh;
 
+        const id = txt === 'Đang gửi...' ? String(ma_kh) : (btn.getAttribute('data-id') || txt);
+        if (String(id) !== String(ma_kh)) return;
         btn.disabled = false;
         btn.classList.remove('ma-kh-disabled');
-        btn.title = '';
-
-        if (!btn.getAttribute('data-id')) {
-          btn.setAttribute('data-id', txt === 'Đang gửi...' ? ma_kh : txt);
-        }
+        btn.title = 'Bấm lại để tiếp tục gửi check-in';
+        btn.setAttribute('data-id', String(ma_kh));
       });
 
-      toast(err.message || 'Gửi webhook thất bại','err');
+      toast(dbSaved
+        ? 'Đã lưu Supabase. Webhook chưa xác nhận — bấm lại mã KH để gửi lại, không cộng thêm lượt.'
+        : (err.message || 'Check-in chưa xác nhận — bấm lại mã KH để thử lại.'), 'err');
     } finally {
       checkinBusy = false;
       pendingCheckins.delete(ma_kh);
