@@ -177,6 +177,32 @@ html.delivery-embedded #ordersHeader{padding-top:7px}
 @media(prefers-reduced-motion:reduce){#detailSheet{transition:none}}
 
 </style>
+
+<style id="delivery-pending-popup-style">
+#ordersList .order button.order-pending-count{appearance:none;display:inline;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:2px;background:none;color:#b91c1c;font:inherit;font-weight:800;line-height:inherit;white-space:nowrap;text-decoration:underline;text-underline-offset:2px;cursor:pointer;touch-action:manipulation}
+#ordersList .order button.order-pending-count:focus-visible{outline:2px solid #dc2626;outline-offset:2px}
+#deliveryPendingDialog{position:fixed;inset:0;box-sizing:border-box;width:min(650px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:fit-content;max-height:min(82vh,640px);max-height:min(82dvh,640px);margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#111827;overflow:hidden;color-scheme:light;box-shadow:0 15px 40px #0f172a33}
+#deliveryPendingDialog[open]{display:flex;flex-direction:column}
+#deliveryPendingDialog::backdrop{background:rgba(15,23,42,.52)}
+#deliveryPendingDialog .pending-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:7px 9px;border-bottom:1px solid #e2e8f0;flex:none}
+#deliveryPendingTitle{font-size:14px;margin:0;line-height:1.35;font-weight:700;min-width:0;overflow-wrap:anywhere}
+#deliveryPendingClose{box-sizing:border-box;display:inline-flex;flex:0 0 32px;width:32px;height:32px;min-height:0;align-items:center;justify-content:center;padding:0;margin:0;font-size:24px;line-height:1;background:#fff;border:1px solid #cbd5e1;color:#334155;border-radius:7px;cursor:pointer}
+#deliveryPendingClose:focus-visible{outline:2px solid #2563eb}
+#deliveryPendingContent{box-sizing:border-box;flex:1 1 auto;min-height:0;min-width:0;width:100%;max-width:100%;overflow-y:auto;overflow-x:hidden;padding:6px 8px;overscroll-behavior:contain}
+#deliveryPendingMessage{margin:0 0 5px;color:#475569;font-size:12px;overflow-wrap:anywhere}
+#deliveryPendingMessage:empty{display:none}
+#deliveryPendingTable{display:table;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:100%!important;margin:0;table-layout:fixed;border-collapse:collapse;font-size:12px;line-height:1.3}
+#deliveryPendingTable[hidden]{display:none!important}
+#deliveryPendingTable th,#deliveryPendingTable td{box-sizing:border-box;min-width:0!important;max-width:none!important;padding:6px 5px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;vertical-align:middle}
+#deliveryPendingTable th{position:sticky;top:0;background:#f8fafc;color:#334155;font-weight:600;text-transform:none}
+#deliveryPendingTable th:nth-child(1){width:23%}
+#deliveryPendingTable th:nth-child(2){width:33%}
+#deliveryPendingTable th:nth-child(3){width:23%}
+#deliveryPendingTable th:nth-child(4){width:21%}
+#deliveryPendingTable th:nth-child(3),#deliveryPendingTable td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+#deliveryPendingTable td:first-child{font-weight:700}
+@media(max-width:600px){#deliveryPendingDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}#deliveryPendingContent{padding:5px 3px}#deliveryPendingTable{font-size:11px}#deliveryPendingTable th,#deliveryPendingTable td{padding:6px 3px}}
+</style>
 </head>
 <body>
 <script>
@@ -579,6 +605,7 @@ function closeSheet(wrap,sheet){
 }
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape')return;
+  if(document.getElementById('deliveryPendingDialog')?.open)return;
   if(detailWrap._sheetOpen){closeSheet(detailWrap,detailSheet);return;}
   if(document.documentElement.classList.contains('delivery-embedded')&&!document.getElementById('deliveryEmbedDialog').open&&!e.defaultPrevented){
     window.parent.postMessage({type:'close-delivery-page'},location.origin);
@@ -1199,7 +1226,7 @@ function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new 
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${showPendingCount(r,pendingCounts.get(ma_kh)??0)?`<span class="order-pending-count" title="Số đơn phải giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</span> `:''}${escapeOrderText(r.ten_kh||'')}</span>
+        <span>KH: ${showPendingCount(r,pendingCounts.get(ma_kh)??0)?`<button type="button" class="order-pending-count" data-ma-kh="${escapeOrderText(ma_kh)}" data-pending-count="${pendingCounts.get(ma_kh)}" aria-haspopup="dialog" aria-controls="deliveryPendingDialog" title="Xem các đơn chưa giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</button> `:''}${escapeOrderText(r.ten_kh||'')}</span>
         <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
@@ -1308,5 +1335,121 @@ window.addEventListener('pagehide',()=>{cancelOrdersLoad();detailAbort?.abort();
 void startDeliveryPage();
 
 </script>
+
+<dialog id="deliveryPendingDialog" aria-labelledby="deliveryPendingTitle">
+  <div class="pending-dialog-head"><h2 id="deliveryPendingTitle">Đơn chưa giao của khách hàng</h2><button type="button" id="deliveryPendingClose" title="Đóng" aria-label="Đóng danh sách đơn chưa giao">×</button></div>
+  <div id="deliveryPendingContent" aria-busy="false">
+    <p id="deliveryPendingMessage" role="status" aria-live="polite"></p>
+    <table id="deliveryPendingTable" hidden>
+      <thead><tr><th scope="col">Mã HĐ</th><th scope="col">Tên khách hàng</th><th scope="col">Số tiền</th><th scope="col">Người bán</th></tr></thead>
+      <tbody id="deliveryPendingBody"></tbody>
+    </table>
+  </div>
+</dialog>
+
+<script id="delivery-pending-popup-js">
+(function bindDeliveryPendingPopup(){
+  const el=id=>document.getElementById(id);
+  const dialog=el('deliveryPendingDialog'),table=el('deliveryPendingTable'),body=el('deliveryPendingBody'),notice=el('deliveryPendingMessage'),content=el('deliveryPendingContent'),closeButton=el('deliveryPendingClose');
+  let request=null,seq=0,lastButton=null;
+  // Chỉ tải khi bấm badge. Admin được xem toàn bộ đơn của khách;
+  // nhân viên vẫn dùng phạm vi người quét hiện hành của danh sách giao hàng.
+  async function readPendingCustomer(maKh,scope,signal){
+    if(!scope||currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi, vui lòng mở lại danh sách.');
+    const conditions=['or('+NON_COD_FILTER+')','or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18))'];
+    const scopedIds=[...statusCatalog.keys()].filter(id=>/^\d+$/.test(id)&&!['3','18'].includes(id));
+    if(!scope.admin){
+      if(!scope.ownId)throw new Error('Chưa xác định người quét.');
+      if(!scopedIds.length)return [];
+      conditions.push('or('+scopedIds.map(id=>'and(id_trang_thai.eq.'+id+',id_trang_thai_giao_hang.eq.'+id+')').join(',')+')');
+    }
+    const tableName=scope.admin?TABLE_DON:ORDERS_READ_VIEW;
+    const columns='id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai'+(scope.admin?'':',ten_nv,id_nhan_vien,id_trang_thai_giao_hang');
+    const unique=new Map();
+    for(let offset=0;;offset+=500){
+      if(signal.aborted)throw new DOMException('Aborted','AbortError');
+      if(currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi.');
+      let q=supa.from(tableName).select(columns).eq('ma_kh',maKh);
+      if(!scope.admin)q=q.eq('id_nhan_vien',scope.ownId);
+      q=q.or('and('+conditions.join(',')+')').order('ma_hd',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499).abortSignal(signal);
+      const {data,error}=await q;
+      if(error)throw error;
+      for(const row of data||[]){
+        const ma=safeTrim(row.ma_hd);
+        const allowed=scope.admin||(safeTrim(row.id_nhan_vien)===scope.ownId&&scopedIds.includes(safeTrim(row.id_trang_thai))&&safeTrim(row.id_trang_thai)===safeTrim(row.id_trang_thai_giao_hang));
+        if(allowed&&ma&&safeTrim(row.ma_kh)===maKh&&isNonCodOrder(row)&&!isDeliveredOrder(row)&&!unique.has(ma))unique.set(ma,row);
+      }
+      if((data||[]).length<500)break;
+    }
+    return [...unique.values()];
+  }
+  function sellerNamesFromRows(rows){
+    const names=new Map();
+    for(const r of rows){const id=safeTrim(r.id_nv),name=safeTrim(r.ten_nv);if(id&&name&&!names.has(id))names.set(id,name);}
+    return names;
+  }
+  async function loadPendingSellerNames(rows,names,signal){
+    const missing=[...new Set(rows.map(r=>safeTrim(r.id_nv)).filter(id=>id&&!names.has(id)))];
+    for(let i=0;i<missing.length;i+=100){
+      if(signal.aborted)throw new DOMException('Aborted','AbortError');
+      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv').in('id_nv',missing.slice(i,i+100)).order('id_nv').order('ten_nv').abortSignal(signal);
+      if(error)throw error;
+      for(const r of data||[]){const id=safeTrim(r.id_nv),name=safeTrim(r.ten_nv);if(id&&name&&!names.has(id))names.set(id,name);}
+    }
+    return names;
+  }
+  function renderPendingRows(rows,names){
+    const frag=document.createDocumentFragment();
+    for(const r of rows){
+      const tr=document.createElement('tr'),money=r.tong_tien==null?null:Number(r.tong_tien),id=safeTrim(r.id_nv);
+      const fields=[r.ma_hd,r.ten_kh,Number.isFinite(money)?money.toLocaleString('vi-VN'):'—',names.get(id)||safeTrim(r.ten_nv)||id||'—'];
+      for(const value of fields){const td=document.createElement('td');td.textContent=String(value??'');tr.appendChild(td);}
+      frag.appendChild(tr);
+    }
+    body.replaceChildren(frag);table.hidden=rows.length===0;
+  }
+  async function showPendingCustomer(button){
+    const maKh=safeTrim(button.dataset.maKh),scope=ordersScannerScope;
+    if(!maKh||!scope||!supa)return;
+    try{if(currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi. Vui lòng mở lại danh sách.');}
+    catch(e){showSlide(e.message,'err');return;}
+    const shownCount=Number(button.dataset.pendingCount)||0;
+    lastButton=button;request?.abort();const controller=new AbortController();request=controller;
+    const version=++seq,current=()=>version===seq&&!controller.signal.aborted&&dialog.open;
+    body.replaceChildren();table.hidden=true;notice.textContent='Đang tải các đơn chưa giao…';content.setAttribute('aria-busy','true');
+    el('deliveryPendingTitle').textContent='Đơn chưa giao của khách hàng';
+    if(!dialog.open)dialog.showModal();
+    closeButton.focus();
+    try{
+      await supabaseReady;
+      const rows=await readPendingCustomer(maKh,scope,controller.signal);
+      if(!current()||currentEmployee()!==scope.maNv)return;
+      const name=safeTrim(rows[0]?.ten_kh);
+      el('deliveryPendingTitle').textContent=(name?name+' — ':'')+rows.length+' đơn chưa giao';
+      const scopeNote=!scope.admin&&shownCount>rows.length?'Hiển thị các đơn thuộc quyền xem của bạn.':'';
+      notice.textContent=rows.length?scopeNote:(scopeNote||'Không còn đơn không COD chưa giao trong phạm vi được xem.');
+      const names=sellerNamesFromRows(rows);renderPendingRows(rows,names);content.setAttribute('aria-busy','false');
+      if(!rows.length)return;
+      try{await loadPendingSellerNames(rows,names,controller.signal);if(current()&&currentEmployee()===scope.maNv)renderPendingRows(rows,names);}
+      catch(error){if(current()){console.warn('Không đọc được người bán:',error);notice.textContent=[scopeNote,'Một số người bán đang hiển thị theo mã nhân viên.'].filter(Boolean).join(' ');}}
+    }catch(error){
+      if(!current())return;
+      console.warn('Không tải được đơn chưa giao:',error);notice.textContent='Không tải được danh sách. Đóng popup rồi bấm lại để thử.';
+    }finally{if(current())content.setAttribute('aria-busy','false');}
+  }
+  ordersList.addEventListener('click',e=>{
+    const button=e.target.closest?.('button.order-pending-count');
+    if(!button)return;
+    e.preventDefault();e.stopImmediatePropagation();void showPendingCustomer(button);
+  },true);
+  closeButton.addEventListener('click',()=>dialog.close());
+  dialog.addEventListener('close',()=>{
+    ++seq;request?.abort();request=null;body.replaceChildren();table.hidden=true;content.setAttribute('aria-busy','false');
+    if(lastButton?.isConnected)lastButton.focus({preventScroll:true});lastButton=null;
+  });
+  window.addEventListener('pagehide',()=>{++seq;request?.abort();});
+})();
+</script>
+
 </body>
 </html>
