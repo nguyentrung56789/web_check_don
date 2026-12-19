@@ -786,7 +786,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Hủy đóng hàng</button>
       <button id="btnPackingScan" type="button">Quét đóng hàng</button>
-      <button id="btnUnpackedOnly" type="button" aria-pressed="false">Lọc hóa đơn chưa đóng</button>
+      <button id="btnUnpackedOnly" type="button" aria-pressed="true">Bỏ lọc chưa đóng</button>
       <span id="unpackedCount" role="status" aria-live="polite">Còn … hóa đơn chưa đóng</span>
       <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
@@ -796,7 +796,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
 
       <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
-      <select id="filterTrangThai" title="Lọc theo mã trạng thái">
+      <select id="filterTrangThai" title="Lọc theo mã trạng thái" disabled>
         <option value="">Tất cả</option>
       </select>
 
@@ -1551,7 +1551,7 @@ function packingMode(ids, states){
   return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
 }
 let selectedOnly = false, selectionBusy = false;
-let unpackedOnly = false;
+let unpackedOnly = true; // Mở trang hoặc F5 luôn lọc hóa đơn chưa đóng.
 const EMPTY_STATUS_FILTER = 'id_trang_thai.is.null,id_trang_thai.eq.""';
 function refreshUnpackedButton(){
   const b = document.getElementById('btnUnpackedOnly');
@@ -1943,7 +1943,9 @@ async function init(){
   
 
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
-  loadStatusFilter();
+  // Mỗi lần mở trang, luôn bật lọc chưa đóng; không khôi phục bộ lọc trạng thái cũ.
+  unpackedOnly = true;
+  FILTER_STATUS = '';
   renderStatusFilterOptions();
 
   showUserBar();
