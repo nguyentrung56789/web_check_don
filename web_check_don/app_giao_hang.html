@@ -157,7 +157,20 @@
     #ordersScannerResults .scanner-empty { padding:8px; color:#64748b; font-size:12px; }
     @media(max-width:360px) { #ordersScannerButton { font-size:12px; padding-inline:5px; } }
     #ordersSearchRow { display:flex; align-items:center; gap:6px; margin-top:5px; width:100%; }
-    #ordersSearchRow input { box-sizing:border-box; width:100%; max-width:360px; min-width:0; height:30px; margin:0; padding:4px 9px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
+    #ordersSearchRow input { box-sizing:border-box; flex:1 1 0; width:0; max-width:none; min-width:0; height:34px; margin:0; padding:4px 9px; font-size:13px; border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#111827; }
+    #ordersRefreshButton {
+      appearance:none; box-sizing:border-box; display:inline-flex; align-items:center; justify-content:center;
+      flex:0 0 42px; width:42px; min-width:42px; height:34px; margin:0; padding:0;
+      border:1px solid #cbd5e1; border-radius:6px; background:#fff; color:#2563eb;
+      cursor:pointer; touch-action:manipulation;
+    }
+    #ordersRefreshButton svg { display:block; width:21px; height:21px; flex:none; }
+    #ordersRefreshButton:active:not(:disabled) { background:#e0f2fe; }
+    #ordersRefreshButton:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+    #ordersRefreshButton:disabled { opacity:.6; cursor:wait; }
+    #ordersRefreshButton[aria-busy="true"] svg { animation:ordersRefreshSpin .8s linear infinite; }
+    @keyframes ordersRefreshSpin { to { transform:rotate(360deg); } }
+    @media(prefers-reduced-motion:reduce) { #ordersRefreshButton[aria-busy="true"] svg { animation:none; } }
     #ordersList .order .invoice-code-wrap { display:inline-flex; align-items:center; gap:3px; min-width:0; max-width:100%; }
     #ordersList .order .invoice-code-wrap .hd-link { flex:0 1 auto; min-width:0; }
     #ordersList .order .order-map-pin { display:inline-flex; align-items:center; justify-content:center; flex:0 0 20px; width:20px; height:24px; color:#2563eb; text-decoration:none !important; }
@@ -433,6 +446,9 @@
         </div>
         <div id="ordersSearchRow">
           <input id="ordersSearch" type="search" placeholder="Tìm mã hóa đơn, tên salon…" aria-label="Tìm mã hóa đơn hoặc tên salon" autocomplete="off" maxlength="120" />
+          <button id="ordersRefreshButton" type="button" title="Làm mới danh sách đơn hàng" aria-label="Làm mới danh sách đơn hàng" aria-busy="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16M8 16H3v5"/></svg>
+          </button>
         </div>
       </div>
 
@@ -753,7 +769,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v3-non-cod';
+window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v4-refresh';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1080,7 +1096,7 @@ async function sbSelect(table,filterObj,selectCols='*',signal){
 async function sbSelectWithCount(table,filterObj,selectCols='*',signal){
   await supabaseReady;
   const qs=new URLSearchParams({select:selectCols,...filterObj}).toString();
-  const res=await fetch(`${CFG.url}/rest/v1/${table}?${qs}`,{signal,headers:{apikey:CFG.key,Authorization:`Bearer ${CFG.key}`,'Prefer':'count=exact'}});
+  const res=await fetch(`${CFG.url}/rest/v1/${table}?${qs}`,{signal,cache:'no-store',headers:{apikey:CFG.key,Authorization:`Bearer ${CFG.key}`,'Prefer':'count=exact'}});
   if(!res.ok)throw new Error(await res.text());
   const rows=await res.json();
   const range=res.headers.get('content-range');
@@ -1869,7 +1885,7 @@ function closeSheet(wrap,sheet){
 function attachSwipe(wrap,sheet){
   if(!wrap||!sheet)return;
   let y0=0,y=0,drag=false;
-  sheet.addEventListener('touchstart',e=>{if(wrap===ordersWrap&&e.target.closest('#ordersScannerPicker')){drag=false;return;}drag=true;y0=e.touches[0].clientY;sheet.style.transition='none';});
+  sheet.addEventListener('touchstart',e=>{if(wrap===ordersWrap&&e.target.closest('#ordersScannerPicker, #ordersRefreshButton')){drag=false;return;}drag=true;y0=e.touches[0].clientY;sheet.style.transition='none';});
   sheet.addEventListener('touchmove',e=>{if(!drag)return;y=e.touches[0].clientY;const dy=Math.max(0,y-y0);sheet.style.transform=`translateY(${dy}px)`;});
   sheet.addEventListener('touchend',()=>{if(!drag)return;sheet.style.transition='transform .2s ease';const dy=Math.max(0,y-y0);if(dy>100)closeSheet(wrap,sheet);else sheet.style.transform='translateY(0)';drag=false;y0=y=0;});
   wrap.addEventListener('click',e=>{if(e.target===wrap)closeSheet(wrap,sheet);});
@@ -2016,7 +2032,7 @@ function ensurePaginationUI(){
 
 /* ===== Bộ lọc người quét: dùng id_nhan_vien lịch sử, không phải id_nv người bán ===== */
 const ordersScannerFilter=$('#ordersScannerFilter'),ordersScannerName=$('#ordersScannerName');
-const ordersSearch=$('#ordersSearch');
+const ordersSearch=$('#ordersSearch'),ordersRefreshButton=$('#ordersRefreshButton');
 let ordersSearchTimer=null;
 let ordersScannerScope=null, ordersScannerInit=null;
 const scannerPicker=$('#ordersScannerPicker'),scannerButton=$('#ordersScannerButton'),
@@ -2225,6 +2241,7 @@ tabOrders?.addEventListener('click',async()=>{
   const openSeq=++ordersOpenSeq;ordersOpening=true;
   cancelOrdersLoad();
   if(ordersSearch){ordersSearch.value='';ordersSearch.disabled=true;}
+  setOrdersRefreshBusy(true);
   if(statusFilter)statusFilter.disabled=true;
   if(ordersEmpty)ordersEmpty.style.display='none';
   if(ordersList)ordersList.innerHTML='<div class="muted" style="padding:12px;text-align:center">Đang tải đơn hàng…</div>';
@@ -2244,7 +2261,15 @@ tabOrders?.addEventListener('click',async()=>{
     if(openSeq!==ordersOpenSeq||!ordersWrap._sheetOpen)return;
     if(ordersList)ordersList.textContent='Không tải được danh sách. Đóng và mở lại để thử lại.';
     showSlide(e.message,'err');
-  }finally{if(openSeq===ordersOpenSeq)ordersOpening=false;}
+  }finally{if(openSeq===ordersOpenSeq){ordersOpening=false;if(!ordersActiveTask)setOrdersRefreshBusy(false);}}
+});
+ordersRefreshButton?.addEventListener('click',e=>{
+  e.preventDefault();e.stopPropagation();
+  if(ordersOpening||!ordersSheetVisible()||ordersRefreshButton.disabled)return;
+  if(savingDelivery){requestOrdersRefresh();return;}
+  closeScannerPicker();
+  // Giữ nguyên trang, từ khóa và bộ lọc; tải lại dữ liệu chính và số đơn còn phải giao.
+  void loadOrders({background:ordersLoaded,manual:true});
 });
 statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 ordersScannerFilter?.addEventListener('change',()=>{syncScannerPicker();CURRENT_PAGE=1;loadOrders();});
@@ -2363,9 +2388,15 @@ let ordersLoaded=false,ordersLoadSeq=0,ordersAbort=null,ordersActiveTask=null;
 let ordersRefreshTimer=null,ordersRefreshPending=false;
 const ORDERS_REFRESH_MS=700;
 function ordersSheetVisible(){return !!ordersWrap?._sheetOpen;}
+function setOrdersRefreshBusy(busy){
+  if(!ordersRefreshButton)return;
+  ordersRefreshButton.disabled=busy;
+  ordersRefreshButton.setAttribute('aria-busy',String(busy));
+}
 function cancelOrdersLoad(){
   ++ordersLoadSeq;
   ordersAbort?.abort();ordersAbort=null;ordersActiveTask=null;ordersLoaded=false;
+  setOrdersRefreshBusy(false);
   clearTimeout(ordersSearchTimer);ordersSearchTimer=null;
   clearTimeout(ordersRefreshTimer);ordersRefreshTimer=null;ordersRefreshPending=false;
 }
@@ -2386,12 +2417,14 @@ function loadOrders(options={}){
   ordersAbort?.abort();
   const controller=new AbortController();ordersAbort=controller;
   const seq=++ordersLoadSeq;
+  setOrdersRefreshBusy(!!options.manual);
   const task=runOrdersLoad(seq,controller.signal,!!options.background);
   ordersActiveTask=task;
   task.finally(()=>{
     if(ordersActiveTask!==task)return;
     ordersActiveTask=null;
     if(ordersAbort===controller)ordersAbort=null;
+    setOrdersRefreshBusy(false);
     if(ordersRefreshPending)requestOrdersRefresh();
   });
   return task;
