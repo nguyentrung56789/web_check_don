@@ -631,6 +631,9 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 </style>
 <style>.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}
 .customer-pending-count{color:#b91c1c;font-weight:800;white-space:nowrap}
+#scanCustomerPendingNotice,#detailCustomerPendingNotice{padding:6px 9px;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:13px;font-weight:800;text-align:center;overflow-wrap:anywhere}
+#scanCustomerPendingNotice[hidden],#detailCustomerPendingNotice[hidden]{display:none!important}
+#detailCustomerPendingNotice{flex-shrink:0;margin:0 8px 5px}
 </style>
 <style id="customer-map-popup">
 #customerMapDialog{box-sizing:border-box;width:min(1100px,96vw);height:90dvh;max-height:94dvh;max-width:96vw;margin:auto;padding:8px;background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;overflow:hidden;color-scheme:light}
@@ -817,6 +820,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 
     </div>
     <div id="scanMsg" class="state muted" style="margin-top:6px;" role="status" aria-live="polite" aria-atomic="true"></div>
+    <div id="scanCustomerPendingNotice" role="status" aria-live="polite" hidden></div>
 
     <div class="top search-update-row">
       <input id="q" autocomplete="off" class="grow" placeholder="Nhập mã hóa đơn / mã vận đơn / tên KH…" />
@@ -924,6 +928,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
         <button id="detailClose" type="button">Đóng ✕</button>
       </div>
     </div>
+    <div id="detailCustomerPendingNotice" role="status" aria-live="polite" hidden></div>
     <iframe id="detailFrame" src="" title="Chi tiết đơn"></iframe>
   </div>
 </div>
@@ -975,7 +980,7 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
 <script>
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-window.CHECK_DON_BUILD='2026-12-19-check-don-fast-v1';
+window.CHECK_DON_BUILD='2026-12-19-check-don-fast-v2-admin-non-cod';
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
@@ -1329,6 +1334,8 @@ function openOverlay(url){
   if(heading) heading.textContent = url.startsWith("lich_su_giao_hang.html?") ? "Lịch sử giao hàng" : "Chi tiết đơn giao hàng";
   const ov=document.getElementById('detailOverlay'); const fr=document.getElementById('detailFrame');
   if(!ov||!fr) return;
+  const pendingNotice=document.getElementById('detailCustomerPendingNotice');
+  if(pendingNotice){pendingNotice.hidden=true;pendingNotice.textContent='';}
   ov.style.display='flex'; fr.src=url;
 }
 function closeOverlay(){
@@ -1476,6 +1483,52 @@ function getCurrentNVID(){
 
 // Luồng quét in đơn: độc lập với quyền sửa combo trạng thái thủ công.
 let printScanBusy=false;
+let scanPendingSeq=0,scanPendingAbort=null,scanPendingBannerTimer=null;
+function resetScanPendingNotice(){
+  scanPendingSeq++;
+  scanPendingAbort?.abort();scanPendingAbort=null;
+  clearTimeout(scanPendingBannerTimer);scanPendingBannerTimer=null;
+  for(const id of ['scanCustomerPendingNotice','detailCustomerPendingNotice']){
+    const el=document.getElementById(id);
+    if(el){el.textContent='';el.hidden=true;}
+  }
+  return scanPendingSeq;
+}
+async function showScanPendingNotice(row,seq,detailUrl=null){
+  if(!isPendingNonCodOrder(row)||!String(row.ma_kh??'').trim()||seq!==scanPendingSeq)return;
+  const controller=new AbortController();scanPendingAbort=controller;
+  const kh=String(row.ma_kh).trim();
+  try{
+    const counts=await loadCustomerPendingCounts([{ma_kh:kh}],controller.signal);
+    if(controller.signal.aborted||seq!==scanPendingSeq)return;
+    const count=counts.get(kh);
+    if(!Number.isInteger(count)||count<=1)return;
+    const msg='⚠ Lưu ý: Khách hàng này còn '+count+' đơn chưa giao hàng';
+    const notice=document.getElementById('scanCustomerPendingNotice');
+    if(notice){notice.textContent=msg;notice.hidden=false;}
+    const frame=document.getElementById('detailFrame');
+    if(detailUrl&&frame?.getAttribute('src')===detailUrl){
+      const detailNotice=document.getElementById('detailCustomerPendingNotice');
+      if(detailNotice){detailNotice.textContent=msg;detailNotice.hidden=false;}
+    }else if(!detailUrl){
+      // Giữ thông báo thành công trước, rồi hiện cảnh báo đỏ, không khóa lần quét mới.
+      scanPendingBannerTimer=setTimeout(()=>{
+        if(seq===scanPendingSeq&&!printScanBusy)showSlideBanner(msg,'err');
+      },1800);
+    }
+  }catch(error){
+    if(!controller.signal.aborted&&seq===scanPendingSeq){
+      console.warn('Không tải được số đơn phải giao khi quét:',error);
+      const msg='⚠ Không kiểm tra được số đơn chưa giao của khách hàng';
+      const notice=document.getElementById('scanCustomerPendingNotice');
+      if(notice){notice.textContent=msg;notice.hidden=false;}
+      if(detailUrl&&document.getElementById('detailFrame')?.getAttribute('src')===detailUrl){
+        const detailNotice=document.getElementById('detailCustomerPendingNotice');
+        if(detailNotice){detailNotice.textContent=msg;detailNotice.hidden=false;}
+      }
+    }
+  }finally{if(scanPendingAbort===controller)scanPendingAbort=null;}
+}
 function printScanEligibility(order,kind){
   const cur=order.id_trang_thai;
   if(cur===INTERNAL_STATUS.PRINTED) return 'Đơn đang có trạng thái Đã in (22) nhưng chưa có lịch sử Đã in. Không được mở form xác nhận.';
@@ -1526,6 +1579,7 @@ async function savePrintedByScan(found,kind,scannedCode){
 async function checkAndOpenByScan(code){
   if(printScanBusy){showSlideBanner('Đang xử lý mã trước. Vui lòng đợi kết quả.','err');return;}
   printScanBusy=true;
+  const pendingNoticeSeq=resetScanPendingNotice();
   manualStatusSaving++;
   let changed=false;
   try{
@@ -1536,11 +1590,11 @@ async function checkAndOpenByScan(code){
     if(!code) throw new Error('Thiếu mã cần quét.');
     // Ưu tiên mã hóa đơn. Chỉ fallback nếu không có bản ghi, không fallback khi truy vấn lỗi.
     let kind='ma_hd';
-    let result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
+    let result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,ma_vd,id_trang_thai,ma_kh').eq(kind,code)).limit(2);
     if(result.error) throw result.error;
     if(!result.data?.length&&!urlMatch){
       kind='ma_vd';
-      result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,ma_vd,id_trang_thai').eq(kind,code)).limit(2);
+      result=await restrictStaff(supa.from(TABLE).select('id,ma_hd,ma_vd,id_trang_thai,ma_kh').eq(kind,code)).limit(2);
       if(result.error) throw result.error;
     }
     if(!result.data?.length) throw new Error('Không tìm thấy mã hoặc đơn không thuộc phạm vi được xem: '+code);
@@ -1553,6 +1607,7 @@ async function checkAndOpenByScan(code){
       const message='Đã in: '+saved.ma_hd+' — lưu thành công.';
       setScanMsg('ok',message);
       showSlideBanner('✅ '+message,'ok');
+      void showScanPendingNotice(found,pendingNoticeSeq);
       return;
     }
     // Chỉ mở form ở lần quét mà lịch sử Đã in đã tồn tại từ trước.
@@ -1562,7 +1617,9 @@ async function checkAndOpenByScan(code){
     const message='Đã có lịch sử Đã in: '+saved.ma_hd+' — mở form xác nhận.';
     setScanMsg('ok',message);
     showSlideBanner('✅ '+message,'ok');
-    openOverlay(`check_don_giao_hang.html?${qs.toString()}`);
+    const detailUrl=`check_don_giao_hang.html?${qs.toString()}`;
+    openOverlay(detailUrl);
+    void showScanPendingNotice(found,pendingNoticeSeq,detailUrl);
   }catch(err){
     const message=String(err?.message||err);
     showSlideBanner('❌ '+message,'err');
@@ -1646,7 +1703,7 @@ function applyStatusColor(el,val){
 }
 
 function canEditOrderStatus(){
-  return STAFF_PERMISSION_READY === true && STAFF_CAN_MANAGE_ORDERS === true;
+  return STAFF_PERMISSION_READY === true && STAFF_IS_ADMIN === true;
 }
 let manualStatusSaving = 0;
 
@@ -1673,7 +1730,7 @@ function renderStatusCell(ma, val){
       class="status-row-select" style="${colorStyle}"
       data-ma="${esc(ma)}"
       data-old-status="${esc(raw)}"
-      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin hoặc Thu ngân được cập nhật trạng thái'}"
+      title="${editable?'Bấm để đổi trạng thái':'Chỉ Admin được cập nhật trạng thái'}"
       ${editable?'':'disabled data-admin-locked="true"'}
     >${options}</select>
   `;
@@ -1681,9 +1738,9 @@ function renderStatusCell(ma, val){
 
 // UPDATE và INSERT trực tiếp vào table; không gọi RPC.
 async function saveStatusWithHistory(ma_hd, newStatus){
-  invalidateOrderHistory();
   // Chặn thay đổi trạng thái thủ công, kể cả khi gọi trực tiếp hàm.
-  if(!canEditOrderStatus()) throw new Error('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.');
+  if(!canEditOrderStatus()) throw new Error('Chỉ Admin được cập nhật trạng thái thủ công.');
+  invalidateOrderHistory();
   const ma_nv = getCurrentNVID();
   if (!ma_nv) throw new Error('Thiếu mã nhân viên đăng nhập. Vui lòng đăng nhập lại.');
   const code = statusId(newStatus);
@@ -1754,7 +1811,7 @@ async function updateOrderStatusFromDropdown(selectEl){
     selectEl.disabled = true;
     selectEl.dataset.adminLocked = 'true';
     applyStatusColor(selectEl,oldStatus);
-    showSlideBanner('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.', 'err');
+    showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err');
     return;
   }
 
@@ -1805,7 +1862,7 @@ async function updateOrderStatusFromDropdown(selectEl){
  * - ẩn nút "Đã giao"
  */
 async function markDaGiao(ma_hd, btnEl){
-  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin hoặc Thu ngân được cập nhật trạng thái thủ công.', 'err'); return; }
+  if(!canEditOrderStatus()){ showSlideBanner('Chỉ Admin được cập nhật trạng thái thủ công.', 'err'); return; }
   if (!supa){ showSlideBanner('❌ Supabase chưa khởi tạo', 'err'); return; }
   const nv_id = getCurrentNVID();
   if (!nv_id){ showSlideBanner('⚠️ Thiếu mã NV đăng nhập (ma_nv)', 'err'); return; }
@@ -2142,16 +2199,18 @@ let FILTER_NV = '';
 let FILTER_NV_QUET = '';
 let FILTER_LOAI_DON = '';
 let STAFF_PERMISSION_READY = false;
-let STAFF_CAN_MANAGE_ORDERS = false;
+let STAFF_CAN_MANAGE_ORDERS = false; // quyền xem toàn bộ: Admin/Thu ngân
+let STAFF_IS_ADMIN = false; // chỉ Admin được sửa trạng thái thủ công
 let STAFF_OWN_ID = '';
 let STAFF_OWN_NAME = '';
 
-// Quyền quản lý riêng trang kiểm tra đơn: Admin hoặc Thu ngân có quyền checkdon.
+// Tách quyền xem toàn bộ (Admin/Thu ngân) khỏi quyền sửa trạng thái (chỉ Admin).
 async function initStaffPermission(loginUser){
   const sel=document.getElementById('filterNhanVien');
   sel.disabled=true;
   STAFF_PERMISSION_READY=false;
   STAFF_CAN_MANAGE_ORDERS=false;
+  STAFF_IS_ADMIN=false;
   STAFF_OWN_ID=''; FILTER_NV='';
   const maNv=String(loginUser?.ma_nv ?? getCurrentNVID()).trim();
   if(!maNv) throw new Error('Không xác định được mã nhân viên đăng nhập.');
@@ -2173,7 +2232,8 @@ async function initStaffPermission(loginUser){
     const adminRows=rows.filter(p=>p.id_chucnang==='admin' && p.duong_dan==='main.html');
     const cashierRows=rows.filter(p=>p.id_chucnang==='checkdon' && p.duong_dan==='kiemtradonhang.html');
     const isAdmin=adminRows.length===1 && adminRows[0].duoc_xem===true;
-    const isCashier=cashierRows.length===1 && vnFold(cashierRows[0].ten_vai_tro)==='thu ngan' && cashierRows[0].duoc_xem===true && cashierRows[0].duoc_sua===true;
+    const isCashier=cashierRows.length===1 && vnFold(cashierRows[0].ten_vai_tro)==='thu ngan' && cashierRows[0].duoc_xem===true;
+    STAFF_IS_ADMIN=isAdmin;
     STAFF_CAN_MANAGE_ORDERS=isAdmin || isCashier;
   }catch(error){console.warn('Không đọc được quyền Admin/Thu ngân; chỉ xem dữ liệu cá nhân.',error);}
   if(!STAFF_CAN_MANAGE_ORDERS && !/^\d+$/.test(STAFF_OWN_ID)) throw new Error('Nhân viên chưa có id_nv KiotViet hợp lệ.');
@@ -2188,26 +2248,33 @@ function restrictStaff(query){
   return STAFF_CAN_MANAGE_ORDERS?query:query.eq('id_nv',STAFF_OWN_ID);
 }
 function effectiveSellerId(){return STAFF_CAN_MANAGE_ORDERS?FILTER_NV:STAFF_OWN_ID;}
-// Đếm số hóa đơn phải giao trực tiếp theo trạng thái HIỆN TẠI của don_hang.
-// Đồng nhất màn hình giao hàng: NULL hoặc khác 18, không dùng lịch sử.
-// Không giới hạn bởi bộ lọc ngày/trạng thái/nhân viên; vẫn tuân thủ quyền xem của tài khoản.
+// Đồng nhất app_giao_hang: không COD = mã vận đơn NULL hoặc đúng chuỗi rỗng.
+// Chỉ tính trạng thái hiện tại NULL hoặc khác Giao thành công (3,18), không đếm trùng ma_hd.
+// Tổng theo mã khách hàng, không phụ thuộc bộ lọc ngày, nhân viên hoặc trạng thái đang xem.
+// Quyền xem danh sách/đơn vẫn qua restrictStaff; chỉ số tổng theo khách là độc lập.
+const NON_COD_FILTER='ma_vd.is.null,ma_vd.eq.""';
+const isNonCodOrder=row=>row?.ma_vd===null||row?.ma_vd==='';
+const isDeliveredOrder=row=>['3','18'].includes(String(row?.id_trang_thai??'').trim());
+const isPendingNonCodOrder=row=>isNonCodOrder(row)&&!isDeliveredOrder(row);
+const showPendingCount=(row,count)=>isPendingNonCodOrder(row)&&Number.isInteger(count)&&count>1;
 let customerPendingCounts=new Map();
 async function loadCustomerPendingCounts(rows,signal){
+  if(!STAFF_PERMISSION_READY)throw new Error('Chưa xác định quyền nhân viên.');
   const codes=[...new Set(rows.map(r=>String(r.ma_kh??'').trim()).filter(Boolean))];
   const counts=new Map();
   async function readBatch(batch){
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-      let q=restrictStaff(supa.from(TABLE).select('id,ma_kh,ma_hd,id_trang_thai'))
-        .in('ma_kh',batch).or('id_trang_thai.is.null,id_trang_thai.neq.18')
+      let q=supa.from(TABLE).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
+        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       if(signal)q=q.abortSignal(signal);
       const {data,error}=await q;
       if(error)throw error;
       for(const r of data||[]){
         const ma=String(r.ma_hd??'').trim();
-        if(ma&&String(r.id_trang_thai??'').trim()!=='18')
+        if(ma&&isPendingNonCodOrder(r))
           grouped.get(String(r.ma_kh??'').trim())?.add(ma);
       }
       if((data||[]).length<500)break;
@@ -2222,7 +2289,7 @@ async function loadCustomerPendingCounts(rows,signal){
 function renderCustomerName(r){
   const kh=String(r.ma_kh??'').trim();
   const count=customerPendingCounts.get(kh);
-  return (Number.isInteger(count)?`<span class="customer-pending-count" title="Số đơn phải giao của khách hàng">(${count} đơn)</span> `:'')+esc(r.ten_kh||'');
+  return (showPendingCount(r,count)?`<span class="customer-pending-count" title="Số đơn phải giao của khách hàng">(${count} đơn)</span> `:'')+esc(r.ten_kh||'');
 }
 // Chỉ cập nhật badge, không dựng lại cả bảng hoặc làm mất focus/đơn đã chọn.
 const customerCountRefreshSeq=new Map();
@@ -2233,7 +2300,7 @@ function paintCustomerPendingCounts(keys){
     const cell=tr.querySelector('[data-cell="ten_kh"]');if(!cell)return;
     const count=customerPendingCounts.get(kh);
     let badge=cell.querySelector('.customer-pending-count');
-    if(!Number.isInteger(count)){
+    if(tr.dataset.pendingEligible!=='1'||!Number.isInteger(count)||count<=1){
       if(badge){const gap=badge.nextSibling;if(gap?.nodeType===3&&gap.textContent===' ')gap.remove();badge.remove();}
       return;
     }
@@ -2264,6 +2331,9 @@ async function hydrateCustomerPendingCounts(rows,version,signal){
 async function refreshCustomerPendingCount(r){
   const kh=String(r?.ma_kh??'').trim();
   if(!kh)return;
+  // Không gọi thêm truy vấn nếu không có dòng không COD/chưa giao nào của KH đang hiển thị.
+  const eligible=[...document.querySelectorAll('#tbody tr[data-pending-eligible="1"]')].some(tr=>tr.dataset.kh===kh);
+  if(!eligible){customerPendingCounts.delete(kh);return;}
   const version=reloadVersion;
   const seq=(customerCountRefreshSeq.get(kh)||0)+1;
   customerCountRefreshSeq.set(kh,seq);
@@ -2408,7 +2478,7 @@ async function fetchFilteredOrderPage(searchText,mode,delivered,printed,printedO
 // Phân loại COD theo mã vận đơn (ma_vd), không theo cờ don_hang.
 function applyOrderTypeFilter(query, type){
   if(type==='cod') return query.not('ma_vd','is',null).neq('ma_vd','');
-  if(type==='noncod') return query.or('ma_vd.is.null,ma_vd.eq.');
+  if(type==='noncod') return query.or(NON_COD_FILTER);
   return query;
 }
 const SELLER_NAMES = new Map();
@@ -2572,7 +2642,7 @@ function renderOrderTable(tb,data,rFrom,printedOnly){
     const ma = esc(maRaw);
 
     return `
-      <tr data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}" data-seller="${esc(r.id_nv??'')}"
+      <tr data-ma="${ma}" data-kh="${esc(r.ma_kh||'')}" data-seller="${esc(r.id_nv??'')}" data-pending-eligible="${isPendingNonCodOrder(r)?'1':'0'}"
           data-xacnhan="${esc(getScannerName(r))}"
           data-dong="${esc(r.nv_dong_hang||'')}"
           data-prepdate="${esc(r.ngay_chuan_bi_don||'')}"
@@ -2671,13 +2741,14 @@ async function reload({silent=false,reuseHistory=false}={}){
     setTotalCount(count);
     if(rFrom>=count&&count>0)return reload({silent,reuseHistory:true});
     // Hiển thị dữ liệu chính ngay; số đơn của khách hàng được gắn sau bằng truy vấn nền.
-    const visibleKeys=new Set(data.map(r=>String(r.ma_kh??'').trim()).filter(Boolean));
+    const eligibleRows=data.filter(isPendingNonCodOrder);
+    const visibleKeys=new Set(eligibleRows.map(r=>String(r.ma_kh??'').trim()).filter(Boolean));
     customerPendingCounts=silent?new Map([...customerPendingCounts].filter(([k])=>visibleKeys.has(k))):new Map();
     customerCountRefreshSeq.clear();
     renderOrderTable(tb,data,rFrom,printedOnly);
     setState(true,'sẵn sàng');
     if(!silent)showRefreshSuccess(version);
-    if(data.length)void hydrateCustomerPendingCounts(data,version,controller.signal);
+    if(eligibleRows.length)void hydrateCustomerPendingCounts(eligibleRows,version,controller.signal);
   }catch(err){
     if(!isCurrent())return;
     setState(false,'lỗi');
@@ -2925,6 +2996,7 @@ async function init(loginUser){
     if (cTen)     cTen.innerHTML     = renderCustomerName(r);
     tr.dataset.kh=String(r.ma_kh??'').trim();
     tr.dataset.seller=String(r.id_nv??'');
+    tr.dataset.pendingEligible=isPendingNonCodOrder(r)?'1':'0';
     void refreshCustomerPendingCount(r);
     if (cTien)    cTien.textContent  = (r.tong_tien!=null ? Number(r.tong_tien).toLocaleString('vi-VN') : '');
     if (cTT)      cTT.innerHTML      = renderStatusCell(r.ma_hd, r.id_trang_thai);
