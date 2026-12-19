@@ -716,7 +716,7 @@ function scannerSearchKey(value){
     .toLowerCase().replace(/đ/g,'d').trim().replace(/\s+/g,' ');
 }
 function scannerPickerAllowed(){
-  if(!ordersScannerScope?.admin||ordersScannerFilter.disabled)return false;
+  if(!ordersScannerScope||ordersScannerFilter.disabled)return false;
   try{return currentEmployee()===ordersScannerScope.maNv;}catch{return false;}
 }
 function closeScannerPicker(restoreFocus=false){
@@ -791,7 +791,7 @@ function setOrdersFilterCount(total=null,pending=false){
     option.label=base+suffix;
   }
 }
-// Chỉ cache danh mục người quét; vai trò và nhân viên vẫn xác minh khi mở form.
+// Chỉ cache danh mục người quét; nhân viên đang đăng nhập vẫn được xác minh khi mở form.
 let scannerCatalogCache=null,scannerCatalogTask=null;
 const SCANNER_CATALOG_TTL_MS=300000;
 async function getScannerCatalog(maNv){
@@ -829,7 +829,7 @@ async function populateScannerOptions(scope){
     if(ordersScannerScope!==scope)return;
     scope.catalogStarted=false;
     console.warn('Không tải được danh mục người quét:',error);
-    // Admin vẫn xem được tất cả đơn, danh mục có thể nạp lại bằng cách mở form.
+    // Mọi tài khoản đang hoạt động vẫn xem được tất cả đơn; danh mục có thể nạp lại.
     if(ordersWrap?.style.display==='block')showSlide('CHƯA TẢI ĐƯỢC DANH SÁCH NGƯỜI QUÉT — BẤM LÀM MỚI ĐỂ THỬ LẠI','warn');
   }
 }
@@ -842,23 +842,17 @@ async function prepareOrdersScanner(reset=false){
   ordersScannerFilter.hidden=true;ordersScannerFilter.disabled=true;ordersScannerName.hidden=true;syncScannerPicker();
   const task=(async()=>{
     await supabaseReady;
-    const [staffResult,permissionResult]=await Promise.all([
-      supa.from('kv_nhan_vien').select('ma_nv,id_nv,ten_nv').eq('ma_nv',maNv).eq('hoat_dong',true).limit(2),
-      supa.from('sql_phan_quyen_nhan_vien').select('duoc_xem').eq('ma_nv',maNv).eq('id_chucnang','admin').eq('duong_dan','main.html')
-    ]);
-    const {data:staff,error:staffError}=staffResult;
+    const {data:staff,error:staffError}=await supa.from('kv_nhan_vien')
+      .select('ma_nv,id_nv').eq('ma_nv',maNv).eq('hoat_dong',true).limit(2);
     if(staffError)throw staffError;
     if(staff?.length!==1)throw new Error('Không xác định được nhân viên đang hoạt động.');
-    const ownId=safeTrim(staff[0].id_nv),ownName=safeTrim(staff[0].ten_nv)||maNv;
-    const {data:permissions,error:permissionError}=permissionResult;
-    const admin=!permissionError&&permissions?.length===1&&permissions[0].duoc_xem===true;
-    if(permissionError)console.warn('Không đọc được quyền Admin; giới hạn theo người quét.',permissionError);
-    if(!admin&&!ownId)throw new Error('Nhân viên chưa có id_nv để lọc người quét.');
+    // Giữ ownId chỉ để kiểm tra quyền xác nhận giao thành công, không dùng để giới hạn bộ lọc xem.
+    const ownId=safeTrim(staff[0].id_nv);
     if(currentEmployee()!==maNv)throw new Error('Tài khoản đã thay đổi, mở lại danh sách.');
-    const scope={maNv,ownId,admin,allowed:new Set()};
+    const scope={maNv,ownId,allowed:new Set()};
     ordersScannerScope=scope;
-    if(admin&&scannerCatalogCache?.maNv===maNv&&Date.now()-scannerCatalogCache.at<SCANNER_CATALOG_TTL_MS){scope.catalogStarted=true;void populateScannerOptions(scope);}
-    else if(!admin){ordersScannerName.textContent='🔒 '+ownName;ordersScannerName.title='Chỉ xem đơn do '+ownName+' quét';ordersScannerName.hidden=false;}
+    ordersScannerFilter.hidden=false;ordersScannerFilter.disabled=false;
+    if(scannerCatalogCache?.maNv===maNv&&Date.now()-scannerCatalogCache.at<SCANNER_CATALOG_TTL_MS){scope.catalogStarted=true;void populateScannerOptions(scope);}
     syncScannerPicker();return scope;
   })();
   ordersScannerInit=task;
@@ -878,9 +872,8 @@ function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:`(${NON_COD_FILTER})`};
   if(status && !Object.prototype.hasOwnProperty.call(SHORT_ORDER_STATUS,status))throw new Error('Trạng thái lọc không hợp lệ.');
   if(status)params.id_trang_thai=`eq.${status}`;
-  const scanner=scope.admin?safeTrim(selected):scope.ownId;
-  if(scope.admin&&scanner&&!scope.allowed.has(scanner))throw new Error('Người quét không hợp lệ.');
-  if(!scope.admin&&!scanner)throw new Error('Thiếu mã người quét.');
+  const scanner=safeTrim(selected);
+  if(scanner&&!scope.allowed.has(scanner))throw new Error('Người quét không hợp lệ.');
   if(scanner){
     params.id_nhan_vien=`eq.${scanner}`;
     // Chỉ gắn người quét khi bản ghi lịch sử tương ứng với trạng thái hiện tại.
@@ -894,7 +887,7 @@ function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   const pattern=orderSearchPattern(search);
   if(pattern){
     const searchOr=`or(ma_hd.ilike.${pattern},ten_kh.ilike.${pattern})`;
-    // Giữ nguyên điều kiện AND về quyền người quét khi lọc Tất cả trạng thái.
+    // Giữ nguyên điều kiện AND về người quét được chọn khi lọc Tất cả trạng thái.
     params.and=params.and?`(${params.and.slice(1,-1)},${searchOr})`:`(${searchOr})`;
   }
   const range=activeInvoiceRange();
@@ -1103,7 +1096,7 @@ async function runOrdersLoad(seq,signal,background){
     PAGING.prev.disabled=CURRENT_PAGE<=1;
     PAGING.next.disabled=CURRENT_PAGE>=TOTAL_PAGES;
     // Để truy vấn danh mục lịch sử không cạnh tranh với lần tải trang đầu.
-    if(scope.admin&&!scope.catalogStarted){scope.catalogStarted=true;void populateScannerOptions(scope);}
+    if(!scope.catalogStarted){scope.catalogStarted=true;void populateScannerOptions(scope);}
     // Dữ liệu chính hiển thị ngay. Dữ liệu phụ tải song song, không chặn lần mở form.
     // Lượt nền giữ DOM hiện tại đến khi có bộ dữ liệu mới đầy đủ, tránh mất icon bản đồ và số đếm.
     if(!background)renderOrders(rows,new Map(),new Map(),new Map(),false);
@@ -1352,32 +1345,23 @@ void startDeliveryPage();
   const el=id=>document.getElementById(id);
   const dialog=el('deliveryPendingDialog'),table=el('deliveryPendingTable'),body=el('deliveryPendingBody'),notice=el('deliveryPendingMessage'),content=el('deliveryPendingContent'),closeButton=el('deliveryPendingClose');
   let request=null,seq=0,lastButton=null;
-  // Chỉ tải khi bấm badge. Admin được xem toàn bộ đơn của khách;
-  // nhân viên vẫn dùng phạm vi người quét hiện hành của danh sách giao hàng.
+  // Chỉ tải khi bấm badge. Mọi tài khoản đã xác minh xem toàn bộ đơn chưa giao của khách.
   async function readPendingCustomer(maKh,scope,signal){
     if(!scope||currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi, vui lòng mở lại danh sách.');
     const conditions=['or('+NON_COD_FILTER+')','or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18))'];
-    const scopedIds=[...statusCatalog.keys()].filter(id=>/^\d+$/.test(id)&&!['3','18'].includes(id));
-    if(!scope.admin){
-      if(!scope.ownId)throw new Error('Chưa xác định người quét.');
-      if(!scopedIds.length)return [];
-      conditions.push('or('+scopedIds.map(id=>'and(id_trang_thai.eq.'+id+',id_trang_thai_giao_hang.eq.'+id+')').join(',')+')');
-    }
-    const tableName=scope.admin?TABLE_DON:ORDERS_READ_VIEW;
-    const columns='id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai'+(scope.admin?'':',ten_nv,id_nhan_vien,id_trang_thai_giao_hang');
+    const tableName=TABLE_DON;
+    const columns='id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai';
     const unique=new Map();
     for(let offset=0;;offset+=500){
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
       if(currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi.');
       let q=supa.from(tableName).select(columns).eq('ma_kh',maKh);
-      if(!scope.admin)q=q.eq('id_nhan_vien',scope.ownId);
       q=q.or('and('+conditions.join(',')+')').order('ma_hd',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499).abortSignal(signal);
       const {data,error}=await q;
       if(error)throw error;
       for(const row of data||[]){
         const ma=safeTrim(row.ma_hd);
-        const allowed=scope.admin||(safeTrim(row.id_nhan_vien)===scope.ownId&&scopedIds.includes(safeTrim(row.id_trang_thai))&&safeTrim(row.id_trang_thai)===safeTrim(row.id_trang_thai_giao_hang));
-        if(allowed&&ma&&safeTrim(row.ma_kh)===maKh&&isNonCodOrder(row)&&!isDeliveredOrder(row)&&!unique.has(ma))unique.set(ma,row);
+        if(ma&&safeTrim(row.ma_kh)===maKh&&isNonCodOrder(row)&&!isDeliveredOrder(row)&&!unique.has(ma))unique.set(ma,row);
       }
       if((data||[]).length<500)break;
     }
@@ -1413,7 +1397,6 @@ void startDeliveryPage();
     if(!maKh||!scope||!supa)return;
     try{if(currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi. Vui lòng mở lại danh sách.');}
     catch(e){showSlide(e.message,'err');return;}
-    const shownCount=Number(button.dataset.pendingCount)||0;
     lastButton=button;request?.abort();const controller=new AbortController();request=controller;
     const version=++seq,current=()=>version===seq&&!controller.signal.aborted&&dialog.open;
     body.replaceChildren();table.hidden=true;notice.textContent='Đang tải các đơn chưa giao…';content.setAttribute('aria-busy','true');
@@ -1426,12 +1409,11 @@ void startDeliveryPage();
       if(!current()||currentEmployee()!==scope.maNv)return;
       const name=safeTrim(rows[0]?.ten_kh);
       el('deliveryPendingTitle').textContent=(name?name+' — ':'')+rows.length+' đơn chưa giao';
-      const scopeNote=!scope.admin&&shownCount>rows.length?'Hiển thị các đơn thuộc quyền xem của bạn.':'';
-      notice.textContent=rows.length?scopeNote:(scopeNote||'Không còn đơn không COD chưa giao trong phạm vi được xem.');
+      notice.textContent=rows.length?'':'Không còn đơn không COD chưa giao.';
       const names=sellerNamesFromRows(rows);renderPendingRows(rows,names);content.setAttribute('aria-busy','false');
       if(!rows.length)return;
       try{await loadPendingSellerNames(rows,names,controller.signal);if(current()&&currentEmployee()===scope.maNv)renderPendingRows(rows,names);}
-      catch(error){if(current()){console.warn('Không đọc được người bán:',error);notice.textContent=[scopeNote,'Một số người bán đang hiển thị theo mã nhân viên.'].filter(Boolean).join(' ');}}
+      catch(error){if(current()){console.warn('Không đọc được người bán:',error);notice.textContent='Một số người bán đang hiển thị theo mã nhân viên.';}}
     }catch(error){
       if(!current())return;
       console.warn('Không tải được đơn chưa giao:',error);notice.textContent='Không tải được danh sách. Đóng popup rồi bấm lại để thử.';
