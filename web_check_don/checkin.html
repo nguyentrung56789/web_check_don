@@ -642,7 +642,7 @@ canvas{
         type="button"
         style="flex-basis:100%;padding:13px 12px;font-size:15px"
       >
-        📍 Gửi vị trí kèm ảnh
+        📍 Lưu vị trí check-in
       </button>
 
       <button
@@ -710,12 +710,8 @@ const TARGET_H = 1600;
 const TABLE_CUSTOMER =
   'nv_checkin_khach_hang';
 
-/*
-  Webhook giao hàng thành công
-  Giống checkin.js gốc
-*/
-const WEBHOOK_URL =
-  'https://dhsybbqoe.datadex.vn/webhook/hoadon';
+// Check-in giao hàng được lưu trực tiếp bằng RPC Supabase.
+const DELIVERY_CHECKIN_RPC = 'save_delivery_checkin_direct';
 
 
 /*
@@ -4287,61 +4283,60 @@ let sendingCheckinPayload = false;
 
 
 /*
-  Gửi payload chung tới webhook giao hàng thành công.
+  Lưu vị trí và lượt check-in trực tiếp vào Supabase.
+  Trạng thái giao thành công (18) đã được app_giao_hang ghi trước khi mở form.
 */
-async function postCheckinPayload(payload){
-
-  const response =
-    await fetch(
-      WEBHOOK_URL,
-      {
-        method:'POST',
-
-        headers:{
-          'Content-Type':
-            'application/json'
-        },
-
-        body:
-          JSON.stringify(
-            payload
-          )
-      }
-    );
-
-
-  if(!response.ok){
-
-    let detail = '';
-
-    try{
-      detail =
-        await response.text();
-    }catch{}
-
-
-    throw new Error(
-      `HTTP ${response.status}` +
-      (
-        detail
-          ? ` - ${detail}`
-          : ''
-      )
-    );
-
+async function saveDeliveryCheckinDirect(payload){
+  const maHd = cleanString(payload.ma_hd);
+  const maKh = cleanString(payload.ma_kh);
+  const maNv = cleanString(payload.ma_nv);
+  if(!maHd || !maKh || !maNv) throw new Error('Thiếu mã hóa đơn, khách hàng hoặc nhân viên');
+  if(maHd !== cleanString(MA_HD) || maNv !== cleanString(MA_NV)){
+    throw new Error('Mã hóa đơn hoặc nhân viên không khớp. Vui lòng mở lại check-in.');
+  }
+  const lat = Number(payload.lat);
+  const lng = Number(payload.lng);
+  if(payload.lat == null || payload.lng == null || !Number.isFinite(lat) ||
+     !Number.isFinite(lng) || Math.abs(lat)>90 || Math.abs(lng)>180){
+    throw new Error('Tọa độ check-in không hợp lệ');
   }
 
-
-  return response;
+  const {url,key} = await resolveSupabaseConfig();
+  const response = await fetch(
+    `${url}/rest/v1/rpc/${DELIVERY_CHECKIN_RPC}`,
+    {
+      method:'POST',
+      headers:{
+        apikey:key,
+        Authorization:`Bearer ${key}`,
+        'Content-Type':'application/json',
+        Accept:'application/json'
+      },
+      body:JSON.stringify({
+        p_ma_hd:maHd,
+        p_ma_kh:maKh,
+        p_ma_nv:maNv,
+        p_lat:lat,
+        p_lng:lng,
+        p_loaivitri:payload.loaivitri
+      })
+    }
+  );
+  const result = await response.json().catch(()=>null);
+  if(!response.ok){
+    throw new Error(result?.message || `Supabase HTTP ${response.status}`);
+  }
+  if(!result?.saved){
+    throw new Error('Supabase chưa xác nhận lưu check-in');
+  }
+  return result;
 }
-
 
 /*
   BẤM "CHỌN KHÁCH"
 
   → lấy vị trí lat/lng của CHÍNH KHÁCH ĐÓ trong table
-  → action giống gửi vị trí: giaohangthanhcong
-  → gửi kèm ảnh vừa chụp.
+  → lưu trực tiếp vị trí khách và lượt check-in vào Supabase.
 */
 async function sendSelectedCustomerWithImage(customer){
 
@@ -4541,13 +4536,13 @@ async function sendSelectedCustomerWithImage(customer){
 
   try{
 
-    await postCheckinPayload(
+    await saveDeliveryCheckinDirect(
       payload
     );
 
 
     toast(
-      `✅ Đã gửi ${customer.ten_kh || customer.ma_kh || 'khách hàng'}`,
+      `✅ Đã lưu check-in ${customer.ten_kh || customer.ma_kh || 'khách hàng'}`,
       'ok',
       1800
     );
@@ -4814,7 +4809,7 @@ async function sendImageWithGPSNow(){
 
 
   toast(
-    'Đang gửi vị trí kèm ảnh...',
+    'Đang lưu vị trí check-in...',
     'info',
     1800
   );
@@ -4822,13 +4817,13 @@ async function sendImageWithGPSNow(){
 
   try{
 
-    await postCheckinPayload(
+    await saveDeliveryCheckinDirect(
       payload
     );
 
 
     toast(
-      '✅ Gửi thành công (kèm vị trí)',
+      '✅ Đã lưu vị trí check-in',
       'ok',
       1800
     );
@@ -4914,7 +4909,7 @@ async function sendImageWithGPSNow(){
   }catch(error){
 
     console.error(
-      '[CHECKIN] Gửi vị trí + ảnh lỗi:',
+      '[CHECKIN] Lưu vị trí lỗi:',
       error
     );
 
@@ -4941,7 +4936,7 @@ async function sendImageWithGPSNow(){
         false;
 
       btnSendImageWithGPS.textContent =
-        '📍 Gửi vị trí kèm ảnh';
+        '📍 Lưu vị trí check-in';
 
     }
 
