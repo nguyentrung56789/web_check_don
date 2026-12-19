@@ -668,6 +668,10 @@ button,.btn-action{font-size:12px;padding:7px 10px;border-radius:8px}
 #btnSelectedOnly[aria-pressed="true"]{background:#2dd4bf;color:#07142a}
 #btnPackingOnly[aria-pressed="true"]{background:#166534;color:#fff;border-color:#22c55e}
 #selectionCount{font-size:11px;color:var(--muted)}
+#unpackedOrderNotice{color:#ff6b6b;font-size:12px;font-weight:800;white-space:nowrap;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+#unpackedOrderNotice:hover{color:#ff9a9a}
+#unpackedOrderNotice:focus-visible{outline:2px solid #ff6b6b;outline-offset:3px;border-radius:2px}
+#unpackedOrderNotice[hidden]{display:none!important}
 #orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
 #orderHeader[hidden]{display:none!important}
 .order-check,#selectPage,#selectPageMobile{width:16px;height:16px;margin:0;padding:0;accent-color:#2dd4bf;cursor:pointer;vertical-align:middle}
@@ -909,6 +913,7 @@ button.customer-pending-count:focus-visible{outline:2px solid #f87171;outline-of
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Chuyển đóng hàng</button>
       <button id="btnPackingScan" type="button">Quét đóng hàng</button>
+      <a id="unpackedOrderNotice" href="./don_dong_hang.html" target="_blank" rel="noopener" aria-live="polite" title="Mở danh sách đơn chưa đóng" hidden></a>
       <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
     <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
@@ -1063,7 +1068,7 @@ button.customer-pending-count:focus-visible{outline:2px solid #f87171;outline-of
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
 <script>
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-window.CHECK_DON_BUILD='2026-12-19-check-don-v7-packing-printed-history';
+window.CHECK_DON_BUILD='2026-12-19-check-don-v8-unpacked-order-link';
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
@@ -2712,6 +2717,27 @@ function missingFastView(error){
 }
 let reloadVersion = 0;
 let reloadController = null;
+// Đồng nhất số đếm với don_dong_hang.html, không phụ thuộc bộ lọc đang xem.
+const UNPACKED_ORDER_STATUS_FILTER = 'id_trang_thai.is.null,id_trang_thai.eq.""';
+async function refreshUnpackedOrderNotice(version,signal){
+  const el=document.getElementById('unpackedOrderNotice');
+  if(!el||!supa||!STAFF_PERMISSION_READY)return;
+  const isCurrent=()=>version===reloadVersion&&!signal.aborted;
+  try{
+    const {count,error}=await supa.from(READ_VIEW)
+      .select('id',{count:'exact',head:true})
+      .eq('don_dong_hang',true).or(UNPACKED_ORDER_STATUS_FILTER).abortSignal(signal);
+    if(!isCurrent())return;
+    if(error||!Number.isInteger(count)||count<0)throw error||new Error('Không có số đếm hợp lệ');
+    el.textContent=count>0?`Còn ${count.toLocaleString('vi-VN')} đơn chưa đóng`:'';
+    el.hidden=count===0;
+  }catch(error){
+    if(!isCurrent())return;
+    // Không hiển thị số cũ hoặc thông báo giả bằng 0 khi truy vấn thất bại.
+    el.textContent='';el.hidden=true;
+    console.warn('Không đếm được đơn chưa đóng:',error);
+  }
+}
 let searchReloadTimer = null;
 let refreshSuccessTimer = null;
 function queueOrderSearch(e){
@@ -2793,6 +2819,8 @@ async function reload({silent=false,reuseHistory=false}={}){
     if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
     setPagerBusy(false);return;
   }
+  // Truy vấn HEAD chạy nền và được làm mới theo cả lượt lọc lẫn Realtime.
+  void refreshUnpackedOrderNotice(version,controller.signal);
   setPagerBusy(true);
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
   if(!silent)setState(true,'đang lọc…');
