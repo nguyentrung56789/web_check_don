@@ -753,7 +753,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v1';
+window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v2-sheet-first';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1214,6 +1214,8 @@ let currentStream=null,last='',scanLock=false,noScanTimer=null;
 let scanTimer=null,cameraGeneration=0,cameraStarting=false,cameraWanted=false;
 let focusCaps={},cameraControlQueue=Promise.resolve(),torchOn=false;
 const cameraBlocks=new Set();
+let deferredCameraStop=null;
+const SHEET_CAMERA_STOP_MS=300;
 function vibrate(p){try{navigator.vibrate?p=navigator.vibrate(p):camCard?.classList.add('flash'),setTimeout(()=>camCard?.classList.remove('flash'),400);}catch{camCard?.classList.add('flash');setTimeout(()=>camCard?.classList.remove('flash'),400);}}
 function setInfo(type,t){
   // Dùng ô trạng thái dưới camera, không tạo dòng thông báo phía trên.
@@ -1237,6 +1239,7 @@ function startNoScanTimer(){
 }
 function stopTracks(stream){try{stream?.getTracks().forEach(t=>t.stop());}catch{}}
 function sleepCamera(keepWanted=false,message='⏸ Camera đã tắt do không có mã trong 60s.'){
+  clearTimeout(deferredCameraStop);deferredCameraStop=null;
   if(!keepWanted)cameraWanted=false;
   cameraGeneration++;
   clearTimeout(scanTimer);clearTimeout(noScanTimer);scanTimer=noScanTimer=null;
@@ -1317,6 +1320,7 @@ function runScanLoop(generation){
   let misses=0,lastFrame=-1,frameSize='',unexpected=0;
   const tick=()=>{
     if(generation!==cameraGeneration)return;
+    if(cameraBlocks.size)return; // Biểu mẫu đã chặn quét; chờ tắt camera sau animation.
     if(!cameraAllowed()||!hasLiveCamera()){sleepCamera(true,'');return;}
     if(scanLock||savingDelivery||video.readyState<2||!video.videoWidth||!video.videoHeight||video.currentTime===lastFrame){scanTimer=setTimeout(tick,70);return;}
     lastFrame=video.currentTime;
@@ -1349,7 +1353,7 @@ async function startReader(stream,generation){
   cameraControlQueue=tuneFocus(track);
   track.addEventListener('ended',()=>{if(generation===cameraGeneration){sleepCamera(false,'');setInfo('err','Camera đã ngắt. Nhấn Bật camera để mở lại.');}},{once:true});
   try{localStorage.setItem('cam_ok','1');}catch{}
-  setInfo('','');startNoScanTimer();runScanLoop(generation);
+  setInfo('','');if(cameraAllowed()){startNoScanTimer();runScanLoop(generation);}
 }
 
 /* ==== Âm báo phân biệt nhận mã và kết quả xử lý; không chờ âm thanh ==== */
@@ -1481,14 +1485,37 @@ async function activateCamera(auto=false){
     if(generation!==cameraGeneration&&cameraWanted&&cameraAllowed())void activateCamera(true);
   }
 }
-function pauseCameraFor(reason){
+function pauseCameraFor(reason,deferForSheet=false){
   if(cameraBlocks.has(reason))return;
   cameraBlocks.add(reason);
-  if(hasLiveCamera()||cameraStarting)sleepCamera(true,'');
+  // Ngừng giải mã NGAY để không nhận thêm mã khi form đang mở.
+  clearTimeout(scanTimer);clearTimeout(noScanTimer);scanTimer=noScanTimer=null;
+  if(!deferForSheet){
+    // Ẩn tab, chuyển trang, check-in... vẫn tắt camera ngay.
+    clearTimeout(deferredCameraStop);deferredCameraStop=null;
+    if(hasLiveCamera()||cameraStarting)sleepCamera(true,'');
+    return;
+  }
+  // Form tự hẹn dừng camera sau khi animation đã bắt đầu.
+}
+function scheduleSheetCameraStop(){
+  if(cameraBlocks.size&&deferredCameraStop===null&&(hasLiveCamera()||cameraStarting)){
+    deferredCameraStop=setTimeout(()=>{
+      deferredCameraStop=null;
+      if(cameraBlocks.size&&(hasLiveCamera()||cameraStarting))sleepCamera(true,'');
+    },SHEET_CAMERA_STOP_MS);
+  }
 }
 function resumeCameraFor(reason){
   cameraBlocks.delete(reason);
-  if(cameraWanted&&cameraAllowed())void activateCamera(true);
+  if(cameraBlocks.size)return;
+  clearTimeout(deferredCameraStop);deferredCameraStop=null;
+  if(cameraWanted&&cameraAllowed()){
+    // Đóng form rất nhanh: tận dụng stream đang mở, không xin camera lần nữa.
+    if(hasLiveCamera()){
+      if(!cameraStarting){clearTimeout(scanTimer);startNoScanTimer();runScanLoop(cameraGeneration);}
+    }else void activateCamera(true);
+  }
 }
 startBtn?.addEventListener('click',()=>{unlockScanBeepOnce();void activateCamera();});
 refreshBtn?.addEventListener('click',()=>{if(cameraStarting)return;sleepCamera(false,'');void activateCamera();});
@@ -1811,8 +1838,29 @@ const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#o
 const detailWrap=$('#detailWrap'),detailSheet=$('#detailSheet'),detailTitle=$('#detailTitle'),ctBody=$('#ctBody');
 const backOrders=$('#backOrders');
 
-function openSheet(wrap,sheet){if(!wrap||!sheet)return;pauseCameraFor(wrap.id);clearTimeout(wrap._closeTimer);wrap.style.display='block';requestAnimationFrame(()=>sheet.classList.add('active'));}
-function closeSheet(wrap,sheet){if(!wrap||!sheet)return;if(wrap===ordersWrap){closeScannerPicker();cancelOrdersLoad();}if(wrap===detailWrap){detailRequestSeq++;detailAbort?.abort();}sheet.classList.remove('active');clearTimeout(wrap._closeTimer);wrap._closeTimer=setTimeout(()=>{wrap.style.display='none';resumeCameraFor(wrap.id);},220);}
+function openSheet(wrap,sheet){
+  if(!wrap||!sheet)return;
+  clearTimeout(wrap._closeTimer);
+  const token=(wrap._sheetToken||0)+1;wrap._sheetToken=token;wrap._sheetOpen=true;
+  // Chỉ khóa vòng quét tại đây; teardown camera sau khi form đã trượt lên.
+  pauseCameraFor(wrap.id,true);
+  wrap.style.display='block';
+  sheet.style.transition='';sheet.style.transform='';
+  sheet.classList.remove('active');
+  // Hai khung hình đảm bảo trạng thái ban đầu được vẽ trước animation.
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(wrap._sheetOpen&&wrap._sheetToken===token){sheet.classList.add('active');scheduleSheetCameraStop();}
+  }));
+}
+function closeSheet(wrap,sheet){
+  if(!wrap||!sheet)return;
+  wrap._sheetOpen=false;wrap._sheetToken=(wrap._sheetToken||0)+1;
+  if(wrap===ordersWrap){ordersOpenSeq++;ordersOpening=false;closeScannerPicker();cancelOrdersLoad();}
+  if(wrap===detailWrap){detailRequestSeq++;detailAbort?.abort();}
+  sheet.style.transition='';sheet.style.transform='';sheet.classList.remove('active');
+  clearTimeout(wrap._closeTimer);
+  wrap._closeTimer=setTimeout(()=>{if(!wrap._sheetOpen){wrap.style.display='none';resumeCameraFor(wrap.id);}},260);
+}
 function attachSwipe(wrap,sheet){
   if(!wrap||!sheet)return;
   let y0=0,y=0,drag=false;
@@ -1909,6 +1957,7 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
       .filter((v,i,a)=>a.indexOf(v)===i);
   }
   async function openMapByCurrentFilter(){
+    if(ordersOpening){showSlide('ĐANG TẢI DANH SÁCH ĐƠN HÀNG','info');return;}
     if(ordersActiveTask)await ordersActiveTask;
     if(!ordersLoaded || !ordersScannerScope || ordersScannerScope.maNv!==currentEmployee()){if(!ordersLoadSeq)await setDefaultStatusFilter();await loadOrders();}
     if(!ordersLoaded){showSlide('CHƯA TẢI XONG DANH SÁCH ĐƠN HÀNG','warn');return;}
@@ -2165,18 +2214,32 @@ async function setDefaultStatusFilter(){
   setOrdersFilterCount(null,true);
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
+let ordersOpenSeq=0,ordersOpening=false;
 tabOrders?.addEventListener('click',async()=>{
-  if(cameraBlocks.has('orders-loading'))return;
-  pauseCameraFor('orders-loading');
+  if(ordersWrap?._sheetOpen)return;
+  const openSeq=++ordersOpenSeq;ordersOpening=true;
+  cancelOrdersLoad();
+  if(ordersSearch){ordersSearch.value='';ordersSearch.disabled=true;}
+  if(statusFilter)statusFilter.disabled=true;
+  if(ordersEmpty)ordersEmpty.style.display='none';
+  if(ordersList)ordersList.innerHTML='<div class="muted" style="padding:12px;text-align:center">Đang tải đơn hàng…</div>';
+  ensurePaginationUI();PAGING.prev.disabled=true;PAGING.next.disabled=true;PAGING.sizeSel.disabled=true;
+  CURRENT_PAGE=1;
+  // Mở ngay, không await camera, trạng thái hay quyền trước khi mở form.
+  openSheet(ordersWrap,ordersSheet);
   try{
-    cancelOrdersLoad();
-    if(ordersSearch)ordersSearch.value='';
-    CURRENT_PAGE=1;
     await Promise.all([setDefaultStatusFilter(),prepareOrdersScanner(true)]);
-    openSheet(ordersWrap,ordersSheet);
+    if(openSeq!==ordersOpenSeq||!ordersWrap._sheetOpen)return;
+    if(ordersSearch)ordersSearch.disabled=false;
+    if(statusFilter)statusFilter.disabled=false;
+    PAGING.sizeSel.disabled=false;
+    ordersOpening=false;
     void loadOrders();
-  }catch(e){showSlide(e.message,'err');}
-  finally{resumeCameraFor('orders-loading');}
+  }catch(e){
+    if(openSeq!==ordersOpenSeq||!ordersWrap._sheetOpen)return;
+    if(ordersList)ordersList.textContent='Không tải được danh sách. Đóng và mở lại để thử lại.';
+    showSlide(e.message,'err');
+  }finally{if(openSeq===ordersOpenSeq)ordersOpening=false;}
 });
 statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
 ordersScannerFilter?.addEventListener('change',()=>{syncScannerPicker();CURRENT_PAGE=1;loadOrders();});
@@ -2294,7 +2357,7 @@ function orderListDate(r){
 let ordersLoaded=false,ordersLoadSeq=0,ordersAbort=null,ordersActiveTask=null;
 let ordersRefreshTimer=null,ordersRefreshPending=false;
 const ORDERS_REFRESH_MS=700;
-function ordersSheetVisible(){return ordersWrap?.style.display==='block'&&ordersSheet?.classList.contains('active');}
+function ordersSheetVisible(){return !!ordersWrap?._sheetOpen;}
 function cancelOrdersLoad(){
   ++ordersLoadSeq;
   ordersAbort?.abort();ordersAbort=null;ordersActiveTask=null;ordersLoaded=false;
@@ -2302,7 +2365,7 @@ function cancelOrdersLoad(){
   clearTimeout(ordersRefreshTimer);ordersRefreshTimer=null;ordersRefreshPending=false;
 }
 function requestOrdersRefresh(){
-  if(!ordersSheetVisible())return;
+  if(!ordersSheetVisible()||ordersOpening)return;
   ordersRefreshPending=true;
   if(ordersRefreshTimer||ordersActiveTask)return;
   ordersRefreshTimer=setTimeout(()=>{
