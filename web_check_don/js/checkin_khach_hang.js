@@ -752,7 +752,7 @@ async function getSupabaseLib(){
       clearBrowserCheckinDone();
       // Keep the pending customer on an ambiguous network error as well: the
       // same request can be safely retried, but another customer must not be used.
-      $('#tbody .ma-kh-btn.ma-kh-disabled').forEach(btn=>{
+      $$('#tbody .ma-kh-btn.ma-kh-disabled').forEach(btn=>{
         const txt = btn.textContent.trim();
 
         if (txt === 'Đang gửi...') btn.textContent = ma_kh;
