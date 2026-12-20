@@ -49,6 +49,13 @@
       pointer-events:none;
     }
 
+    .stage.captured #canvas{
+      display:block!important;
+      position:absolute;
+      inset:0;
+      z-index:2;
+    }
+
     .bar{
       position:fixed;
       left:0;
@@ -205,12 +212,6 @@
   <div id="toast"></div>
 
   <iframe id="sink" name="sink" style="display:none"></iframe>
-
-  <audio
-    id="snapSound"
-    src="https://cdn.jsdelivr.net/gh/naptha/tesseract.js@master/examples/browser/sound/snap.wav"
-    preload="auto">
-  </audio>
 
   <script src="../js/internal_key.js"></script>
   <script src="../js/config.js"></script>
@@ -562,17 +563,61 @@ const CSS_DIGITAL_ZOOM_MAX = 5;
 let stream=null, videoTrack=null, torchOn=false;
 let zoomSupported=false, cssZoomFallback=false;
 let zoomMin=1, zoomMax=1, zoomStep=0.1, zoomVal=1;
+let cameraStarting=false;
 
 function stopCam(){
   if(stream){ try{ stream.getTracks().forEach(t=>t.stop()); }catch{} }
   stream=null; videoTrack=null;
   if (video) video.srcObject=null;
+  if (btnShot) btnShot.disabled=true;
+  stage?.classList.remove('captured');
+}
+
+function waitForVideoFrame(el, timeoutMs=6000){
+  return new Promise((resolve,reject)=>{
+    let timer;
+    const events=['loadeddata','canplay','resize','playing'];
+    const cleanup=()=>{
+      clearTimeout(timer);
+      events.forEach(name=>el.removeEventListener(name,check));
+      el.removeEventListener('error',fail);
+    };
+    function check(){
+      if(el.readyState>=2 && el.videoWidth>0 && el.videoHeight>0){
+        cleanup();
+        resolve();
+      }
+    }
+    function fail(){
+      cleanup();
+      reject(new Error('Camera chưa có hình ảnh. Vui lòng bật lại camera.'));
+    }
+    events.forEach(name=>el.addEventListener(name,check));
+    el.addEventListener('error',fail);
+    timer=setTimeout(fail,timeoutMs);
+    check();
+  });
+}
+
+async function enableContinuousFocus(track){
+  try{
+    const modes=track?.getCapabilities?.()?.focusMode;
+    if(Array.isArray(modes) && modes.includes('continuous')){
+      await track.applyConstraints({advanced:[{focusMode:'continuous'}]});
+    }
+  }catch(err){
+    console.warn('Camera sử dụng lấy nét mặc định:',err);
+  }
 }
 
 async function startCam(){
+  if(cameraStarting || shooting) return;
+  cameraStarting=true;
+  if(btnStart) btnStart.disabled=true;
   try{
     stopCam();
-    stage && stage.classList.remove('ready');
+    stage && stage.classList.add('ready');
+    if(video) video.style.transform='';
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('Trình duyệt không hỗ trợ camera');
@@ -605,33 +650,31 @@ async function startCam(){
       }
     }
 
-    if (video) {
-      video.srcObject = stream;
-      video.setAttribute('playsinline','');
-      video.muted = true;
-
-      // Đợi metadata
-      await new Promise(r => { video.onloadedmetadata = r; });
-
-      // BẮT BUỘC phải play() cho mobile
-      try {
-        await video.play();
-      } catch (err) {
-        console.warn('Không play được video:', err);
-      }
+    if(document.hidden){
+      stopCam();
+      return;
     }
+    if (!video) throw new Error('Không tìm thấy khung camera');
+    video.srcObject = stream;
+    video.setAttribute('playsinline','');
+    video.muted = true;
 
+    // Wait for a usable frame, not only metadata.
+    await Promise.all([waitForVideoFrame(video), video.play()]);
+    if(!stream || document.hidden) return;
     videoTrack = stream.getVideoTracks()[0] || null;
+    if(!videoTrack) throw new Error('Không nhận được luồng camera');
 
     stage && stage.classList.add('ready');
-
-    if (btnShot) btnShot.disabled = false;
     await initZoom();
 
-    // 👇 luôn dùng mức zoom nhỏ nhất
+    // Maintain the original minimum zoom and torch settings.
     await setZoom(zoomMin);
     await tryApplyTorch(false);
+    await enableContinuousFocus(videoTrack);
+    if(!stream || document.hidden) return;
 
+    if (btnShot) btnShot.disabled = false;
     toast('Đã bật camera. GPS sẽ lấy khi bấm chụp.','ok');
 
     // Không gọi Sheet/GPS khi mở camera để trang nhẹ hơn.
@@ -639,9 +682,12 @@ async function startCam(){
 
   }catch(e){
     console.error(e);
-    if (btnShot) btnShot.disabled = true;
-    stage && stage.classList.remove('ready');
+    stopCam();
+    stage && stage.classList.add('ready');
     toast('Lỗi camera: ' + (e.message || e), 'err', 4200);
+  }finally{
+    cameraStarting=false;
+    if(btnStart) btnStart.disabled=false;
   }
 }
 
@@ -721,6 +767,7 @@ async function tryApplyTorch(turnOn){
     if(!videoTrack) return false;
     const capabilities = videoTrack.getCapabilities?.() || {};
     if(!('torch' in capabilities)) { if (btnTorch) btnTorch.disabled=true; return false; }
+    if(btnTorch) btnTorch.disabled=false;
     await videoTrack.applyConstraints({ advanced: [{ torch: !!turnOn }] });
     torchOn = !!turnOn;
     btnTorch && btnTorch.classList.toggle('btn-on', torchOn);
@@ -738,9 +785,9 @@ btnTorch && (btnTorch.onclick = async ()=>{
 
 /* ================== CANVAS ================== */
 function drawToCanvas(){
-  if (!video || !canvas) return;
+  if (!video || !canvas || video.readyState<2) return false;
   const fw = video.videoWidth, fh = video.videoHeight;
-  if(!fw || !fh) return;
+  if(!fw || !fh) return false;
   const desired = TARGET_W / TARGET_H;
   const ar = fw / fh;
   let sx=0, sy=0, sw=fw, sh=fh;
@@ -752,7 +799,42 @@ function drawToCanvas(){
     sx = cx - newSw/2; sy = cy - newSh/2; sw = newSw; sh = newSh;
   }
   canvas.width = TARGET_W; canvas.height = TARGET_H;
-  canvas.getContext('2d').drawImage(video, sx, sy, sw, sh, 0, 0, TARGET_W, TARGET_H);
+  const ctx=canvas.getContext('2d');
+  if(!ctx) return false;
+  ctx.imageSmoothingEnabled=true;
+  ctx.imageSmoothingQuality='high';
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, TARGET_W, TARGET_H);
+  return true;
+}
+
+// Asynchronously encode the captured frame while GPS is being obtained.
+function encodeCapturedPhoto(mime, quality){
+  const fromDataURL=url=>{
+    const image_b64=String(url || '').split(',')[1] || '';
+    if(!image_b64) throw new Error('Không tạo được ảnh check-in');
+    return image_b64;
+  };
+  if(typeof canvas.toBlob!=='function' || typeof FileReader==='undefined'){
+    return Promise.resolve(fromDataURL(canvas.toDataURL(mime,quality)));
+  }
+  return new Promise((resolve,reject)=>{
+    canvas.toBlob(blob=>{
+      try{
+        if(!blob){
+          resolve(fromDataURL(canvas.toDataURL(mime,quality)));
+          return;
+        }
+        const reader=new FileReader();
+        reader.onload=()=>{
+          try{ resolve(fromDataURL(reader.result)); }
+          catch(err){ reject(err); }
+        };
+        reader.onerror=()=>reject(reader.error || new Error('Không đọc được ảnh check-in'));
+        reader.onabort=()=>reject(new Error('Đã hủy xử lý ảnh'));
+        reader.readAsDataURL(blob);
+      }catch(err){ reject(err); }
+    },mime,quality);
+  });
 }
 
 /* ================== EVENTS ================== */
@@ -761,21 +843,28 @@ btnStart && (btnStart.onclick = startCam);
 let shooting = false;
 
 btnShot && (btnShot.onclick = async ()=>{
-  if(!stream || shooting){
+  if(!stream || cameraStarting || shooting){
     toast('Đang xử lý...', 'info');
     return;
   }
 
   shooting = true;
   btnShot.disabled = true;
+  if(btnStart) btnStart.disabled=true;
+  let navigating=false;
 
   try{
-    await ensureAudioCtx();
-    await playShutter();
-    drawToCanvas();
+    // Capture immediately, before any audio or GPS wait.
+    if(!drawToCanvas()) throw new Error('Camera chưa có hình ảnh. Vui lòng thử lại.');
+    stage?.classList.add('captured');
+    void playShutter().catch(err=>console.warn('Không phát được tiếng chụp:',err));
 
-    toast('Đang lấy vị trí GPS...', 'info', 1800);
-    const gps = await getGPSOnce(10000);
+    toast('Đã chụp ảnh — đang lấy vị trí GPS...', 'info', 11000);
+    const mime = 'image/jpeg';
+    // GPS still starts only when the shutter is pressed.
+    const gpsPromise = getGPSOnce(10000);
+    const photoPromise = encodeCapturedPhoto(mime,0.85);
+    const [gps,image_b64] = await Promise.all([gpsPromise,photoPromise]);
 
     if (gps && gps.err){
       if (gps.err.code === 1){
@@ -797,12 +886,9 @@ btnShot && (btnShot.onclick = async ()=>{
       return; // THOÁT, KHÔNG ĐI TIẾP
     }
 
-    const mime = 'image/jpeg';
-    const dataUrl = canvas.toDataURL(mime, 0.85);
-
     const payload = {
       image_mime: mime,
-      image_b64: (dataUrl.split(',')[1] || ''),
+      image_b64,
       ma_nv: MA_NV,
       ten_nv: TEN_NV,
       ma_kh: MA_KH || '',
@@ -842,15 +928,18 @@ sessionStorage.removeItem('CLICKED_CHECKIN_BROWSER_V1');
 sessionStorage.removeItem('CHECKIN_BROWSER_DONE_V1');
 
 location.assign(targetUrl.toString());
+navigating=true;
 
   } catch (err) {
     console.error(err);
     toast('Lỗi khi chuẩn bị dữ liệu: ' + (err.message || err), 'err', 4000);
   } finally {
-    setTimeout(()=>{
-      shooting = false;
-      btnShot.disabled = !stream;
-    }, 800);
+    if(!navigating){
+      stage?.classList.remove('captured');
+      shooting=false;
+      btnShot.disabled=!stream || cameraStarting || !video || video.readyState<2;
+      if(btnStart) btnStart.disabled=cameraStarting;
+    }
   }
 });
 
