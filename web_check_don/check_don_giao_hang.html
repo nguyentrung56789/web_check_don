@@ -193,6 +193,9 @@ tr.show-spin .kiem-input::-webkit-inner-spin-button{
   .kv-inline .k.right{text-align:left}
 }
   </style>
+<style>html:not(.nc-session-ok) body{visibility:hidden}#sessionConnectionError{visibility:visible}</style>
+<script src="/js/check_login.js?v=20261220-session"></script>
+<script>window.checkLogin().then(user=>{if(user)document.documentElement.classList.add('nc-session-ok');});</script>
 </head>
 <body>
 <div class="wrap">

@@ -33,6 +33,7 @@
   <script src="../js/internal_key.js"></script>
   <script src="../js/config.js"></script>
 
-  <script src="js/app_checkin.js?v=20261220-split"></script>
+  <script src="/js/check_login.js?v=20261220-session"></script>
+<script>window.checkLogin().then(user=>{if(!user)return;const script=document.createElement('script');script.src="js/app_checkin.js?v=20261220-split";document.body.appendChild(script);});</script>
 </body>
 </html>

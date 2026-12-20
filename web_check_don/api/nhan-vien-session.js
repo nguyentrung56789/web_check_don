@@ -1,0 +1,138 @@
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { isIP } from 'node:net';
+
+const COOKIE = '__Host-ngocchau_session';
+const MAX_AGE = 30 * 86400;
+const NV = 'id,ma_nv,ten_nv,id_nv,hoat_dong,vai_tro_id,session_version';
+const T = 'kv_nhan_vien_dang_nhap';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const digest = s => createHash('sha256').update(s).digest('hex');
+const now = () => new Date().toISOString();
+const eq = x => 'eq.' + x;
+const cookie = (token, age) => `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
+function tokenFrom(req) {
+  const part = String(req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='));
+  const token = part?.slice(COOKIE.length + 1) || '';
+  return /^[0-9a-f]{64}$/.test(token) ? token : '';
+}
+function statusError(status, message) { return Object.assign(new Error(message), { status }); }
+function header(req, name) { return String(req.headers[name] || '').slice(0, 512); }
+function decoded(s) { try { return decodeURIComponent(s); } catch { return s; } }
+function metadata(req) {
+  const ua = header(req, 'user-agent');
+  const ip = header(req, 'x-vercel-forwarded-for').split(',')[0].trim() || header(req, 'x-forwarded-for').split(',')[0].trim();
+  const browser = /Edg\//.test(ua) ? 'Edge' : /Chrome\/|CriOS\//.test(ua) ? 'Chrome' : /Firefox\/|FxiOS\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : 'Khác';
+  const os = /Android/.test(ua) ? 'Android' : /iPhone|iPad|iPod/.test(ua) ? 'iOS/iPadOS' : /Windows/.test(ua) ? 'Windows' : /Mac OS/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : 'Khác';
+  return { user_agent: ua, trinh_duyet: browser, he_dieu_hanh: os, ten_thiet_bi: `${browser} / ${os}`,
+    dia_chi_ip: isIP(ip) ? ip : null,
+    vi_tri_ip: [header(req,'x-vercel-ip-city'),header(req,'x-vercel-ip-country-region'),header(req,'x-vercel-ip-country')].filter(Boolean).map(decoded).join(', ') || null };
+}
+
+async function db(table, query = {}, method = 'GET', body) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE || process.env.SUPABASE_ROLE;
+  if (!url || !key) throw new Error('Missing server database configuration');
+  const endpoint = new URL('/rest/v1/' + table, url);
+  Object.entries(query).forEach(([k, v]) => endpoint.searchParams.set(k, v));
+  const headers = { apikey: key, 'Content-Type': 'application/json', Prefer: 'return=representation' };
+  if (!key.startsWith('sb_secret_')) headers.Authorization = 'Bearer ' + key;
+  const r = await fetch(endpoint, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(10000) });
+  if (!r.ok) throw new Error(`Database request failed (${r.status})`);
+  const value = await r.text();
+  return value ? JSON.parse(value) : [];
+}
+async function role(nv) {
+  if (!nv.vai_tro_id) return '';
+  const [vt] = await db('kv_vai_tro', { select: 'ten_vai_tro', id: eq(nv.vai_tro_id), limit: 1 });
+  return vt?.ten_vai_tro || '';
+}
+async function userPayload(nv) {
+  const name = await role(nv);
+  const { mat_khau, ...safe } = nv;
+  return { ...safe, ten_vai_tro: name, can_manage_sessions: ['quản trị', 'admin'].includes(name.trim().toLowerCase()) };
+}
+async function current(req) {
+  const token = tokenFrom(req);
+  if (!token) throw statusError(401, 'Phiên đăng nhập không hợp lệ');
+  const [session] = await db(T, { select: 'id,nhan_vien_id,session_version,hoat_dong_cuoi_luc', token_hash: eq(digest(token)), dang_xuat_luc: 'is.null', het_han_luc: 'gt.'+now(), limit: 1 });
+  if (!session) throw statusError(401, 'Phiên đã hết hạn hoặc bị đăng xuất');
+  const [nv] = await db('kv_nhan_vien', { select: NV, id: eq(session.nhan_vien_id), hoat_dong: 'is.true', limit: 1 });
+  if (!nv || Number(nv.session_version) !== Number(session.session_version)) throw statusError(401, 'Tài khoản hoặc phiên đã thay đổi');
+  return { session, nv };
+}
+async function revoke(query, reason, by = null) {
+  return db(T, { ...query, dang_xuat_luc: 'is.null' }, 'PATCH', { dang_xuat_luc: now(), ly_do_dang_xuat: reason, dang_xuat_boi: by });
+}
+
+export default async function handler(req,res) {
+  res.setHeader('Cache-Control', 'no-store, private');
+  if (req.method !== 'POST') { res.setHeader('Allow','POST'); return res.status(405).json({error:'POST only'}); }
+  const origin = header(req,'origin');
+  const host = header(req,'host');
+  if (origin && origin !== 'https://' + host && !(process.env.NODE_ENV === 'development' && origin === 'http://' + host)) return res.status(403).json({error:'Không được phép'});
+  if (!header(req,'content-type').toLowerCase().startsWith('application/json')) return res.status(415).json({error:'JSON required'});
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const { action } = body;
+    if (action === 'login') {
+      const ma = String(body.ma_nv || '').trim(), mk = String(body.mat_khau || '').trim();
+      if (!ma || !mk || ma.length > 100 || mk.length > 256) throw statusError(400,'Nhập mã nhân viên và mật khẩu hợp lệ');
+      const meta = metadata(req);
+      const allowed = await db('rpc/kv_nv_session_login_limit', {}, 'POST', { p_key: digest((meta.dia_chi_ip || 'unknown') + ':' + ma.toLowerCase()) });
+      if (allowed !== true) throw statusError(429,'Thử quá nhiều lần. Vui lòng thử lại sau 15 phút.');
+      const matches = await db('kv_nhan_vien',{select: NV+',mat_khau',ma_nv:eq(ma),hoat_dong:'is.true',limit:2});
+      const nv = matches.length === 1 ? matches[0] : null;
+      const given = Buffer.from(digest(mk),'hex'), expected = Buffer.from(digest(String(nv?.mat_khau ?? randomUUID())),'hex');
+      if (!timingSafeEqual(given,expected) || !nv || nv.mat_khau == null) throw statusError(401,'Sai mã nhân viên hoặc mật khẩu, hoặc tài khoản ngừng hoạt động');
+      const user = await userPayload(nv);
+      const device = UUID.test(String(body.thiet_bi_id)) ? body.thiet_bi_id : randomUUID();
+      const old = tokenFrom(req);
+      if (old) await revoke({ token_hash: eq(digest(old)) }, 'Đăng nhập lại');
+      await revoke({ nhan_vien_id: eq(nv.id), thiet_bi_id: eq(device) }, 'Đăng nhập lại trên thiết bị');
+      const token = randomBytes(32).toString('hex');
+      const [session] = await db(T,{},'POST',{nhan_vien_id:nv.id,thiet_bi_id:device,token_hash:digest(token),session_version:nv.session_version,...meta,het_han_luc:new Date(Date.now()+MAX_AGE*1000).toISOString()});
+      res.setHeader('Set-Cookie',cookie(token,MAX_AGE));
+      return res.status(200).json({user,session_id:session.id,thiet_bi_id:device});
+    }
+    if (action === 'logout') {
+      const token = tokenFrom(req);
+      if (token) await revoke({token_hash:eq(digest(token))},'Tự đăng xuất');
+      res.setHeader('Set-Cookie',cookie('',0));
+      return res.status(200).json({ok:true});
+    }
+    const { session,nv } = await current(req);
+    if (action === 'check') {
+      if (Date.now()-new Date(session.hoat_dong_cuoi_luc).getTime() >= 55000) {
+        const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
+        if (!rows.length) throw statusError(401,'Phiên đã bị đăng xuất');
+      }
+      return res.status(200).json({user:await userPayload(nv),session_id:session.id});
+    }
+    if (action === 'gps') {
+      const {lat,lng,accuracy} = body;
+      if (![lat,lng,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lng)>180 || accuracy<0) throw statusError(400,'Vị trí không hợp lệ');
+      const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null'},'PATCH',{lat,lng,do_chinh_xac_m:accuracy,vi_tri_gps_luc:now()});
+      if (!rows.length) throw statusError(401,'Phiên đã bị đăng xuất');
+      return res.status(200).json({ok:true});
+    }
+    const admin = (await userPayload(nv)).can_manage_sessions;
+    if (!admin) throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
+    if (action === 'list') {
+      const limit = 100, offset = Math.max(0,Math.min(100000,Math.floor(Number(body.offset)||0)));
+      const filter = body.all === true ? {} : { dang_xuat_luc:'is.null',het_han_luc:'gt.'+now() };
+      const list = await db(T,{select:'id,nhan_vien_id,trinh_duyet,he_dieu_hanh,ten_thiet_bi,dia_chi_ip,vi_tri_ip,lat,lng,do_chinh_xac_m,vi_tri_gps_luc,dang_nhap_luc,hoat_dong_cuoi_luc,het_han_luc,dang_xuat_luc,ly_do_dang_xuat,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(ma_nv,ten_nv,hoat_dong,session_version)',...filter,order:'hoat_dong_cuoi_luc.desc',limit:limit+1,offset});
+      return res.status(200).json({rows:list.slice(0,limit),more:list.length>limit,current_id:session.id});
+    }
+    if (action === 'revoke') {
+      if (!UUID.test(String(body.id))) throw statusError(400,'Mã phiên không hợp lệ');
+      if (body.id === session.id) throw statusError(400,'Dùng nút Đăng xuất để kết thúc phiên hiện tại');
+      const rows = await revoke({id:eq(body.id)},'Quản trị viên thu hồi',nv.id);
+      return res.status(200).json({ok:true,changed:rows.length});
+    }
+    throw statusError(400,'Thao tác không hợp lệ');
+  } catch(e) {
+    if(e.status===401 && (!req.body || req.body.action!=='login')) res.setHeader('Set-Cookie',cookie('',0));
+    if(!e.status) console.error('[nhan-vien-session]', e.name, e.message);
+    return res.status(e.status || 503).json({error:e.status ? e.message : 'Không kết nối được hệ thống đăng nhập. Vui lòng thử lại.'});
+  }
+}

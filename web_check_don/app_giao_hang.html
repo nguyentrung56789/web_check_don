@@ -209,6 +209,7 @@
 #deliveryPendingTable td:first-child{font-weight:700}
 @media(max-width:600px){#deliveryPendingDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}#deliveryPendingContent{padding:5px 3px}#deliveryPendingTable{font-size:11px}#deliveryPendingTable th,#deliveryPendingTable td{padding:6px 3px}}
 </style>
+<script src="/js/check_login.js?v=20261220-session"></script>
 </head>
 
 <body>
@@ -645,122 +646,13 @@
      *   2. localStorage["chatwoot_crm_user"]
      * Ưu tiên ma_nv, nếu không có thì dùng id_nv.
      */
-    (function kiemTraDangNhapChung() {
-      function readJsonStorage(key) {
-        try {
-          const raw = localStorage.getItem(key);
-          if (!raw) return null;
-
-          const data = JSON.parse(raw);
-          return data && typeof data === "object"
-            ? data
-            : null;
-        } catch (error) {
-          console.warn(
-            `[GIAO HÀNG] Không đọc được localStorage "${key}":`,
-            error
-          );
-          return null;
-        }
-      }
-
-      const loginUser =
-        readJsonStorage("nv") ||
-        readJsonStorage("chatwoot_crm_user");
-
-      /*
-       * Không tìm thấy phiên đăng nhập:
-       * vẫn cho mở app, không chuyển về login.html.
-       */
-      if (!loginUser) {
-        const guestUser = {
-          ma_nv: "",
-          ten_nv: "Nhân viên",
-          ts: Date.now()
-        };
-
-        window.APP_LOGIN_USER = guestUser;
-        document.documentElement.classList.add("auth-ok");
-
-        console.warn(
-          "[GIAO HÀNG] Không tìm thấy phiên đăng nhập, vẫn mở ứng dụng."
-        );
-
-        return;
-      }
-
-      const maNv = String(
-        loginUser.ma_nv ||
-        loginUser.id_nv ||
-        ""
-      ).trim();
-
-      const tenNv = String(
-        loginUser.ten_nv ||
-        loginUser.name ||
-        maNv ||
-        ""
-      ).trim();
-
-      /*
-       * Có dữ liệu đăng nhập nhưng không có ma_nv:
-       * vẫn cho mở app, không chuyển về login.html.
-       */
-      if (!maNv) {
-        const fallbackUser = {
-          ...loginUser,
-          ma_nv: "",
-          ten_nv: tenNv || "Nhân viên",
-          ts: Date.now()
-        };
-
-        window.APP_LOGIN_USER = fallbackUser;
-        document.documentElement.classList.add("auth-ok");
-
-        console.warn(
-          "[GIAO HÀNG] Tài khoản không có ma_nv, vẫn mở ứng dụng."
-        );
-
-        return;
-      }
-
-      const normalizedUser = {
-        ...loginUser,
-        ma_nv: maNv,
-        ten_nv: tenNv,
-        ts: Date.now()
-      };
-
-      /*
-       * Chuẩn hóa lại key "nv" để app_giao_hang.js
-       * và các trang con luôn đọc cùng một cấu trúc.
-       */
-      localStorage.setItem(
-        "nv",
-        JSON.stringify(normalizedUser)
-      );
-
-      sessionStorage.setItem(
-        "nv_ctx",
-        JSON.stringify({
-          ma_nv: maNv,
-          ten_nv: tenNv,
-          ts: Date.now()
-        })
-      );
-
-      window.APP_LOGIN_USER = normalizedUser;
-      document.documentElement.classList.add("auth-ok");
-
-      console.log(
-        "[GIAO HÀNG] Đã nhận tài khoản từ hệ thống:",
-        {
-          ma_nv: maNv,
-          ten_nv: tenNv
-        }
-      );
-    })();
-  
+    window.deliveryAuthReady = window.checkLogin().then(user => {
+      if(!user) return false;
+      window.APP_LOGIN_USER=user;
+      document.documentElement.classList.add('auth-ok');
+      const who=document.getElementById('who');if(who)who.textContent=user.ten_nv||user.ma_nv;
+      return user;
+    });
 
     if ("serviceWorker" in navigator) {
       addEventListener("load", () => {
@@ -1218,33 +1110,13 @@ async function getMaKhByMaHd(ma_hd){
 
 /* ===== Đăng nhập (gọn/chống lỗi) ===== */
 (function initAuthSection(){
-  const _ = s => document.querySelector(s);
-  const el = { loginSec:_('#login'), appSec:_('#app'), msg:_('#loginMsg'), who:_('#who'), btn:_('#btnLogin'), ma:_('#ma_nv'), mk:_('#mat_khau'), userBtn:_('#userBtn'), userMenu:_('#userMenu'), logout:_('#logout') };
-  if (!el.ma || !el.mk || !el.btn) return;
-  const KEY='nv';
-  const saveCase=i=>{try{localStorage.setItem(KEY,JSON.stringify(i));}catch{}};
-  const loadCase=()=>{try{return JSON.parse(localStorage.getItem(KEY))}catch{return null}};
-  const clearCase=()=>{try{localStorage.removeItem(KEY);}catch{}};
-  function showApp(u){el.loginSec&&(el.loginSec.style.display='none');el.appSec&&(el.appSec.style.display='block');el.who&&(el.who.textContent=u?.ten_nv||'Nhân viên');}
-  function showLogin(){el.appSec&&(el.appSec.style.display='none');el.loginSec&&(el.loginSec.style.display='block');}
-  function setMsg(text,type='err'){el.msg&&(el.msg.textContent=text||'');showSlide(text,type==='err'?'err':(type==='ok'?'ok':'info'));}
-  function lockBtn(on=true,label='Đang kiểm tra...'){el.btn&&(el.btn.disabled=!!on,el.btn.textContent=on?label:'Đăng nhập');}
-  function readInput(){const ma=safeTrim(el.ma?.value),mk=el.mk?.value||'';if(!ma||!mk){setMsg('Vui lòng nhập đủ thông tin','err');return null;}return{ma,mk};}
-  async function fetchUser(ma,mk){await supabaseReady;const table=confNV?.table||'kv_nhan_vien';const {data,error}=await supa.from(table).select('ma_nv,ten_nv,id_nv').eq('ma_nv',ma).eq('mat_khau',mk).maybeSingle();return error||!data?null:data;}
-  let logging=false;
-  async function doLogin(){ if(logging) return; const inp=readInput(); if(!inp) return; logging=true; lockBtn(true); setMsg('');
-    try{const user=await fetchUser(inp.ma,inp.mk); if(!user){setMsg('Sai mã nhân viên hoặc mật khẩu','err');return;} saveCase(user); showApp(user); setMsg('Đăng nhập thành công','ok');}
-    catch(e){setMsg('Lỗi đăng nhập: '+(e?.message||e),'err');}
-    finally{logging=false;lockBtn(false);}
+  const app=document.getElementById('app'), who=document.getElementById('who');
+  const userBtn=document.getElementById('userBtn'), userMenu=document.getElementById('userMenu');
+  window.deliveryAuthReady.then(u=>{if(!u)return;if(app)app.style.display='block';if(who)who.textContent=u.ten_nv||u.ma_nv;});
+  if(userBtn&&userMenu){
+    userBtn.addEventListener('click',()=>userMenu.style.display=userMenu.style.display==='block'?'none':'block');
+    document.addEventListener('click',e=>{if(!userBtn.contains(e.target)&&!userMenu.contains(e.target))userMenu.style.display='none';});
   }
-  (function bootstrap(){const u=loadCase(); u?.ma_nv?showApp(u):showLogin();})();
-  el.btn.addEventListener('click',doLogin);
-  el.mk.addEventListener('keydown',e=>{if(e.key==='Enter')doLogin();});
-  if(el.userBtn&&el.userMenu){
-    el.userBtn.addEventListener('click',()=>{el.userMenu.style.display=(el.userMenu.style.display==='block'?'none':'block');});
-    document.addEventListener('click',e=>{if(!el.userBtn.contains(e.target)&&!el.userMenu.contains(e.target))el.userMenu.style.display='none';});
-  }
-  el.logout?.addEventListener('click',()=>{clearCase();location.reload();});
 })();
 
 /* ===== CAMERA: một stream, giải mã thích ứng, tự tắt 60s ===== */
@@ -1566,7 +1438,7 @@ function resumeCameraFor(reason){
 }
 startBtn?.addEventListener('click',()=>{unlockScanBeepOnce();void activateCamera();});
 refreshBtn?.addEventListener('click',()=>{if(cameraStarting)return;sleepCamera(false,'');void activateCamera();});
-function autoStartCamera(){if(!cameraAllowed())return;unlockScanBeepOnce();void activateCamera(true);}
+function autoStartCamera(){window.deliveryAuthReady.then(u=>{if(!u||!cameraAllowed())return;unlockScanBeepOnce();void activateCamera(true);});}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',autoStartCamera,{once:true});
 else queueMicrotask(autoStartCamera);
 let wasHidden=document.visibilityState==='hidden';
@@ -2688,38 +2560,9 @@ fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.
      * Dùng capture=true để xử lý trước sự kiện đăng xuất cũ
      * trong app_giao_hang.js nếu vẫn còn.
      */
-    document
-      .getElementById("logout")
-      ?.addEventListener(
-        "click",
-        event => {
-          event.preventDefault();
-          event.stopImmediatePropagation();
-
-          try {
-            localStorage.removeItem("nv");
-            localStorage.removeItem(
-              "chatwoot_crm_user"
-            );
-
-            sessionStorage.removeItem(
-              "nv_ctx"
-            );
-
-            sessionStorage.removeItem(
-              "APP_ACCESS"
-            );
-          } catch (error) {
-            console.warn(
-              "[GIAO HÀNG] Lỗi khi xóa phiên đăng nhập:",
-              error
-            );
-          }
-
-          location.replace("./login.html");
-        },
-        true
-      );
+    document.getElementById('logout')?.addEventListener('click',event=>{
+      event.preventDefault();event.stopImmediatePropagation();void window.logoutSession();
+    },true);
 </script>
 
 <dialog id="deliveryPendingDialog" aria-labelledby="deliveryPendingTitle">

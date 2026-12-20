@@ -775,6 +775,50 @@ const APP_VERSION = '20261220_STAFF_STATUS_SPLIT';
       }
     });
 
+
+// Quản lý phiên đăng nhập (chỉ quản trị viên; quyền được kiểm tra ở máy chủ).
+let sessionOffset=0, sessionSequence=0;
+const sessionDate=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
+async function loadSessions(){
+  const seq=++sessionSequence;
+  $('sessionsBody').replaceChildren();
+  $('sessionsNote').textContent='Đang tải…';
+  $('sessionPrev').disabled=true; $('sessionNext').disabled=true;
+  try{
+    const data=await window.sessionApi('list',{all:$('sessionFilter').value==='all',offset:sessionOffset});
+    if(seq!==sessionSequence)return;
+    for(const item of data.rows){
+      const tr=document.createElement('tr'), nv=item.kv_nhan_vien||{};
+      const open=!item.dang_xuat_luc&&new Date(item.het_han_luc)>new Date()&&nv.hoat_dong===true&&Number(item.session_version)===Number(nv.session_version);
+      const status=open?(Date.now()-new Date(item.hoat_dong_cuoi_luc).getTime()<180000?'Đang hoạt động':'Còn hiệu lực'):'Đã kết thúc';
+      const gps=item.lat!=null&&item.lng!=null;
+      const cells=[(nv.ten_nv||'—')+' · '+(nv.ma_nv||''),[item.trinh_duyet,item.he_dieu_hanh].filter(Boolean).join(' / ')||'—',[item.dia_chi_ip,item.vi_tri_ip].filter(Boolean).join(' · ')||'—',sessionDate(item.dang_nhap_luc),sessionDate(item.hoat_dong_cuoi_luc),status];
+      cells.forEach((value,i)=>{const td=document.createElement('td');td.textContent=value;if(i===5)td.className=open?'session-active':'session-ended';tr.append(td);});
+      if(gps){ const link=document.createElement('a');link.textContent='GPS ±'+Math.round(item.do_chinh_xac_m||0)+' m';link.href='https://www.google.com/maps?q='+encodeURIComponent(item.lat+','+item.lng); link.target='_blank';link.rel='noopener noreferrer';tr.children[2].append(document.createElement('br'),link); }
+      const td=document.createElement('td');
+      if(item.id===data.current_id)td.textContent='Thiết bị này';
+      else if(open){
+        const btn=document.createElement('button');btn.type='button';btn.className='btn btn-danger session-revoke';btn.textContent='Đăng xuất';
+        btn.onclick=async()=>{
+          if(!confirm('Đăng xuất thiết bị '+(nv.ten_nv||'')+' này?'))return;
+          btn.disabled=true;
+          try{await window.sessionApi('revoke',{id:item.id});showToast('Đã thu hồi phiên','ok');await loadSessions();}
+          catch(e){showToast(e.message,'err');btn.disabled=false;}
+        };td.append(btn);
+      }else td.textContent=item.ly_do_dang_xuat||'—';
+      tr.append(td);$('sessionsBody').append(tr);
+    }
+    $('sessionsNote').textContent=data.rows.length?'':'Không có phiên phù hợp';
+    $('sessionPage').textContent='Trang '+(sessionOffset/100+1);
+    $('sessionPrev').disabled=sessionOffset===0;$('sessionNext').disabled=!data.more;
+  }catch(e){if(seq===sessionSequence)$('sessionsNote').textContent=e.message;}
+}
+$('btnSessions').addEventListener('click',()=>{sessionOffset=0;openModal('sessionsModal');loadSessions();});
+$('btnSessionReload').addEventListener('click',loadSessions);
+$('sessionFilter').addEventListener('change',()=>{sessionOffset=0;loadSessions();});
+$('sessionPrev').addEventListener('click',()=>{sessionOffset=Math.max(0,sessionOffset-100);loadSessions();});
+$('sessionNext').addEventListener('click',()=>{sessionOffset+=100;loadSessions();});
+
     (async function start(){
       // Always start with active employees, even after a browser reload.
       $('statusFilter').value='true';
@@ -798,6 +842,7 @@ const APP_VERSION = '20261220_STAFF_STATUS_SPLIT';
         }
 
         loginOk = true;
+        $('btnSessions').hidden = !loginData.can_manage_sessions;
 
         console.log(
           '[QLY_NHANVIEN] LOGIN OK:',

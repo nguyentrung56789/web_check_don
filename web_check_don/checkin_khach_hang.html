@@ -84,6 +84,7 @@
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script defer src="js/checkin_khach_hang.js?v=20261220-customer-webhook"></script>
+<script src="/js/check_login.js?v=20261220-session"></script>
+<script>window.checkLogin().then(user=>{if(!user)return;const script=document.createElement('script');script.src="js/checkin_khach_hang.js?v=20261220-customer-webhook";document.body.appendChild(script);});</script>
 </body>
 </html>

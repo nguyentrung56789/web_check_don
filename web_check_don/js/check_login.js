@@ -1,41 +1,24 @@
-// ===================== check_login.js =====================
-
-const STORAGE = localStorage;
-const TABLE_NV = (window.COD_CONFIGS?.index?.table) || 'kv_nhan_vien';
-
+// Kiểm tra phiên đăng nhập do máy chủ quản lý. Không lưu mật khẩu.
+(() => {
 let checkSupabase = null;
-
-
-/* =========================
-   ĐĂNG XUẤT
-========================= */
-function logoutCheck(reason = '') {
-  console.warn('[CHECK_LOGIN]', reason);
-
-  // Xóa phiên đăng nhập
-  localStorage.removeItem('nv');
-
-  // Xóa ngữ cảnh tab
-  sessionStorage.removeItem('nv_ctx');
-
-  // Xóa access token cũ nếu có
-  sessionStorage.removeItem('APP_ACCESS');
-
-  const page = (
-    location.pathname.split('/').pop() ||
-    ''
-  ).toLowerCase();
-
-  // Nếu chưa ở login thì chuyển về login
-  if (page !== 'login.html') {
-    location.replace('./login.html');
+const client = import('/js/session_client.js?v=20261220-session');
+let pending = null, lastUser = null, checkedAt = 0, heartbeat = null;
+let redirecting = false;
+async function goLogin(reason = '') {
+  if(redirecting) return;
+  redirecting = true;
+  const {clearContext} = await client;
+  clearContext();
+  if(reason) console.warn('[CHECK_LOGIN]',reason);
+  if(!location.pathname.endsWith('/login.html')) {
+    try { if(window.top !== window.self) window.top.location.replace('/login.html'); else location.replace('/login.html'); }
+    catch { location.replace('/login.html'); }
   }
 }
-
-
-/* =========================
-   KHỞI TẠO SUPABASE
-========================= */
+async function logoutSession() {
+  try { const c=await client; await c.sessionApi('logout'); await goLogin(); }
+  catch(e) { alert('Chưa đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.'); }
+}
 async function getSupabase() {
 
   // Đã có client thì dùng lại
@@ -211,10 +194,7 @@ async function getSupabase() {
   /* =========================
      5. KIỂM TRA CONFIG
   ========================= */
-  console.log('[CHECK_LOGIN] CONFIG:', {
-    url: url || '(rỗng)',
-    co_anon: !!anon
-  });
+  
 
 
   if (!url || !anon) {
@@ -252,249 +232,44 @@ async function getSupabase() {
 }
 
 
-/* =========================
-   CHECK ĐĂNG NHẬP
-========================= */
-async function checkLogin() {
 
-  try {
-
-    /* =========================
-       1. LẤY LOCAL LOGIN
-    ========================= */
-
-    const raw = STORAGE.getItem('nv');
-
-
-    console.log(
-      '[CHECK_LOGIN] Có local nv:',
-      !!raw
-    );
-
-
-    if (!raw) {
-
-      logoutCheck(
-        'Chưa có thông tin đăng nhập'
-      );
-
-      return false;
-
-    }
-
-
-    /* =========================
-       2. PARSE LOCAL
-    ========================= */
-
-    let nv = null;
-
+async function checkLogin(force = false) {
+  if(redirecting) return false;
+  if(pending) return pending;
+  if(!force && lastUser && Date.now()-checkedAt<5000) return lastUser;
+  pending=(async()=>{
     try {
-
-      nv = JSON.parse(raw);
-
-    } catch (e) {
-
-      logoutCheck(
-        'Dữ liệu đăng nhập localStorage bị lỗi'
-      );
-
-      return false;
-
-    }
-
-
-    /* =========================
-       3. LẤY ma_nv + mat_khau
-    ========================= */
-
-    const ma_nv =
-      String(nv?.ma_nv || '').trim();
-
-    const mat_khau =
-      String(nv?.mat_khau || '').trim();
-
-
-    console.log(
-      '[CHECK_LOGIN] ma_nv:',
-      ma_nv
-    );
-
-    console.log(
-      '[CHECK_LOGIN] Có mật khẩu:',
-      !!mat_khau
-    );
-
-
-    if (!ma_nv) {
-
-      logoutCheck(
-        'Không tìm thấy mã nhân viên'
-      );
-
-      return false;
-
-    }
-
-
-    if (!mat_khau) {
-
-      logoutCheck(
-        'Không tìm thấy mật khẩu trong phiên đăng nhập'
-      );
-
-      return false;
-
-    }
-
-
-    /* =========================
-       4. KẾT NỐI SUPABASE
-    ========================= */
-
-    const sb = await getSupabase();
-
-
-    /* =========================
-       5. CHECK
-          CHỈ:
-          ma_nv
-          mat_khau
-    ========================= */
-
-    console.log(
-      '[CHECK_LOGIN] Đang kiểm tra Supabase:',
-      {
-        ma_nv,
-        co_mat_khau: !!mat_khau
+      const c=await client;
+      const result=await c.sessionApi('check');
+      const previous=lastUser;
+      lastUser=c.saveContext(result.user);
+      checkedAt=Date.now();
+      if(previous && String(previous.id)!==String(lastUser.id)) { location.reload(); return false; }
+      return lastUser;
+    } catch(e) {
+      if(e.status===401) { await goLogin('Phiên đăng nhập đã kết thúc.'); return false; }
+      console.warn('[CHECK_LOGIN] Chưa kiểm tra được phiên',e.name);
+      // A network error is not a logout; retry and do not report a new valid session.
+      if(!lastUser) {
+        if(!document.getElementById('sessionConnectionError')) {
+          const b=document.createElement('button'); b.id='sessionConnectionError'; b.textContent='Không kiểm tra được đăng nhập — Bấm thử lại';
+          b.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#b91c1c;color:#fff;padding:12px;border:0;border-radius:8px;cursor:pointer';
+          b.onclick=()=>location.reload(); (document.body||document.documentElement).append(b);
+        }
       }
-    );
-
-
-    const { data, error } = await sb
-      .from(TABLE_NV)
-      .select(`
-        ma_nv,
-        ten_nv
-      `)
-      .eq('ma_nv', ma_nv)
-      .eq('mat_khau', mat_khau)
-      .limit(1)
-      .maybeSingle();
-
-
-    /* =========================
-       6. LỖI SUPABASE
-    ========================= */
-
-    if (error) {
-
-      console.error(
-        '[CHECK_LOGIN] Supabase error:',
-        error
-      );
-
-      logoutCheck(
-        `Lỗi kiểm tra đăng nhập: ${error.message || 'Supabase error'}`
-      );
-
       return false;
-
     }
-
-
-    /* =========================
-       7. KHÔNG TÌM THẤY
-    ========================= */
-
-    if (!data) {
-
-      logoutCheck(
-        'Sai mã nhân viên hoặc mật khẩu đã thay đổi'
-      );
-
-      return false;
-
-    }
-
-
-    /* =========================
-       8. LOGIN HỢP LỆ
-    ========================= */
-
-    const loginData = {
-      ...nv,
-
-      // cập nhật lại dữ liệu mới từ Supabase
-      ...data,
-
-      // giữ mật khẩu để lần sau tiếp tục check
-      mat_khau
-    };
-
-
-    STORAGE.setItem(
-      'nv',
-      JSON.stringify(loginData)
-    );
-
-
-    /* =========================
-       9. LƯU CONTEXT TAB
-    ========================= */
-
-    sessionStorage.setItem(
-      'nv_ctx',
-      JSON.stringify({
-        ma_nv: data.ma_nv || '',
-        ten_nv: data.ten_nv || '',
-        ts: Date.now()
-      })
-    );
-
-
-    console.log(
-      '[CHECK_LOGIN] ĐĂNG NHẬP HỢP LỆ:',
-      data.ma_nv,
-      data.ten_nv || ''
-    );
-
-
-    return loginData;
-
-
-  } catch (e) {
-
-    console.error(
-      '[CHECK_LOGIN] ERROR:',
-      e
-    );
-
-
-    logoutCheck(
-      e?.message ||
-      'Không kiểm tra được đăng nhập'
-    );
-
-
-    return false;
-
-  }
-
+  })();
+  try { return await pending; } finally { pending=null; }
 }
-
-
-/* =========================
-   CHO FILE KHÁC SỬ DỤNG
-========================= */
-
-window.checkLogin = checkLogin;
-window.logoutCheck = logoutCheck;
-window.getCheckSupabase = getSupabase;
-
-
-/* =========================
-   TỰ CHECK KHI MỞ TRANG
-========================= */
-
+window.checkLogin=checkLogin;
+window.logoutCheck=goLogin;
+window.logoutSession=logoutSession;
+window.getCheckSupabase=getSupabase;
+window.sessionApi=async(action,data)=>(await client).sessionApi(action,data);
 checkLogin();
+heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},60000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkLogin(true);});
+window.addEventListener('storage',e=>{if(e.key==='nv' && !e.newValue && lastUser) checkLogin(true);});
+})();
+

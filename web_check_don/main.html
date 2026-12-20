@@ -20,7 +20,7 @@
   <script src="./js/internal_key.js"></script>
   <script src="./js/cod_config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./js/check_login.js"></script>
+  <script src="./js/check_login.js?v=20261220-session"></script>
 
   <style>
     :root {
@@ -937,38 +937,10 @@
         }
       );
 
-      $('#btnLogout')
-        .addEventListener(
-          'click',
-          () => {
-            try {
-              localStorage.removeItem(
-                'nv'
-              );
-
-              localStorage.removeItem(
-                'chatwoot_crm_user'
-              );
-            } catch {}
-
-            location.replace(
-              './login.html'
-            );
-          }
-        );
+      $('#btnLogout').addEventListener('click', () => window.logoutSession());
     }
 
-    function xoaPhienVaVeDangNhap() {
-      try {
-        localStorage.removeItem('nv');
-        localStorage.removeItem('chatwoot_crm_user');
-        sessionStorage.removeItem('nv_ctx');
-      } catch (error) {
-        console.warn('Không xóa được phiên đăng nhập:', error);
-      }
-
-      location.replace('./login.html');
-    }
+    function xoaPhienVaVeDangNhap() { window.logoutSession(); }
 
     document.addEventListener(
       'DOMContentLoaded',

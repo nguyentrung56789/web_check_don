@@ -8,9 +8,9 @@
   <script src="./js/internal_key.js"></script>
   <script src="./js/cod_config.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="./js/check_login.js"></script>
+  <script src="./js/check_login.js?v=20261220-session"></script>
 
-  <link rel="stylesheet" href="css/qly_nhanvien.css?v=20261220-status">
+  <link rel="stylesheet" href="css/qly_nhanvien.css?v=20261220-session">
 </head>
 
 <body>
@@ -38,6 +38,7 @@
           </div>
 
           <div class="toolbar-right">
+            <button class="btn" type="button" id="btnSessions" hidden>Phiên đăng nhập</button>
             <button class="btn" type="button" id="btnCreateUser">
               <span class="icon">＋</span> Tạo tài khoản
             </button>
@@ -247,8 +248,16 @@
     </section>
   </div>
 
+  <div class="modal-backdrop" id="sessionsModal">
+    <section class="modal session-modal" role="dialog" aria-modal="true" aria-labelledby="sessionsTitle">
+      <div class="modal-head"><h2 id="sessionsTitle">Thiết bị đăng nhập</h2><button class="close" data-close="sessionsModal" type="button" aria-label="Đóng">×</button></div>
+      <div class="session-toolbar"><select class="field" id="sessionFilter" aria-label="Lọc phiên"><option value="active">Phiên còn hiệu lực</option><option value="all">Tất cả phiên</option></select><button class="btn" id="btnSessionReload" type="button">⟳ Tải lại</button><span id="sessionsNote" role="status"></span></div>
+      <div class="table-wrap session-scroll"><table><thead><tr><th>Nhân viên</th><th>Thiết bị / Trình duyệt</th><th>IP / Vị trí</th><th>Đăng nhập</th><th>Hoạt động cuối</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody id="sessionsBody"></tbody></table></div>
+      <div class="modal-foot"><button class="btn" id="sessionPrev" type="button">‹ Trước</button><span id="sessionPage">Trang 1</span><button class="btn" id="sessionNext" type="button">Sau ›</button><button class="btn" data-close="sessionsModal" type="button">Đóng</button></div>
+    </section>
+  </div>
   <div class="toast" id="toast"></div>
 
-  <script src="js/qly_nhanvien.js?v=20261220-status"></script>
+  <script src="js/qly_nhanvien.js?v=20261220-session"></script>
 </body>
 </html>
