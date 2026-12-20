@@ -26,7 +26,7 @@
 <link rel="stylesheet" id="packing-scan-css" href="/css/pages/check_don.inline-10.css?v=20261220-all">
 <link rel="stylesheet" id="prep-button-visible" href="/css/pages/check_don.inline-11.css?v=20261220-all">
 <link rel="stylesheet" href="/css/pages/check_don.inline-12.css?v=20261220-all">
-<link rel="stylesheet" id="search-update-layout" href="/css/pages/check_don.inline-13.css?v=20261220-all">
+<link rel="stylesheet" id="search-update-layout" href="/css/pages/check_don.inline-13.css?v=fold2">
 <link rel="stylesheet" id="copy-invoice-css" href="/css/pages/check_don.inline-14.css?v=qr1">
 <link rel="stylesheet" id="refresh-success-css" href="/css/pages/check_don.inline-15.css?v=20261220-all">
 <link rel="stylesheet" id="searchable-filter-css" href="/css/pages/check_don.inline-16.css?v=20261220-all">
@@ -97,7 +97,6 @@
 
     </div><!-- orderHeader -->
     <div id="orderTools">
-      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
       <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
       <select id="btnPrintedFilter" autocomplete="off" aria-label="Lọc tình trạng in" title="Lọc theo lịch sử Đã in"><option value="printed" selected>Đã in</option><option value="unprinted">Chưa in</option></select>
@@ -123,12 +122,17 @@
       <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
       <label class="inline-label" for="filterNVQuet">NV quét:</label>
       <select id="filterNVQuet" autocomplete="off" title="Lọc theo id_nhan_vien của người quét trên danh sách" disabled><option value="">Tất cả NV quét</option></select>
+      <div class="order-type-group">
       <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
       <select id="filterLoaiDon" autocomplete="off" title="Lọc đơn COD hoặc không COD">
         <option value="">Tất cả</option>
         <option value="cod">Đơn COD</option>
         <option value="noncod" selected>Đơn không COD</option>
       </select>
+      <button id="btnToggleHeader" type="button" aria-expanded="true" aria-controls="orderHeader" title="Thu gọn phần quét và tìm kiếm" aria-label="Thu gọn phần quét và tìm kiếm">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m6 11 6-6 6 6M6 19l6-6 6 6"/></svg>
+      </button>
+      </div>
 
 
     </div>
@@ -219,7 +223,7 @@
 
 
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script src="/js/pages/check_don.inline-03.js?v=qr1"></script>
+<script src="/js/pages/check_don.inline-03.js?v=fold2"></script>
 
 <script id="searchable-filter-js" src="/js/pages/check_don.inline-04.js?v=20261220-all"></script>
 

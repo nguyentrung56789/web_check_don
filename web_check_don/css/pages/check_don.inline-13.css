@@ -14,10 +14,24 @@
 @media(max-width:600px){.search-update-row .order-search-actions{flex:1 1 100%}#btnOpenDeliveryPage{font-size:12px;padding:6px}}
 .search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
 .search-update-row #btnCapNhatDon{white-space:nowrap}
-#orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
-#orderTools #btnToggleHeader:hover{background:#fde047}
+
+
 @media(max-width:600px){
  .search-update-row #q{flex:1 1 100%;width:100%}
  .search-update-row .update-controls{flex:1 1 100%;margin-left:0;justify-content:flex-start}
  .search-update-row #btnCapNhatDon{flex:1 1 auto}
 }
+
+#sbState .order-type-group{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;flex:0 0 auto}
+.order-type-group label{white-space:nowrap}
+.order-type-group #filterLoaiDon{width:135px;min-width:0;flex:1 1 auto}
+#sbState #btnToggleHeader{display:inline-grid;place-items:center;flex:none;width:34px;height:32px;padding:0;border:1px solid #3e608c;border-radius:8px;color:#90dcff;background:#172f52;cursor:pointer}
+#btnToggleHeader svg{pointer-events:none}
+#btnToggleHeader[aria-expanded="false"] svg{transform:rotate(180deg)}
+#sbState #btnToggleHeader:is(:hover,:focus-visible){background:#214878;color:white;border-color:#65ccf8}
+@media(max-width:600px){
+ #sbState .order-type-group{flex:1 0 100%}
+ #sbState #btnToggleHeader{width:40px;height:40px}
+ .order-type-group #filterLoaiDon{height:40px}
+}
+@media(prefers-reduced-motion:no-preference){#btnToggleHeader svg{transition:transform .16s ease}}
