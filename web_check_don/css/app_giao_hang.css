@@ -37,7 +37,6 @@ video{width:100%;max-height:260px;border-radius:12px;background:#000;object-fit:
 .bottom-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:0;width:100%;max-width:var(--maxw);height:var(--barh);background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;align-items:center;justify-content:space-between;padding:0 12px;z-index:999}
 .bar-item{flex:1;display:flex;align-items:center;justify-content:center;font-weight:700;color:#1f2937;gap:8px}
 .bar-item button{all:unset;cursor:pointer;padding:10px 12px;border-radius:10px}
-.fab{width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1px solid #c7d2fe;background:#2563eb;color:#fff;font-size:24px;cursor:pointer;box-shadow:0 6px 20px rgba(37,99,235,.25)}
 .bell{position:relative}
 .bell-badge{position:absolute;top:6px;right:6px;min-width:18px;height:18px;border-radius:999px;background:#ef4444;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;font-weight:800;padding:0 5px}
 .sheet-wrap{position:fixed;left:50%;transform:translateX(-50%);bottom:0;max-width:var(--maxw);width:100%;z-index:1000;display:none}
@@ -141,3 +140,12 @@ video{width:100%;max-height:260px;border-radius:12px;background:#000;object-fit:
       border-radius: 999px;
       font-size: 11px;
     }
+
+/* Two equally sized mobile navigation actions; keep the pending count legible. */
+.bottom-bar{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:0 8px}
+.bottom-bar .bar-item{min-width:0;height:100%}
+.bottom-bar .bar-item button{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:44px;min-width:0;box-sizing:border-box;padding:8px 4px;text-align:center;font-size:clamp(13px,3.9vw,16px);line-height:1.25}
+.bottom-bar .bar-item+.bar-item{border-left:1px solid #e2e8f0}
+.bottom-bar .bar-item button:focus-visible{outline:2px solid #2563eb;outline-offset:-2px}
+.pending-orders-badge{min-width:24px;flex-shrink:0;padding:3px 7px;border-radius:999px;background:#e2e8f0;color:#475569;font-size:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.pending-orders-badge.has-pending{background:#fee2e2;color:#b91c1c}

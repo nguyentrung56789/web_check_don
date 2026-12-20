@@ -24,7 +24,7 @@
   <script src="https://unpkg.com/@zxing/library@0.21.3"></script>
   
 
-  <link rel="stylesheet" href="./css/app_giao_hang.css" />
+  <link rel="stylesheet" href="./css/app_giao_hang.css?v=20261220-pending-nav1" />
   <link rel="stylesheet" href="/css/pages/app_giao_hang.inline-01.css?v=20261220-all">
 
 <link rel="stylesheet" id="delivery-pending-popup-style" href="/css/pages/app_giao_hang.inline-02.css?v=20261220-all">
@@ -229,19 +229,8 @@
   <!-- THANH ĐÁY -->
   <nav class="bottom-bar">
     <div class="bar-item">
-      <button id="tabOrders" type="button">
-        Đơn hàng
-      </button>
+      <button id="tabOrders" type="button"><span>Đơn chưa giao</span> <span id="pendingOrdersBadge" class="pending-orders-badge" aria-live="polite" aria-atomic="true">…</span></button>
     </div>
-
-    <button
-      id="fabScan"
-      class="fab"
-      type="button"
-      title="Quét mã"
-    >
-      ▦
-    </button>
 
     <div class="bar-item">
       <button
@@ -288,7 +277,7 @@
           <select id="statusFilter" aria-label="Trạng thái giao hàng" title="Trạng thái giao hàng">
             <option value="">Tất cả</option>
             <option value="16">Đã kiểm</option>
-            <option value="17" selected>Đang giao</option>
+            <option value="17" selected>Chưa giao</option>
             <option value="18">Đã giao</option>
           </select>
         </div>
@@ -453,7 +442,7 @@
   
 
   
-  <script src="/js/pages/app_giao_hang.inline-01.js?v=20261220-all"></script>
+  <script src="/js/pages/app_giao_hang.inline-01.js?v=20261220-pending-nav1"></script>
 
 <dialog id="deliveryPendingDialog" aria-labelledby="deliveryPendingTitle">
   <div class="pending-dialog-head"><h2 id="deliveryPendingTitle">Đơn chưa giao của khách hàng</h2><button type="button" id="deliveryPendingClose" title="Đóng" aria-label="Đóng danh sách đơn chưa giao">×</button></div>

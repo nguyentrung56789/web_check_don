@@ -768,7 +768,16 @@ async function loadCheckins() {
   setStatus('Đang tải khách hàng…');
   try {
     const params = new URLSearchParams(location.search);
-    const ids = [...new Set((params.get('ids') || params.get('ma_kh') || '').split(',').map(x=>x.trim()).filter(Boolean))];
+    let rawIds;
+    const pendingKey=params.get('pending_key');
+    if(pendingKey!==null){
+      // A delivery map must never fall back to the entire customer directory.
+      if(!/^nc_delivery_pending_map_[a-z0-9_]+$/i.test(pendingKey))throw new Error('Bộ lọc đơn chưa giao không hợp lệ.');
+      try{rawIds=JSON.parse(sessionStorage.getItem(pendingKey)||'null');}catch{}
+      if(!Array.isArray(rawIds)||!rawIds.length||rawIds.some(x=>typeof x!=='string'||!x.trim()))
+        throw new Error('Bộ lọc đơn chưa giao đã hết hiệu lực. Đóng và mở lại bản đồ.');
+    }else rawIds=(params.get('ids')||params.get('ma_kh')||'').split(',');
+    const ids=[...new Set(rawIds.map(x=>x.trim()).filter(Boolean))];
     const result = [];
     const seen = new Set();
     const batches = ids.length ? Array.from({length:Math.ceil(ids.length/100)},(_,i)=>ids.slice(i*100,i*100+100)) : [[]];

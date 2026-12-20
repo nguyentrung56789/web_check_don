@@ -53,7 +53,7 @@
   
 
 /* global ZXing */
-window.APP_GIAO_HANG_BUILD = '2026-12-19-delivery-fast-v4-refresh';
+window.APP_GIAO_HANG_BUILD = '2026-12-20-pending-nav1';
 /* ====================== app_giao_hang.js — build r7 (NO-GEO, CHECK-IN OVERLAY, SCAN BEEP, NOTIFY PANEL) ======================
  * - KHÔNG xin GPS, KHÔNG gửi vị trí/webhook tại file này
  * - Khi lên "Giao thành công": mở checkin.html full-screen từ TRÊN xuống (truyền đúng ma_kh & ma_hd)
@@ -1081,6 +1081,7 @@ async function doSaveByMode(codeScanned){
   }catch(e){playScanBeep('error');setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
   finally{
     savingDelivery=false;if(save)save.disabled=false;
+    if(savedAt&&mode==='hang')queuePendingCountRefresh();
     if(scannedCustomer)void showCustomerPendingAfterScan(scannedCustomer,savedAt,warningSeq);
   }
 }
@@ -1118,7 +1119,7 @@ for(const field of [madon,mavd]){
 }
 
 /* ===== Bottom sheets (Đơn hàng, Chi tiết) ===== */
-const fabScan=$('#fabScan'), tabOrders=$('#tabOrders'),tabMap=$('#tabMap');
+const tabOrders=$('#tabOrders'), tabMap=$('#tabMap'), pendingOrdersBadge=$('#pendingOrdersBadge');
 const ordersWrap=$('#ordersWrap'),ordersSheet=$('#ordersSheet'),ordersList=$('#ordersList'),ordersEmpty=$('#ordersEmpty'),statusFilter=$('#statusFilter');
 const detailWrap=$('#detailWrap'),detailSheet=$('#detailSheet'),detailTitle=$('#detailTitle'),ctBody=$('#ctBody');
 const backOrders=$('#backOrders');
@@ -1158,7 +1159,7 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
 
 /* ====== MAP SHEET (iframe map_tuyen.html) ====== */
 (function(){
-  let mapWrap=null,mapSheet=null,mapFrame=null,tempQuery=null;
+  let mapWrap=null,mapSheet=null,mapFrame=null,tempQuery=null,pendingMapKey=null,mapOpening=false;
   function ensureMapSheet(){
     if(mapWrap) return;
     mapWrap=document.createElement('div'); mapWrap.id='mapWrap';
@@ -1190,26 +1191,42 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
       const st=d.createElement('style'); st.textContent=css; d.head.appendChild(st);
     }catch{}
   }
-  function openMapSheet(queryText){
+  function clearPendingMapKey(){
+    if(pendingMapKey){try{sessionStorage.removeItem(pendingMapKey);}catch{}pendingMapKey=null;}
+  }
+  function openMapSheet(queryText,pendingIds=null){
     ensureMapSheet();
+    const ids=pendingIds||safeTrim(queryText).replace(/^ma:\s*/i,'').split(/\s+/).filter(Boolean);
+    // Never open an unfiltered map from the delivery list.
+    if(!ids.length){showSlide('KHÔNG CÓ KHÁCH HÀNG CHƯA GIAO','info');return;}
+    const mapParams=new URLSearchParams(pendingIds?{}:{no_logo:'1'});
+    clearPendingMapKey();
+    if(pendingIds){
+      // A short reference avoids URL-length limits for large delivery routes.
+      const key='nc_delivery_pending_map_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+      try{
+        sessionStorage.setItem(key,JSON.stringify(ids));pendingMapKey=key;
+        mapParams.set('pending_key',key);
+      }catch(error){
+        mapParams.set('ids',ids.join(','));
+        if(mapParams.toString().length>4000)throw new Error('Không lưu được bộ lọc bản đồ. Vui lòng thử lại.');
+      }
+    }else mapParams.set('ids',ids.join(','));
     pauseCameraFor('mapWrap');clearTimeout(mapWrap._closeTimer);
-    tempQuery = queryText || null;
-    const ids=safeTrim(queryText).replace(/^ma:\s*/i,'').split(/\s+/).filter(Boolean);
-    const mapParams=new URLSearchParams({no_logo:'1'});
-    if(ids.length)mapParams.set('ids',ids.join(','));
-    mapFrame.removeAttribute('src'); mapFrame.src='map_tuyen.html?'+mapParams.toString();
+    tempQuery=pendingIds?null:(queryText||null);
     mapFrame.onload=()=>{
-      injectNoLogoCSS();
-      const qText = tempQuery ?? '';
-      if(qText) pushQueryAndReloadMap(qText);
+      if(!pendingIds)injectNoLogoCSS();
+      const qText=tempQuery??'';
+      if(qText)pushQueryAndReloadMap(qText);
       tempQuery=null;
     };
+    mapFrame.src='map_tuyen.html?'+mapParams.toString();
     mapWrap.style.display='block'; requestAnimationFrame(()=>{mapSheet.style.transform='translateY(0)';});
     document.documentElement.style.overflow='hidden'; document.body.style.overflow='hidden';
   }
   function closeMapSheet(){
     mapSheet.style.transform='translateY(100%)';
-    clearTimeout(mapWrap._closeTimer);mapWrap._closeTimer=setTimeout(()=>{mapWrap.style.display='none';resumeCameraFor('mapWrap');},220);
+    clearTimeout(mapWrap._closeTimer);mapWrap._closeTimer=setTimeout(()=>{mapWrap.style.display='none';clearPendingMapKey();mapFrame.removeAttribute('src');resumeCameraFor('mapWrap');},220);
     document.documentElement.style.overflow=''; document.body.style.overflow='';
   }
   function pushQueryAndReloadMap(queryText){
@@ -1241,20 +1258,35 @@ attachSwipe(ordersWrap,ordersSheet);attachSwipe(detailWrap,detailSheet);
       .filter(Boolean)
       .filter((v,i,a)=>a.indexOf(v)===i);
   }
-  async function openMapByCurrentFilter(){
+  async function openPendingMap(fromList){
+    if(mapOpening)return;
     if(ordersOpening){showSlide('ĐANG TẢI DANH SÁCH ĐƠN HÀNG','info');return;}
-    if(ordersActiveTask)await ordersActiveTask;
-    if(!ordersLoaded || !ordersScannerScope || ordersScannerScope.maNv!==currentEmployee()){if(!ordersLoadSeq)await setDefaultStatusFilter();await loadOrders();}
-    if(!ordersLoaded){showSlide('CHƯA TẢI XONG DANH SÁCH ĐƠN HÀNG','warn');return;}
-    const ids=getVisibleCustomerIds();
-    if(!ids.length){showSlide('KHÔNG CÓ KHÁCH HÀNG CÓ VỊ TRÍ HỢP LỆ','warn');return;}
-    const qText='ma: '+ids.join(' ');
-    try{localStorage.setItem('MAP_QUERY',qText);}catch{}
-    openMapSheet(qText);
+    mapOpening=true;
+    const button=fromList?$('#ordersMapLink'):tabMap;
+    button?.setAttribute('aria-busy','true');
+    try{
+      const user=await window.deliveryAuthReady;if(!user)return;
+      const scope=await prepareOrdersScanner();
+      const scanner=fromList?safeTrim(ordersScannerFilter.value):'';
+      const ids=new Set();
+      // Filter before pagination; include every pending customer, even beyond page one.
+      for(let offset=0;;){
+        const params=buildOrdersParams(scope,PENDING_DELIVERY_STATUS,offset,500,scanner,'');
+        params.order='id.asc';
+        const {rows,total}=await sbSelectWithCount(ORDERS_READ_VIEW,params,'ma_kh');
+        if(currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi.');
+        if(offset===0&&!scanner&&Number.isSafeInteger(total))setPendingOrderBadge(total);
+        for(const row of rows||[]){const kh=safeTrim(row.ma_kh);if(kh)ids.add(kh);}
+        offset+=(rows||[]).length;
+        if(!rows?.length || (Number.isSafeInteger(total)?offset>=total:rows.length<500))break;
+      }
+      if(!ids.size){showSlide('KHÔNG CÓ KHÁCH HÀNG CHƯA GIAO','info');return;}
+      openMapSheet('',[...ids]);
+    }catch(err){showSlide('LỖI TẢI BẢN ĐỒ: '+(err.message||err),'err');}
+    finally{mapOpening=false;button?.removeAttribute('aria-busy');}
   }
-  const handleMapClick=e=>{e.preventDefault();e.stopPropagation();openMapByCurrentFilter().catch(err=>showSlide('LỖI TẢI BẢN ĐỒ: '+(err.message||err),'err'));};
-  $('#tabMap')?.addEventListener('click',handleMapClick);
-  $('#ordersMapLink')?.addEventListener('click',handleMapClick);
+  $('#tabMap')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void openPendingMap(false);});
+  $('#ordersMapLink')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void openPendingMap(true);});
   window.__openMapForOneCustomer = (ma_kh) => {
     const kh=safeTrim(ma_kh);
     if(!kh || !getVisibleCustomerIds().includes(kh)) return;
@@ -1369,7 +1401,8 @@ scannerResults.addEventListener('keydown',e=>{
 scannerPicker.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeScannerPicker(true);}});
 document.addEventListener('pointerdown',e=>{if(!scannerPopup.hidden&&!scannerPicker.contains(e.target))closeScannerPicker();});
 
-const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Đang giao','18':'Đã giao'};
+const SHORT_ORDER_STATUS={'16':'Đã kiểm','17':'Chưa giao','18':'Đã giao'};
+const PENDING_DELIVERY_STATUS='17';
 // Tổng số đơn theo đúng bộ lọc đang áp dụng, không chỉ số đơn trên trang hiện tại.
 function setOrdersFilterCount(total=null,pending=false){
   if(!statusFilter)return;
@@ -1489,13 +1522,45 @@ function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   }
   return params;
 }
+// Count the same delivery workset that the bottom button opens (not page length).
+let pendingCountTimer=null,pendingCountAbort=null,pendingCountSeq=0;
+function setPendingOrderBadge(total){
+  if(!pendingOrdersBadge)return;
+  const valid=Number.isSafeInteger(total)&&total>=0;
+  pendingOrdersBadge.textContent=valid?total.toLocaleString('vi-VN'):'—';
+  pendingOrdersBadge.classList.toggle('has-pending',valid&&total>0);
+  tabOrders?.setAttribute('aria-label',valid?'Đơn chưa giao: '+total+' đơn':'Đơn chưa giao: chưa tải được số lượng');
+}
+async function refreshPendingOrderCount(){
+  if(document.hidden)return;
+  const seq=++pendingCountSeq;
+  pendingCountAbort?.abort();
+  const ctrl=new AbortController();pendingCountAbort=ctrl;
+  try{
+    const user=await window.deliveryAuthReady;if(!user)return;
+    const scope=await prepareOrdersScanner();
+    if(ctrl.signal.aborted||seq!==pendingCountSeq)return;
+    const {total}=await sbSelectWithCount(ORDERS_READ_VIEW,buildOrdersParams(scope,PENDING_DELIVERY_STATUS,0,1,'',''),'id',ctrl.signal);
+    if(!ctrl.signal.aborted&&seq===pendingCountSeq&&currentEmployee()===scope.maNv)setPendingOrderBadge(total);
+  }catch(err){
+    if(!ctrl.signal.aborted&&seq===pendingCountSeq){setPendingOrderBadge(null);console.warn('Không tải được số đơn chưa giao',err);}
+  }finally{if(pendingCountAbort===ctrl)pendingCountAbort=null;}
+}
+function queuePendingCountRefresh(){
+  if(document.hidden||pendingCountTimer)return;
+  pendingCountTimer=setTimeout(()=>{pendingCountTimer=null;void refreshPendingOrderCount();},650);
+}
+document.addEventListener('DOMContentLoaded',()=>{void refreshPendingOrderCount();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)queuePendingCountRefresh();});
+window.addEventListener('pageshow',e=>{if(e.persisted)queuePendingCountRefresh();});
+
 async function setDefaultStatusFilter(){
   if(!statusFilter)return;
   await loadStatusCatalog();
   statusFilter.replaceChildren(new Option('Tất cả',''));
   for(const id of ['16','17','18'])if(statusCatalog.has(id))statusFilter.add(new Option(SHORT_ORDER_STATUS[id],id));
   if(![...statusFilter.options].some(o=>o.value==='17'))throw new Error('Thiếu trạng thái Đang giao hàng (17).');
-  statusFilter.value='17';
+  statusFilter.value=PENDING_DELIVERY_STATUS;
   setOrdersFilterCount(null,true);
 }
 document.addEventListener('DOMContentLoaded',()=>{setDefaultStatusFilter().catch(e=>showSlide(e.message,'err'));});
@@ -1533,6 +1598,7 @@ ordersRefreshButton?.addEventListener('click',e=>{
   if(savingDelivery){requestOrdersRefresh();return;}
   closeScannerPicker();
   // Giữ nguyên trang, từ khóa và bộ lọc; tải lại dữ liệu chính và số đơn còn phải giao.
+  queuePendingCountRefresh();
   void loadOrders({background:ordersLoaded,manual:true});
 });
 statusFilter?.addEventListener('change',()=>{CURRENT_PAGE=1;loadOrders();});
@@ -1665,6 +1731,7 @@ function cancelOrdersLoad(){
   clearTimeout(ordersRefreshTimer);ordersRefreshTimer=null;ordersRefreshPending=false;
 }
 function requestOrdersRefresh(){
+  queuePendingCountRefresh();
   if(!ordersSheetVisible()||ordersOpening)return;
   ordersRefreshPending=true;
   if(ordersRefreshTimer||ordersActiveTask)return;
@@ -1716,6 +1783,7 @@ async function runOrdersLoad(seq,signal,background){
     rows=rows||[];
     TOTAL_ITEMS=typeof total==='number'?total:rows.length;
     setOrdersFilterCount(total);
+    if(status===PENDING_DELIVERY_STATUS&&!scanner&&!search&&Number.isSafeInteger(total))setPendingOrderBadge(total);
     TOTAL_PAGES=Math.max(1,Math.ceil(TOTAL_ITEMS/PAGE_SIZE));
     if(PAGING.info)PAGING.info.textContent=`Trang ${CURRENT_PAGE}/${TOTAL_PAGES}`;
     PAGING.prev.disabled=CURRENT_PAGE<=1;
@@ -1906,6 +1974,7 @@ supabaseReady.then(() => {
         pushNotify(`🔄 Cập nhật đơn ${ma}${tt?` → “${tt}”`:''}`);
       }catch{}
     })
+    .on('postgres_changes',{event:'DELETE',schema:'public',table:TABLE_DON},()=>{requestOrdersRefresh();})
     .on('postgres_changes',{event:'INSERT',schema:'public',table:'giao_hang'},()=>{
       requestOrdersRefresh();
     })
@@ -1916,8 +1985,6 @@ supabaseReady.then(() => {
   console.error('[REALTIME] Không khởi tạo được:', error);
 });
 
-/* ===== Nút nổi scan ===== */
-fabScan?.addEventListener('click',()=>{if(document.getElementById('app')?.style.display!=='block')return;$('#startBtn')?.click();showSlide('MỞ CAMERA QUÉT','info');});
 
 /* Ghi chú: KHÔNG xin/quản lý vị trí tại file này. Check-in mở full-screen từ TRÊN xuống. */
 
