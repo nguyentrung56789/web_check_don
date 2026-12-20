@@ -5,3 +5,14 @@
 .copy-invoice:hover,.copy-invoice:focus-visible{background:#20345e;outline:1px solid var(--brand)}
 .copy-invoice[data-copied="true"]{color:#2dd4bf;background:#103126}
 .copy-invoice svg{width:14px;height:14px;pointer-events:none}
+
+.invoice-code .show-invoice-qr{flex:0 0 26px;display:grid;place-items:center;width:26px;height:28px;border:0;background:transparent;padding:3px!important;color:#70dcfd;border-radius:6px;cursor:pointer}
+.show-invoice-qr svg{width:18px;height:18px}
+.invoice-code .show-invoice-qr:is(:hover,:focus-visible){background:#20345e;outline:1px solid currentColor}
+#invoiceQr{box-sizing:border-box;margin:auto;width:min(360px,94vw);max-height:94dvh;padding:16px;background:white;color:#142240;border:0;border-radius:16px;text-align:center;overflow:auto}
+#invoiceQr::backdrop{background:#030b20bd}
+#invoiceQr form{display:flex;justify-content:space-between;align-items:center;font-size:17px}
+#invoiceQr form button{background:#eef3fa;color:#21344c;font-size:24px;line-height:1;border:none;width:36px;height:36px;padding:0!important;cursor:pointer}
+#invoiceQr canvas{width:min(100%,60vh);height:auto;display:block;margin:auto;image-rendering:pixelated}
+#invoiceQr .qr-value{font-size:18px;overflow-wrap:anywhere}
+@media(pointer:coarse){.invoice-code .show-invoice-qr{flex-basis:34px;height:36px}}

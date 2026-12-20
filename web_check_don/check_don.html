@@ -27,7 +27,7 @@
 <link rel="stylesheet" id="prep-button-visible" href="/css/pages/check_don.inline-11.css?v=20261220-all">
 <link rel="stylesheet" href="/css/pages/check_don.inline-12.css?v=20261220-all">
 <link rel="stylesheet" id="search-update-layout" href="/css/pages/check_don.inline-13.css?v=20261220-all">
-<link rel="stylesheet" id="copy-invoice-css" href="/css/pages/check_don.inline-14.css?v=20261220-all">
+<link rel="stylesheet" id="copy-invoice-css" href="/css/pages/check_don.inline-14.css?v=qr1">
 <link rel="stylesheet" id="refresh-success-css" href="/css/pages/check_don.inline-15.css?v=20261220-all">
 <link rel="stylesheet" id="searchable-filter-css" href="/css/pages/check_don.inline-16.css?v=20261220-all">
 <link rel="stylesheet" id="printed-status-colors" href="/css/pages/check_don.inline-17.css?v=20261220-all">
@@ -219,7 +219,7 @@
 
 
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script src="/js/pages/check_don.inline-03.js?v=20261220-all"></script>
+<script src="/js/pages/check_don.inline-03.js?v=qr1"></script>
 
 <script id="searchable-filter-js" src="/js/pages/check_don.inline-04.js?v=20261220-all"></script>
 
@@ -240,6 +240,11 @@
 
 <script id="delivery-and-pending-popup-js" src="/js/pages/check_don.inline-08.js?v=20261220-all"></script>
 
+<dialog id="invoiceQr" aria-labelledby="invoiceQrTitle">
+  <form method="dialog"><strong id="invoiceQrTitle">QR hóa đơn</strong><button aria-label="Đóng" autofocus>×</button></form>
+  <div class="qr-image" aria-live="polite"></div>
+  <b class="qr-value"></b>
+</dialog>
 </body>
 </html>
 

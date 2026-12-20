@@ -1708,7 +1708,7 @@ function renderOrderTable(tb,data,rFrom,printedOnly){
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
         <td data-cell="stt" data-label="STT">${rFrom + index + 1}</td>
-        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code">${maRaw?`<button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}<span class="invoice-code-text">${ma}</span></span></td>
+        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code">${maRaw?`<button type="button" class="show-invoice-qr" data-qr-ma="${ma}" title="Hiện QR hóa đơn" aria-label="Hiện QR hóa đơn ${ma}" aria-haspopup="dialog"><svg viewBox="0 0 21 21" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M0 0h9v9H0zM2 2v5h5V2zM12 0h9v9h-9zM14 2v5h5V2zM0 12h9v9H0zM2 14v5h5v-5z"/><path d="M3 3h3v3H3zM15 3h3v3h-3zM3 15h3v3H3zM12 12h3v3h-3zM18 12h3v6h-3zM15 15h3v6h-3zM12 18h2v3h-2zM19 19h2v2h-2z"/></svg></button><button type="button" class="copy-invoice" data-copy-ma="${ma}" title="Copy mã hóa đơn" aria-label="Copy mã hóa đơn ${ma}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>`:''}<span class="invoice-code-text">${ma}</span></span></td>
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -2178,3 +2178,23 @@ window.addEventListener('message', async (ev) => {
     window.requestOrderListRefresh?.();
   }
 });
+
+document.addEventListener('click', async event => {
+  const button = event.target.closest?.('.show-invoice-qr');
+  if (!button) return;
+  event.stopPropagation();
+  const code = button.dataset.qrMa;
+  const dialog = document.getElementById('invoiceQr');
+  const image = dialog.querySelector('.qr-image');
+  dialog.querySelector('.qr-value').textContent = code;
+  image.textContent = 'Đang tạo mã QR…';
+  dialog.showModal();
+  try {
+    const {default: render} = await import('/js/pages/invoice-qr.js?v=1');
+    if (dialog.open && dialog.querySelector('.qr-value').textContent === code) {
+      image.replaceChildren(render(code));
+    }
+  } catch {
+    image.textContent = 'Không tạo được mã QR. Vui lòng đóng và thử lại.';
+  }
+}, true);
