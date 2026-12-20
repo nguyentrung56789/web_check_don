@@ -418,7 +418,6 @@
 }
 
 /* Session manager */
-#btnSessions[hidden]{display:none!important}
 .session-modal{width:min(1250px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
 .session-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px;padding:12px 16px}
 .session-toolbar select{width:auto;min-width:160px}
@@ -432,11 +431,12 @@
 @media(max-width:600px){.session-modal{width:calc(100vw - 16px)}.session-scroll{margin:0 8px}.session-toolbar{padding:10px 8px}}
 
 /* Per-employee session management */
-.col-user-actions{width:220px}
+.col-user-actions{width:250px}
 .action-group{flex-wrap:nowrap}
-.session-user-btn{border:1px solid #d3e3f7;background:#f1f7ff;color:#125eac;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
-.session-user-btn:hover{background:#e1efff;border-color:#b1d3f9}
-.session-user-btn:focus-visible,.session-all-btn:focus-visible{outline:2px solid #0b78db;outline-offset:2px}
+.session-user-link{color:#006bd6;text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;padding:7px 2px;margin-right:4px}
+.session-user-link:hover{text-decoration:underline}
+.session-count{font-variant-numeric:tabular-nums}
+.session-user-link:focus-visible,.session-all-btn:focus-visible{outline:2px solid #0b78db;outline-offset:2px}
 .session-heading{min-width:0}.session-head h2{overflow-wrap:anywhere}
 .session-employee{margin-top:4px;font-size:13px;color:#64748b}
 .session-employee[hidden],.session-all-btn[hidden]{display:none!important}

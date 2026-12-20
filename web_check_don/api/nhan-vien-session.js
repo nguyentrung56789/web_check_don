@@ -124,6 +124,32 @@ export default async function handler(req,res) {
     }
     const admin = (await userPayload(nv)).can_manage_sessions;
     if (!admin) throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
+    if (action === 'counts') {
+      if(!Array.isArray(body.nhan_vien_ids)||body.nhan_vien_ids.length>50)throw statusError(400,'Danh sách nhân viên không hợp lệ');
+      const ids=[...new Set(body.nhan_vien_ids.map(employeeId))];
+      const counts=Object.fromEntries(ids.map(id=>[id,0]));
+      if(!ids.length)return res.status(200).json({counts});
+      // Only valid sessions, with current employee activity and session version;
+      // return counts only, never device information or tokens.
+      const cutoff=now(),pageSize=250;
+      let lastId=null;
+      for(;;){
+        const rows=await db(T,{
+          select:'id,nhan_vien_id,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(hoat_dong,session_version)',
+          nhan_vien_id:'in.('+ids.join(',')+')',dang_xuat_luc:'is.null',het_han_luc:'gt.'+cutoff,
+          order:'id.asc',limit:pageSize,...(lastId?{id:'gt.'+lastId}:{})
+        });
+        for(const item of rows){
+          const employee=item.kv_nhan_vien;
+          if(employee?.hoat_dong===true&&Number(item.session_version)===Number(employee.session_version)){
+            counts[item.nhan_vien_id]++;
+          }
+        }
+        if(rows.length<pageSize)break;
+        lastId=rows[rows.length-1].id;
+      }
+      return res.status(200).json({counts});
+    }
     if (action === 'list') {
       const limit = 100, offset = Math.max(0,Math.min(100000,Math.floor(Number(body.offset)||0)));
       const targetId = body.nhan_vien_id == null ? null : employeeId(body.nhan_vien_id);

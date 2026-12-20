@@ -1,4 +1,4 @@
-const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
+const APP_VERSION = '20261220_PER_EMPLOYEE_SESSION_COUNTS';
     console.log('Đang chạy bản:', APP_VERSION);
     const USER_TABLE = 'kv_nhan_vien';
     const ROLE_TABLE = 'kv_vai_tro';
@@ -7,6 +7,7 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
 
     let supabaseClient = null;
     let canManageSessions = false;
+    let sessionCountSequence = 0;
     let currentPage = 1;
     let totalRows = 0;
     let currentUsers = [];
@@ -249,6 +250,7 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
         currentUsers=data || [];
         totalRows=Number.isInteger(count)?count:currentUsers.length;
         renderUsers();
+        void refreshSessionCounts();
         updateSelectionUI();
         updatePagination();
       }catch(error){
@@ -302,7 +304,7 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
             </td>
             <td>
               <div class="action-group">
-                ${canManageSessions? `<button type="button" class="session-user-btn manage-user-sessions" data-id="${escapeHtml(row.id)}" title="Quản lý đăng nhập của ${escapeHtml(row.ten_nv || 'nhân viên')}">Phiên đăng nhập</button>` : ''}
+                <a href="#sessionsModal" class="session-user-link manage-user-sessions" data-id="${escapeHtml(row.id)}" title="Quản lý đăng nhập của ${escapeHtml(row.ten_nv || 'nhân viên')}">Quản lý đăng nhập <span class="session-count">(${canManageSessions?'…':'—'})</span></a>
                 <button class="action-btn edit-user" data-id="${escapeHtml(row.id)}" title="Sửa">✎</button>
                 <button class="action-btn delete delete-user" data-id="${escapeHtml(row.id)}" title="Xóa">🗑</button>
               </div>
@@ -315,7 +317,8 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
         el.addEventListener('change',handleRowCheck);
       });
       document.querySelectorAll('.manage-user-sessions').forEach(el=>{
-        el.addEventListener('click',()=>{
+        el.addEventListener('click',event=>{
+          event.preventDefault();
           const employee=currentUsers.find(row=>String(row.id)===el.dataset.id);
           if(employee)openEmployeeSessions(employee);
         });
@@ -326,6 +329,28 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
       document.querySelectorAll('.delete-user').forEach(el=>{
         el.addEventListener('click',()=>deleteUser(el.dataset.id));
       });
+    }
+
+    // One authenticated, batched count request for the current page; never block the staff table.
+    async function refreshSessionCounts(){
+      const seq=++sessionCountSequence, version=userLoadVersion;
+      if(!canManageSessions || !currentUsers.length)return;
+      const ids=currentUsers.map(row=>row.id);
+      const update=(counts,error=false)=>{
+        if(seq!==sessionCountSequence||version!==userLoadVersion)return;
+        document.querySelectorAll('.manage-user-sessions').forEach(link=>{
+          const label=link.querySelector('.session-count');
+          if(!label)return;
+          const count=counts?.[link.dataset.id];
+          const known=!error&&Number.isInteger(count)&&count>=0;
+          label.textContent=known?'('+count+')':'(—)';
+          label.title=known?count+' phiên đăng nhập còn hiệu lực':'Chưa tải được số phiên đăng nhập';
+        });
+      };
+      try{
+        const result=await window.sessionApi('counts',{nhan_vien_ids:ids});
+        update(result.counts);
+      }catch(error){update(null,true);}
     }
 
     function updatePagination(){
@@ -784,7 +809,7 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSIONS_V2';
     });
 
 
-// Phiên đăng nhập: mỗi lần mở chỉ tải nhân viên đã chọn, trừ nút Tất cả phiên.
+// Phiên đăng nhập: mỗi lần mở chỉ tải nhân viên đã chọn.
 let sessionOffset=0,sessionSequence=0,sessionTarget=null,sessionBusy=false;
 const sessionDate=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
 const sessionOpen=()=> $('sessionsModal').classList.contains('show');
@@ -799,13 +824,14 @@ function setSessionTarget(target){
   $('btnRevokeAll').hidden=!selected;
   $('btnRevokeAll').disabled=true;
 }
-function openEmployeeSessions(target=null){
-  if(!canManageSessions)return;
+function openEmployeeSessions(target){
+  if(!target)return;
   sessionOffset=0;
   setSessionTarget(target);
   $('sessionFilter').value='active';
   openModal('sessionsModal');
   loadSessions();
+  void refreshSessionCounts();
 }
 function emptySessionRow(message){
   const tr=document.createElement('tr'),td=document.createElement('td');
@@ -825,7 +851,7 @@ async function endOneSession(item,employee,open,button,currentId){
     if(result.self){await window.logoutCheck('Phiên hiện tại đã được thu hồi');return;}
     showToast(result.changed?'Đã đăng xuất thiết bị':'Phiên đã kết thúc','ok');
   }catch(e){showToast(e.message,'err');button.disabled=false;}
-  finally{sessionBusy=false;if(sessionOpen()){if(String(sessionTarget?.id??'')===String(targetId??''))sessionOffset=0;await loadSessions();}}
+  finally{sessionBusy=false;void refreshSessionCounts();if(sessionOpen()){if(String(sessionTarget?.id??'')===String(targetId??''))sessionOffset=0;await loadSessions();}}
 }
 async function loadSessions(){
   const seq=++sessionSequence,targetId=sessionTarget?.id,all=$('sessionFilter').value==='all';
@@ -865,8 +891,8 @@ async function loadSessions(){
     $('btnRevokeAll').disabled=!sessionTarget||!data.has_active||sessionBusy;
   }catch(e){if(seq===sessionSequence&&sessionOpen()){$('sessionsBody').replaceChildren();emptySessionRow('Không tải được dữ liệu.');$('sessionsNote').textContent=e.message;}}
 }
-$('btnSessions').addEventListener('click',()=>openEmployeeSessions());
-$('btnSessionReload').addEventListener('click',loadSessions);
+$('btnSessionReload').addEventListener('click',()=>{void loadSessions();void refreshSessionCounts();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshSessionCounts();});
 $('sessionFilter').addEventListener('change',()=>{sessionOffset=0;loadSessions();});
 $('sessionPrev').addEventListener('click',()=>{sessionOffset=Math.max(0,sessionOffset-100);loadSessions();});
 $('sessionNext').addEventListener('click',()=>{sessionOffset+=100;loadSessions();});
@@ -884,6 +910,7 @@ $('btnRevokeAll').addEventListener('click',async()=>{
   }catch(e){showToast(e.message,'err');}
   finally{
     sessionBusy=false;
+    void refreshSessionCounts();
     if(sessionOpen()){if(String(sessionTarget?.id??'')===String(target.id))sessionOffset=0;await loadSessions();}
   }
 });
@@ -912,7 +939,6 @@ $('btnRevokeAll').addEventListener('click',async()=>{
 
         loginOk = true;
         canManageSessions = loginData.can_manage_sessions === true;
-        $('btnSessions').hidden = !canManageSessions;
 
         console.log(
           '[QLY_NHANVIEN] LOGIN OK:',
