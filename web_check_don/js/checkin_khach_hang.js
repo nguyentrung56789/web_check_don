@@ -688,6 +688,13 @@ async function getSupabaseLib(){
     }
 
     const currentBtn = document.querySelector(`.ma-kh-btn[data-id="${cssEscapeSafe(ma_kh)}"]`);
+    // Capture the selected customer's saved information before updating the row.
+    const customer = currentBtn?.closest('tr')?.dataset || {};
+    const ten_kh = String(customer.ten_kh || '').trim();
+    const dia_chi = String(customer.dia_chi || '').trim();
+    const phuong_xa = String(customer.phuong_xa || '').trim();
+    const thanh_pho = String(customer.thanh_pho || '').trim();
+    const dia_chi_day_du = [...new Set([dia_chi, phuong_xa, thanh_pho].filter(Boolean))].join(', ');
 
     $$('#tbody .ma-kh-btn:not(.ma-kh-disabled)').forEach(btn=>{
       btn.disabled = true;
@@ -707,6 +714,11 @@ async function getSupabaseLib(){
       const payload = {
         action: 'checkin',
         ma_kh,
+        ten_kh,
+        dia_chi,
+        phuong_xa,
+        thanh_pho,
+        dia_chi_day_du,
         ma_nv:  AUTH_NV.ma_nv,
         ten_nv: AUTH_NV.ten_nv || null,
         lat: Number(coords.lat),
