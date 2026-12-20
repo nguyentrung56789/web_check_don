@@ -125,6 +125,21 @@ export default async function handler(req,res) {
       res.setHeader('Set-Cookie',cookie('',0));
       return res.status(200).json({ok:true});
     }
+    if (action === 'salon_location') {
+      const {lat,lng} = body;
+      if (![lat,lng].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lng)>180)
+        throw statusError(400,'Tọa độ không hợp lệ');
+      const {nv} = await currentJoinedRead(req);
+      const code=String(nv.ma_nv??'').trim();
+      if (!code || code !== body.employee) throw statusError(403,'Tài khoản đã thay đổi');
+      const meta=metadata(req);
+      const rows=await db('lay_vi_tri_nhan_vien',{select:'ngay_gio'},'POST',{
+        ma_nv:code, kinh_do:lng, vi_do:lat, ngay_gio:now(),
+        loai_may:meta.he_dieu_hanh+' - '+meta.trinh_duyet
+      });
+      if (!rows?.[0]?.ngay_gio) throw statusError(502,'Chưa lưu được vị trí');
+      return res.status(200).json({ok:true});
+    }
     const adminRead=action==='list'||action==='counts';
     const fastCheck=action==='check_fast';
     const { session,nv,roleName } = adminRead||fastCheck?await currentJoinedRead(req,adminRead):await current(req);

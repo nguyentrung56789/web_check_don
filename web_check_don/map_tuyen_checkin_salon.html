@@ -24,7 +24,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/check_login.js?v=20261220-all-realtime"></script>
 
-  <link rel="stylesheet" href="/css/pages/map_tuyen_checkin_salon.inline-01.css?v=20261220-all">
+  <link rel="stylesheet" href="/css/pages/map_tuyen_checkin_salon.inline-01.css?v=gps10a">
   <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
   <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -79,6 +79,7 @@
 
 <button id="gpsBtn">📍</button>
 <button id="btnAddLocation" type="button" disabled>＋ Thêm vị trí</button>
+<span id="shareGPS" role="status" hidden></span>
 <div id="map"></div>
 
 <template id="customerFormTemplate"><main><header><span id="title">Form khách hàng</span><button id="close" type="button">✕</button></header><form id="form">
@@ -89,7 +90,7 @@
 <div class="field"><label for="mo_ta">Mô tả</label><textarea id="mo_ta" placeholder="Nhập mô tả..."></textarea></div><hr><div class="field"><label for="Da_mua_hang">Đã mua hàng</label><select id="Da_mua_hang"><option value="false">Chưa mua</option><option value="true">Đã mua</option><option value="">Chưa xác định</option></select></div>
 <div class="row"><button id="save" type="submit" disabled>Lưu cập nhật</button><button id="gps" type="button" disabled>Lấy vị trí</button></div><small>Đọc dữ liệu từ sql_nv_checkin_khach_hang · Lưu theo mã khách hàng (ma_kh).</small><div id="msg" role="status">Đang tải dữ liệu...</div></form></main>
 </template>
-<script src="/js/pages/map_tuyen_checkin_salon.inline-01.js?v=20261220-all"></script>
+<script src="/js/pages/map_tuyen_checkin_salon.inline-01.js?v=gps10a"></script>
 
 </body>
 </html>

@@ -196,3 +196,6 @@
     .gps-arrow.has-heading .arrow-shape { display:block; }
     .gps-arrow.has-heading .dot-shape { display:none; }
   
+#shareGPS:not([hidden]){position:fixed;left:10px;bottom:calc(48px + env(safe-area-inset-bottom,0px));z-index:1900;max-width:min(55vw,265px);padding:5px 8px;border:1px solid #bed6dd;border-radius:12px;background:#fff;color:#075985;font:600 12px/1.4 system-ui;box-shadow:0 2px 8px #1233;pointer-events:none}
+#shareGPS[data-state="ok"]{color:#067443}
+#shareGPS[data-state="error"]{color:#ac301b}
