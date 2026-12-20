@@ -390,6 +390,41 @@ $('form').onsubmit=async e=>{
     }
   );
 
+  // Only the visible salon map should prevent automatic screen sleep.
+  function keepMapAwake(){
+    if(!navigator.wakeLock?.request) return;
+    let lock=null, pending=false, active=true, retry;
+    const visible=()=>active && document.visibilityState==='visible';
+    async function acquire(){
+      if(!visible() || pending || lock) return;
+      pending=true;
+      try {
+        const next=await navigator.wakeLock.request('screen');
+        if(!visible()){ await next.release(); return; }
+        lock=next;
+        next.addEventListener('release',()=>{
+          if(lock!==next) return;
+          lock=null;
+          if(visible()) retry=setTimeout(acquire,3000);
+        },{once:true});
+      } catch { /* Retry on the next interaction if power settings allow. */ }
+      finally { pending=false; }
+    }
+    function sync(){
+      clearTimeout(retry);
+      if(visible()){ void acquire(); return; }
+      const prev=lock;
+      lock=null;
+      if(prev) void prev.release().catch(()=>{});
+    }
+    document.addEventListener('visibilitychange',sync);
+    window.addEventListener('pagehide',()=>{active=false;sync();});
+    window.addEventListener('pageshow',()=>{active=true;sync();});
+    window.addEventListener('pointerup',acquire,{passive:true});
+    sync();
+  }
+  keepMapAwake();
+
   const map = L.map("map", { zoomControl:false, rotate:true, bearing:0, rotateControl:false, touchRotate:false, shiftKeyRotate:false, compassBearing:false }).setView([20.85,106.68], 12);
 
   // Nền bản đồ OpenStreetMap phổ biến, không cần API key.
@@ -489,7 +524,7 @@ $('form').onsubmit=async e=>{
       if (error) throw error;
       if (!data || data.length === 0) break;
 
-      allRows = allRows.concat(data);
+      allRows.push(...data);
 
       if (data.length < pageSize) break;
       from += pageSize;
@@ -512,7 +547,7 @@ $('form').onsubmit=async e=>{
       if (error) throw error;
       if (!data || data.length === 0) break;
 
-      allRows = allRows.concat(data);
+      allRows.push(...data);
 
       if (data.length < pageSize) break;
       from += pageSize;
@@ -521,8 +556,7 @@ $('form').onsubmit=async e=>{
     return allRows;
   }
 
-  const data = await fetchAllRows();
-  const checkinHistory = await fetchAllCheckinRows();
+  const [data,checkinHistory] = await Promise.all([fetchAllRows(),fetchAllCheckinRows()]);
   const tongCheckinTheoKH = new Map();
 
   checkinHistory.forEach(r => {
@@ -533,7 +567,7 @@ $('form').onsubmit=async e=>{
   });
 
   let points = [];
-  let markers = [];
+
   const pointByMaKh = new Map();
 
   data.forEach((r,i)=>{
@@ -554,17 +588,16 @@ $('form').onsubmit=async e=>{
       className:""
     });
 
+    const rowMaKh = String(r.ma_kh || "").trim();
+    const wardCityLabel = getWardCityLabel(r);
+    const mk = L.marker([lat,lng],{icon}).bindPopup(()=>{
     const googleMapLink = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
     const formURL = new URL(window.location.pathname, window.location.origin);
     formURL.searchParams.set("ma_kh", String(r.ma_kh));
     formURL.searchParams.set("v", "5");
     const formLink = formURL.href;
-    const rowMaKh = String(r.ma_kh || "").trim();
-    const khKey = String(r.ma_kh || "").trim();
-    const tongCheckinKH = tongCheckinTheoKH.get(khKey) || 0;
-    const wardCityLabel = getWardCityLabel(r);
-
-    const mk = L.marker([lat,lng],{icon}).bindPopup(`
+    const tongCheckinKH = tongCheckinTheoKH.get(rowMaKh) || 0;
+    return `
       <b>${esc(r.ten_kh || "Không tên")}</b><br>
       Mã KH: ${esc(r.ma_kh || "")}<br>
       Địa chỉ: ${esc(r.dia_chi || "")}<br>
@@ -601,15 +634,15 @@ $('form').onsubmit=async e=>{
          style="display:block;margin-top:8px;padding:10px 12px;background:#2563eb;color:white;text-align:center;border-radius:8px;text-decoration:none;font-weight:700;">
          📍 Chỉ đường Google Map
       </a>
-    `);
-
-    mk.addTo(map);
+    `;
+    });
 
     const point = {
       stt,
       lat,
       lng,
       marker: mk,
+      matched:true,
       color,
       level,
       bought,
@@ -624,7 +657,7 @@ $('form').onsubmit=async e=>{
     points.push(point);
     if (rowMaKh) pointByMaKh.set(rowMaKh, point);
 
-    markers.push(mk);
+
   });
 
   async function stopActiveByMaKh(maKh){
@@ -705,10 +738,34 @@ $('form').onsubmit=async e=>{
     stopActiveByMaKh(btn.dataset.stopId);
   });
 
-  if(markers.length){
-    const grp = L.featureGroup(markers);
-    map.fitBounds(grp.getBounds(),{padding:[50,50]});
+  // Limit Leaflet layers to the viewport plus a margin for panning.
+  let drawFrame=0;
+  function refreshMarkers(){
+    cancelAnimationFrame(drawFrame);
+    const bounds=map.getBounds().pad(0.25);
+    const add=[];
+    for(const p of points){
+      const show=p.matched && p.row.con_hoat_dong!==false && bounds.contains([p.lat,p.lng]);
+      if(show){
+        if(!map.hasLayer(p.marker)) add.push(p);
+      } else if(map.hasLayer(p.marker)) map.removeLayer(p.marker);
+    }
+    let i=0;
+    function batch(){
+      const end=performance.now()+6;
+      while(i<add.length){
+        const p=add[i++];
+        if(p.row.con_hoat_dong!==false) p.marker.addTo(map);
+        if(performance.now()>=end) break;
+      }
+      if(i<add.length) drawFrame=requestAnimationFrame(batch);
+    }
+    if(add.length) drawFrame=requestAnimationFrame(batch);
   }
+  if(points.length) map.fitBounds(points.map(p=>[p.lat,p.lng]),{padding:[50,50],maxZoom:18,animate:false});
+  map.on('moveend resize',refreshMarkers);
+  refreshMarkers();
+
 
   // GPS + la bàn + heading-up. Các marker khách hàng giữ nguyên.
   let userMarker = null, userCircle = null;
@@ -835,7 +892,7 @@ $('form').onsubmit=async e=>{
     if (Date.now()-compassAt > 2500 && gpsHeading !== null) acceptHeading(gpsHeading);
     if (following) {
       if (!centered) { map.setView(latlng,18,{animate:false}); centered = true; }
-      else map.panTo(latlng,{animate:false});
+      else if(map.latLngToLayerPoint(latlng).distanceTo(map.latLngToLayerPoint(map.getCenter()))>5) map.panTo(latlng,{animate:false});
     }
     drawHeading();
   }
@@ -1065,7 +1122,7 @@ $('form').onsubmit=async e=>{
       if (selectedWardKeys.size && !selectedWardKeys.has(p.wardKey)) ok = false;
 
       if(q){
-        const text = `
+        const text = p.searchText ??= `
           ${r.ma_kh || ""}
           ${r.ten_kh || ""}
           ${r.dia_chi || ""}
@@ -1082,14 +1139,10 @@ $('form').onsubmit=async e=>{
         if(!text.includes(q)) ok = false;
       }
 
-      if(ok){
-        if(!map.hasLayer(p.marker)) p.marker.addTo(map);
-      }else{
-        if(map.hasLayer(p.marker)) map.removeLayer(p.marker);
-      }
+      p.matched=ok;
     });
 
-    const remain = points.filter(p => map.hasLayer(p.marker));
+    const remain = points.filter(p => p.matched);
 
     // Tự động gom/thu bản đồ theo đúng các chấm còn đang hiển thị.
     if (remain.length === 1) {
@@ -1101,21 +1154,23 @@ $('form').onsubmit=async e=>{
 
     } else if (remain.length > 1) {
 
-      const visibleMarkers = remain.map(p => p.marker);
-      const group = L.featureGroup(visibleMarkers);
-
       map.fitBounds(
-        group.getBounds(),
+        remain.map(p=>[p.lat,p.lng]),
         {
           padding: [50, 50],
-          maxZoom: 17
+          maxZoom: 17, animate:false
         }
       );
     }
+    refreshMarkers();
   }
 
   levelFilter.onchange = applyFilter;
-  searchBox.oninput = applyFilter;
+  let searchTimer;
+  searchBox.oninput = ()=>{
+    clearTimeout(searchTimer);
+    searchTimer=setTimeout(applyFilter,160);
+  };
 
 })().catch(err => {
   const msg = String(
