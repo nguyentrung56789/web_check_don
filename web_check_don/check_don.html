@@ -11,8 +11,30 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
 <script src="/js/check_login.js?v=20261220-all-realtime"></script>
 
-<link rel="stylesheet" href="/css/pages/check_don.bundle.css?v=20261220-filter3">
-<link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
+<link rel="stylesheet" href="/css/pages/check_don.inline-01.css?v=20261220-all">
+
+<link rel="stylesheet" href="/css/pages/check_don.inline-02.css?v=20261220-all">
+<link rel="stylesheet" href="/css/pages/check_don.inline-03.css?v=20261220-all">
+
+<link rel="stylesheet" id="compact-responsive" href="/css/pages/check_don.inline-04.css?v=20261220-all">
+
+<link rel="stylesheet" id="center-bell-update-spinner" href="/css/pages/check_don.inline-05.css?v=20261220-all">
+<link rel="stylesheet" href="/css/pages/check_don.inline-06.css?v=20261220-all">
+<link rel="stylesheet" id="customer-map-popup" href="/css/pages/check_don.inline-07.css?v=20261220-all">
+<link rel="stylesheet" id="mobile-date-time-fix" href="/css/pages/check_don.inline-08.css?v=20261220-all">
+<link rel="stylesheet" id="packing-selection-css" href="/css/pages/check_don.inline-09.css?v=20261220-all">
+<link rel="stylesheet" id="packing-scan-css" href="/css/pages/check_don.inline-10.css?v=20261220-all">
+<link rel="stylesheet" id="prep-button-visible" href="/css/pages/check_don.inline-11.css?v=20261220-all">
+<link rel="stylesheet" href="/css/pages/check_don.inline-12.css?v=20261220-all">
+<link rel="stylesheet" id="search-update-layout" href="/css/pages/check_don.inline-13.css?v=20261220-all">
+<link rel="stylesheet" id="copy-invoice-css" href="/css/pages/check_don.inline-14.css?v=20261220-all">
+<link rel="stylesheet" id="refresh-success-css" href="/css/pages/check_don.inline-15.css?v=20261220-all">
+<link rel="stylesheet" id="searchable-filter-css" href="/css/pages/check_don.inline-16.css?v=20261220-all">
+<link rel="stylesheet" id="printed-status-colors" href="/css/pages/check_don.inline-17.css?v=20261220-all">
+<link rel="stylesheet" id="pager-fixed-footer" href="/css/pages/check_don.inline-18.css?v=20261220-all">
+
+<link rel="stylesheet" id="delivery-and-pending-popups" href="/css/pages/check_don.inline-19.css?v=20261220-all">
+  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
   <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/icons/ngocchau-180.png">
@@ -75,6 +97,7 @@
 
     </div><!-- orderHeader -->
     <div id="orderTools">
+      <button id="btnToggleHeader" class="btn-action" type="button" aria-expanded="true" aria-controls="orderHeader">Thu nhỏ ▴</button>
       <label class="mobile-select-page"><input id="selectPageMobile" autocomplete="off" type="checkbox" aria-label="Chọn tất cả đơn trên trang"> Cả trang</label>
       <button id="btnSelectedOnly" class="btn-action" type="button" aria-pressed="false">Lọc đã chọn (0)</button>
       <select id="btnPrintedFilter" autocomplete="off" aria-label="Lọc tình trạng in" title="Lọc theo lịch sử Đã in"><option value="printed" selected>Đã in</option><option value="unprinted">Chưa in</option></select>
@@ -85,28 +108,29 @@
       <a id="unpackedOrderNotice" href="./don_dong_hang.html" target="_blank" rel="noopener" aria-live="polite" title="Mở danh sách đơn chưa đóng" hidden></a>
       <span id="selectionCount" role="status">Đã chọn 0</span>
     </div>
-    <div class="state muted" id="sbState">
-      <span class="cd-status">Supabase <b id="sbMsg" class="muted">đang tải…</b></span>
+    <div class="state muted" id="sbState" style="display:flex;align-items:center;flex-wrap:wrap">
+      Supabase: <b id="sbMsg" class="muted" style="margin:0 8px;">đang tải…</b>
 
 
 
-      <div class="cd-filter"><label class="inline-label" for="filterTrangThai">Trạng thái:</label>
+      <label class="inline-label" for="filterTrangThai">Trạng thái:</label>
       <select id="filterTrangThai" autocomplete="off" title="Lọc theo mã trạng thái">
         <option value="">Tất cả</option>
         <option value="delivery_pending" selected>Chưa giao thành công</option>
-      </select></div>
+      </select>
 
-      <div class="cd-filter"><label class="inline-label" for="filterNhanVien">NV bán:</label>
-      <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select></div>
-      <div class="cd-filter"><label class="inline-label" for="filterNVQuet">NV quét:</label>
-      <select id="filterNVQuet" autocomplete="off" title="Lọc theo id_nhan_vien của người quét trên danh sách" disabled><option value="">Tất cả NV quét</option></select></div>
-      <div class="cd-filter"><label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
+      <label class="inline-label" for="filterNhanVien">NV bán:</label>
+      <select id="filterNhanVien" autocomplete="off" title="Lọc chính xác theo id_nv" disabled><option value="">Đang kiểm tra quyền…</option></select>
+      <label class="inline-label" for="filterNVQuet">NV quét:</label>
+      <select id="filterNVQuet" autocomplete="off" title="Lọc theo id_nhan_vien của người quét trên danh sách" disabled><option value="">Tất cả NV quét</option></select>
+      <label class="inline-label" for="filterLoaiDon">Loại đơn:</label>
       <select id="filterLoaiDon" autocomplete="off" title="Lọc đơn COD hoặc không COD">
         <option value="">Tất cả</option>
         <option value="cod">Đơn COD</option>
         <option value="noncod" selected>Đơn không COD</option>
-      </select></div>
-      <button id="btnToggleHeader" type="button" aria-expanded="true" aria-controls="orderHeader" aria-label="Thu gọn phần quét và tìm kiếm" title="Thu gọn phần quét và tìm kiếm"></button>
+      </select>
+
+
     </div>
     <div class="grid">
       <table>
@@ -195,7 +219,7 @@
 
 
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script src="/js/pages/check_don.inline-03.js?v=20261220-filter3"></script>
+<script src="/js/pages/check_don.inline-03.js?v=20261220-all"></script>
 
 <script id="searchable-filter-js" src="/js/pages/check_don.inline-04.js?v=20261220-all"></script>
 
