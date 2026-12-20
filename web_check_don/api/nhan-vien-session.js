@@ -133,7 +133,9 @@ export default async function handler(req,res) {
         const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
         if (!rows.length) throw statusError(401,'Phiên đã bị đăng xuất');
       }
-      return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id});
+      // The opaque channel identifier contains no cookie/token or employee data.
+      const logoutTopic=fastCheck?'nv-logout:'+digest('logout:'+digest(tokenFrom(req))):undefined;
+      return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id,...(fastCheck?{logout_topic:logoutTopic}:{})});
     }
     if (action === 'gps') {
       const {lat,lng,accuracy} = body;

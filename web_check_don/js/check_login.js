@@ -3,14 +3,58 @@
 let checkSupabase = null;
 // Opt-in only: checkin_khach_hang.html uses the joined fast verification endpoint.
 const sessionMode=document.currentScript?.dataset?.sessionMode==='checkin-pilot';
-const heartbeatMs=sessionMode?10000:60000;
 const checkAction=sessionMode?'check_fast':'check';
 const client = import('/js/session_client.js?v=20261220-session');
 let pending = null, lastUser = null, checkedAt = 0, heartbeat = null;
 let redirecting = false;
+let logoutRealtime=null,logoutChannel=null,logoutTopic='',signalCheckPending=false;
+function stopLogoutListener(){
+  const channel=logoutChannel;
+  logoutChannel=null;logoutTopic='';
+  if(channel&&logoutRealtime)void logoutRealtime.removeChannel(channel).catch(()=>{});
+}
+function recheckAfterSignal(){
+  // Even a public broadcast is only a wake-up hint. The server decides if the
+  // current cookie is actually revoked; a forged message cannot log someone out.
+  if(!sessionMode||redirecting||signalCheckPending)return;
+  signalCheckPending=true;
+  void (async()=>{
+    try{
+      if(pending)await pending;
+      if(!redirecting)await checkLogin(true);
+    }finally{signalCheckPending=false;}
+  })();
+}
+function listenForSessionRevocation(topic){
+  if(!sessionMode||redirecting||!/^nv-logout:[0-9a-f]{64}$/.test(String(topic||'')))return;
+  if(topic===logoutTopic&&logoutChannel)return;
+  stopLogoutListener();
+  try{
+    // Separate Realtime-only client with the project's PUBLISHABLE key.
+    // Never reuse the application's database key for this listener.
+    if(!logoutRealtime){
+      if(!window.supabase?.createClient)throw new Error('Thiếu thư viện Realtime');
+      logoutRealtime=window.supabase.createClient("https://cywtgdtsxajczljspwxe.supabase.co","sb_publishable_7JQgLYYV4lInX4HLl7JSNw_6Ou9ghPZ",{
+        auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+      });
+    }
+    const channel=logoutRealtime.channel(topic,{config:{private:false,broadcast:{self:false}}});
+    logoutChannel=channel;logoutTopic=topic;
+    channel.on('broadcast',{event:'session_revoked'},()=>{
+      if(logoutChannel===channel)recheckAfterSignal();
+    }).subscribe(status=>{
+      // Also verify once on join/rejoin, covering revocation while disconnected.
+      if(logoutChannel===channel&&status==='SUBSCRIBED')recheckAfterSignal();
+    });
+  }catch(error){
+    stopLogoutListener();
+    console.warn('[CHECK_LOGIN] Chưa kết nối được Realtime:',error.name);
+  }
+}
 async function goLogin(reason = '') {
   if(redirecting) return;
   redirecting = true;
+  stopLogoutListener();
   const {clearContext} = await client;
   clearContext();
   if(sessionMode){
@@ -254,7 +298,8 @@ async function checkLogin(force = false) {
       const previous=lastUser;
       lastUser=c.saveContext(result.user);
       checkedAt=Date.now();
-      if(previous && String(previous.id)!==String(lastUser.id)) { location.reload(); return false; }
+      if(previous && String(previous.id)!==String(lastUser.id)) { stopLogoutListener();location.reload(); return false; }
+      if(sessionMode)listenForSessionRevocation(result.logout_topic);
       return lastUser;
     } catch(e) {
       if(e.status===401) { await goLogin('Phiên đăng nhập đã kết thúc.'); return false; }
@@ -278,11 +323,13 @@ window.logoutSession=logoutSession;
 window.getCheckSupabase=getSupabase;
 window.sessionApi=async(action,data)=>(await client).sessionApi(action,data);
 checkLogin();
-heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},heartbeatMs);
+// Only legacy pages keep their existing fallback heartbeat. The check-in pilot is event-driven.
+if(!sessionMode)heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},60000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkLogin(true);});
 if(sessionMode){
   window.addEventListener('focus',()=>{if(document.visibilityState==='visible'&&Date.now()-checkedAt>1500)checkLogin(true);});
   window.addEventListener('pageshow',e=>{if(e.persisted)checkLogin(true);});
+  window.addEventListener('online',()=>{if(document.visibilityState==='visible')checkLogin(true);});
 }
 window.addEventListener('storage',e=>{if(e.key==='nv' && !e.newValue && lastUser) checkLogin(true);});
 })();
