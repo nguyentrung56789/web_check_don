@@ -1,0 +1,16 @@
+.nc-pwa-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px}
+.nc-pwa-heading h1{margin:0}
+.nc-pwa-install{display:inline-flex;gap:6px;align-items:center;justify-content:center;border:1px solid #319c98;background:#123637;color:#c8fff6;border-radius:10px;padding:9px 13px;font:600 14px/1.2 system-ui,sans-serif;cursor:pointer;min-height:40px;flex-shrink:0}
+.nc-pwa-install[hidden]{display:none}
+.nc-pwa-install:focus-visible,.nc-pwa-guide button:focus-visible{outline:2px solid #71e9d5;outline-offset:3px}
+.nc-pwa-menu-install{display:flex;justify-content:center;margin:0 0 14px}
+.nc-pwa-menu-install:has(.nc-pwa-install[hidden]){display:none}
+.nc-pwa-guide{color:#eef4ff;background:#131d30;border:1px solid #34435c;border-radius:16px;width:min(400px,calc(100vw - 28px));max-width:none;padding:0;box-shadow:0 16px 50px #0008;font:15px/1.55 system-ui,sans-serif;box-sizing:border-box;position:fixed;inset:0;margin:auto;max-height:calc(100% - 28px);overflow:auto}
+.nc-pwa-guide::backdrop{background:#050913bd}
+.nc-pwa-guide form{padding:20px;margin:0}
+.nc-pwa-guide header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.nc-pwa-guide h2{font-size:18px;margin:0;text-align:left;color:inherit}
+.nc-pwa-guide p{margin:12px 0;color:#d5dfea;text-align:left}
+.nc-pwa-guide button{cursor:pointer;font:inherit}
+.nc-pwa-close{background:transparent;border:0;color:#e2eaf7;font-size:26px!important;padding:0 7px;line-height:1}
+.nc-pwa-done{display:block;width:100%;padding:10px;background:#1e786b;color:#fff;border:0;border-radius:9px;margin-top:20px;font-weight:600!important}

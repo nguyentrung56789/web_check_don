@@ -3,8 +3,9 @@ import { next } from '@vercel/functions';
 // Restrict middleware to page paths; static JS/CSS and API calls continue normally.
 export const config = { matcher: '/((?!api/|js/|css/).*)', runtime: 'edge' };
 const noStore={'Cache-Control':'private, no-store'};
-function redirectLogin(){
-  return new Response(null,{status:302,headers:{...noStore,Location:'/login.html'}});
+function redirectLogin(url){
+  const checkin = url.pathname.toLowerCase() === '/checkin_khach_hang.html' && url.searchParams.get('pwa') === 'checkin';
+  return new Response(null,{status:302,headers:{...noStore,Location:checkin ? '/login.html?pwa=checkin' : '/login.html'}});
 }
 function unavailable(){
   return new Response('Không kiểm tra được phiên đăng nhập. Vui lòng tải lại trang.',{status:503,headers:{...noStore,'Content-Type':'text/plain;charset=utf-8'}});
@@ -16,7 +17,7 @@ export default async function middleware(request){
   if(!path.endsWith('.html')||path==='/login.html')return next();
   const item=(request.headers.get('cookie')||'').split(';').map(v=>v.trim()).find(v=>v.startsWith('__Host-ngocchau_session='));
   const token=item?.slice('__Host-ngocchau_session='.length)||'';
-  if(!/^[0-9a-f]{64}$/.test(token))return redirectLogin();
+  if(!/^[0-9a-f]{64}$/.test(token))return redirectLogin(url);
   const base=process.env.SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE||process.env.SUPABASE_ROLE;
   if(!base||!key)return unavailable();
   try{
@@ -33,7 +34,7 @@ export default async function middleware(request){
     if(!response.ok)return unavailable();
     const [session]=await response.json();
     const employee=session?.employee;
-    if(!employee||employee.hoat_dong!==true||String(employee.id)!==String(session.nhan_vien_id)||Number(employee.session_version)!==Number(session.session_version))return redirectLogin();
+    if(!employee||employee.hoat_dong!==true||String(employee.id)!==String(session.nhan_vien_id)||Number(employee.session_version)!==Number(session.session_version))return redirectLogin(url);
     return next({headers:noStore});
   }catch{return unavailable();}
 }
