@@ -1,4 +1,4 @@
-const APP_VERSION = '20261220_PER_EMPLOYEE_SESSION_COUNTS';
+const APP_VERSION = '20261220_FAST_EMPLOYEE_SESSIONS';
     console.log('Đang chạy bản:', APP_VERSION);
     const USER_TABLE = 'kv_nhan_vien';
     const ROLE_TABLE = 'kv_vai_tro';
@@ -811,7 +811,8 @@ const APP_VERSION = '20261220_PER_EMPLOYEE_SESSION_COUNTS';
 
 // Phiên đăng nhập: mỗi lần mở chỉ tải nhân viên đã chọn.
 let sessionOffset=0,sessionSequence=0,sessionTarget=null,sessionBusy=false;
-const sessionDate=value=>value?new Date(value).toLocaleString('vi-VN',{timeZone:'Asia/Ho_Chi_Minh'}):'—';
+const sessionFormatter=new Intl.DateTimeFormat('vi-VN',{timeZone:'Asia/Ho_Chi_Minh',dateStyle:'short',timeStyle:'medium'});
+const sessionDate=value=>{const d=value?new Date(value):null;return d&&Number.isFinite(d.getTime())?sessionFormatter.format(d):'—';};
 const sessionOpen=()=> $('sessionsModal').classList.contains('show');
 function setSessionTarget(target){
   sessionTarget=target?{id:target.id,ten_nv:target.ten_nv||'Nhân viên',ma_nv:target.ma_nv,id_nv:target.id_nv}:null;
@@ -830,8 +831,7 @@ function openEmployeeSessions(target){
   setSessionTarget(target);
   $('sessionFilter').value='active';
   openModal('sessionsModal');
-  loadSessions();
-  void refreshSessionCounts();
+  void loadSessions();
 }
 function emptySessionRow(message){
   const tr=document.createElement('tr'),td=document.createElement('td');
@@ -859,11 +859,12 @@ async function loadSessions(){
   $('sessionsNote').textContent='';
   $('sessionPrev').disabled=true;$('sessionNext').disabled=true;$('btnRevokeAll').disabled=true;
   $('sessionPage').textContent='Trang '+(sessionOffset/100+1);
+  $('btnSessionReload').disabled=true;
   try{
     const data=await window.sessionApi('list',{all,offset:sessionOffset,...(targetId!=null?{nhan_vien_id:targetId}:{})});
     if(seq!==sessionSequence||!sessionOpen())return;
     if(data.target&&targetId!=null)setSessionTarget(data.target);
-    $('sessionsBody').replaceChildren();
+    const fragment=document.createDocumentFragment();
     for(const item of data.rows){
       const tr=document.createElement('tr'),nv=item.kv_nhan_vien||data.target||{};
       const open=!item.dang_xuat_luc&&new Date(item.het_han_luc)>new Date()&&nv.hoat_dong===true&&Number(item.session_version)===Number(nv.session_version);
@@ -883,13 +884,24 @@ async function loadSessions(){
         btn.onclick=()=>endOneSession(item,nv,open,btn,data.current_id);
         btn.disabled=sessionBusy;td.append(btn);
       }else td.textContent=item.ly_do_dang_xuat||'—';
-      tr.append(td);$('sessionsBody').append(tr);
+      tr.append(td);fragment.append(tr);
     }
+    $('sessionsBody').replaceChildren(fragment);
     if(!data.rows.length)emptySessionRow(all?'Chưa có lịch sử đăng nhập':'Không có phiên đăng nhập còn hiệu lực');
     $('sessionsNote').textContent=data.rows.length?`${data.rows.length}${data.more?'+':''} phiên trên trang này`:'';
+    // Keep the selected employee's number current without reloading every row.
+    if(targetId!=null&&!all&&sessionOffset===0&&!data.more){
+      const count=data.rows.length;
+      for(const link of document.querySelectorAll('.manage-user-sessions')){
+        if(link.dataset.id!==String(targetId))continue;
+        const label=link.querySelector('.session-count');
+        if(label){label.textContent='('+count+')';label.title=count+' phiên đăng nhập còn hiệu lực';}
+      }
+    }
     $('sessionPrev').disabled=sessionOffset===0;$('sessionNext').disabled=!data.more;
     $('btnRevokeAll').disabled=!sessionTarget||!data.has_active||sessionBusy;
   }catch(e){if(seq===sessionSequence&&sessionOpen()){$('sessionsBody').replaceChildren();emptySessionRow('Không tải được dữ liệu.');$('sessionsNote').textContent=e.message;}}
+  finally{if(seq===sessionSequence)$('btnSessionReload').disabled=false;}
 }
 $('btnSessionReload').addEventListener('click',()=>{void loadSessions();void refreshSessionCounts();});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void refreshSessionCounts();});

@@ -67,6 +67,21 @@ async function current(req) {
   if (!nv || Number(nv.session_version) !== Number(session.session_version)) throw statusError(401, 'Tài khoản hoặc phiên đã thay đổi');
   return { session, nv };
 }
+// Read-only admin actions: fetch the live session, employee and role together.
+// The cookie hash, expiry, revocation, employee activity and version checks are unchanged.
+// Do not cache this result; every request revalidates authorization in the database.
+async function currentAdminRead(req) {
+  const token=tokenFrom(req);
+  if(!token)throw statusError(401,'Phiên đăng nhập không hợp lệ');
+  const select='id,nhan_vien_id,session_version,hoat_dong_cuoi_luc,employee:kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey('+NV+',employee_role:kv_vai_tro!kv_nhan_vien_vai_tro_id_fkey(ten_vai_tro))';
+  const [record]=await db(T,{select,token_hash:eq(digest(token)),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now(),limit:1});
+  if(!record)throw statusError(401,'Phiên đã hết hạn hoặc bị đăng xuất');
+  const {employee:nv,...session}=record;
+  if(!nv||nv.hoat_dong!==true||Number(nv.id)!==Number(session.nhan_vien_id)||Number(nv.session_version)!==Number(session.session_version))throw statusError(401,'Tài khoản hoặc phiên đã thay đổi');
+  const name=nv.employee_role?.ten_vai_tro||'';
+  if(!['quản trị','admin'].includes(name.trim().toLowerCase()))throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
+  return {session,nv};
+}
 async function revoke(query, reason, by = null) {
   return db(T, { ...query, dang_xuat_luc: 'is.null' }, 'PATCH', { dang_xuat_luc: now(), ly_do_dang_xuat: reason, dang_xuat_boi: by });
 }
@@ -107,7 +122,8 @@ export default async function handler(req,res) {
       res.setHeader('Set-Cookie',cookie('',0));
       return res.status(200).json({ok:true});
     }
-    const { session,nv } = await current(req);
+    const adminRead=action==='list'||action==='counts';
+    const { session,nv } = adminRead?await currentAdminRead(req):await current(req);
     if (action === 'check') {
       if (Date.now()-new Date(session.hoat_dong_cuoi_luc).getTime() >= 55000) {
         const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
@@ -122,7 +138,7 @@ export default async function handler(req,res) {
       if (!rows.length) throw statusError(401,'Phiên đã bị đăng xuất');
       return res.status(200).json({ok:true});
     }
-    const admin = (await userPayload(nv)).can_manage_sessions;
+    const admin = adminRead || (await userPayload(nv)).can_manage_sessions;
     if (!admin) throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
     if (action === 'counts') {
       if(!Array.isArray(body.nhan_vien_ids)||body.nhan_vien_ids.length>50)throw statusError(400,'Danh sách nhân viên không hợp lệ');
