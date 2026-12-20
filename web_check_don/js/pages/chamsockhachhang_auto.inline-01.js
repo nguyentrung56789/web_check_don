@@ -76,7 +76,7 @@
 
 
     const userInfo = document.getElementById("userInfo");
-    const logoutBtn = document.getElementById("logoutBtn");
+
     const searchInput = document.getElementById("searchInput");
     const searchBtn = document.getElementById("searchBtn");
     const refreshBtn = document.getElementById("refreshBtn");
@@ -2166,12 +2166,6 @@ async function syncSelectedCustomersToGuiTin(selectedRows) {
     function showUserInfo() {
       userInfo.textContent = `${currentUser.ten_nv || currentUser.ma_nv} - ${currentUser.ma_nv}`;
     }
-logoutBtn.addEventListener("click", function () {
-      const target = new URL("./main.html", window.location.href);
-      const token = new URLSearchParams(window.location.search).get("token");
-      if (token) target.searchParams.set("token", token);
-      window.location.assign(target.toString());
-    });
 
     searchBtn.addEventListener("click", function () {
       loadCustomersFromSupabase(1);

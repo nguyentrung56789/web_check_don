@@ -783,14 +783,6 @@
         }
       );
 
-      $('btnBack').addEventListener(
-        'click',
-        () => {
-          window.location.assign(
-            './admin.html'
-          );
-        }
-      );
 
       (async function start() {
         let daXacThuc = false;

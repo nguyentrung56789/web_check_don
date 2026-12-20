@@ -20,18 +20,6 @@
       return user;
     });
 
-    if ("serviceWorker" in navigator) {
-      addEventListener("load", () => {
-        navigator.serviceWorker
-          .register("/sw.js")
-          .catch(error => {
-            console.warn(
-              "[GIAO HÀNG] Không đăng ký được service worker:",
-              error
-            );
-          });
-      });
-    }
   
 
     /*
@@ -61,12 +49,6 @@ window.APP_GIAO_HANG_BUILD = '2026-12-20-pending-nav1';
  * - Gỡ panel chuông cũ; thay bằng Notify Panel (mở khi bấm 🔔 #tabBell)
  * - Thêm âm "beep" khi quét; mở khóa audio đúng cách cho iOS/Android
  * =========================================================================================================================== */
-
-/* ===== PWA install ===== */
-let deferredPrompt=null;
-const installBtn=document.getElementById('installBtn');
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;installBtn&&(installBtn.style.display='inline-flex');});
-installBtn?.addEventListener('click',async()=>{if(!deferredPrompt)return;deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null;installBtn.style.display='none';});
 
 /* ===== Supabase (DB/Auth) - chờ internal_key.js tải cấu hình ===== */
 let supa = null;

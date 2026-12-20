@@ -110,7 +110,7 @@
 
 
     const userInfo = document.getElementById("userInfo");
-    const logoutBtn = document.getElementById("logoutBtn");
+
     const searchInput = document.getElementById("searchInput");
     const searchBtn = document.getElementById("searchBtn");
     const refreshBtn = document.getElementById("refreshBtn");
@@ -3593,9 +3593,6 @@ showNotice(valueToSave
     function showUserInfo() {
       userInfo.textContent = `${currentUser.ten_nv || currentUser.ma_nv} - ${currentUser.ma_nv}`;
     }
-logoutBtn.addEventListener("click", function () {
-      window.location.assign("./main.html");
-    });
 
     searchBtn.addEventListener("click", function () {
       loadCustomersFromSupabase(1);

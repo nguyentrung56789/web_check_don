@@ -26,8 +26,16 @@
 
   <!-- App JS -->
   <script src="./js/map_tuyen.js" defer></script>
-  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-nav1">
-  <script defer src="/js/page_nav.js?v=20261220-nav1"></script>
+  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
+  <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/ngocchau-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ngọc Châu">
+  <link rel="stylesheet" href="/css/ngocchau-pwa.css?v=20261220-app-pwa2">
+  <script defer src="/js/ngocchau-pwa.js?v=20261220-app-pwa2"></script>
+  <meta name="theme-color" content="#10213a">
 </head>
 <body>
   <!-- Thanh bar: bấm để đóng khi nhúng trong iframe -->
@@ -38,7 +46,7 @@
     <span id="status" class="muted">Sẵn sàng</span>
   </div>
 
-  <div id="toolbar"><span class="nc-page-nav" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg></a><a class="nc-nav-button nc-nav-back" href="/checkin_nhanvien.html" target="_top" title="Quay lại" aria-label="Quay lại"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M5 12h15"/></svg></a></span>
+  <div id="toolbar"><span class="nc-page-nav" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ">Home</a><a class="nc-nav-button nc-nav-back" href="/checkin_nhanvien.html" target="_top" title="Quay lại" aria-label="Quay lại">Back</a></span>
     <button id="reload">Tải lại</button>
     <div class="grow">
       <input id="q" type="text" placeholder="Tìm: ma: KH0001 KH0002, ten: an lão, sdt: 098..., hoặc gõ từ khoá tự do..." />

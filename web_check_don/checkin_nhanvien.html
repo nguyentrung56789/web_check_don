@@ -11,27 +11,26 @@
   <title>Quản lý Check-in Salon</title>
 
   <link rel="stylesheet" href="/css/pages/checkin_nhanvien.inline-01.css?v=20261220-all">
-  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-nav1">
-  <script defer src="/js/page_nav.js?v=20261220-nav1"></script>
-  <link rel="manifest" href="/checkin.webmanifest">
-  <link rel="apple-touch-icon" href="/icons/checkin-180.png">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="NC Check-in">
+  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
+  <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/ngocchau-180.png">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="/css/checkin-pwa.css?v=20261220-pwa1">
-  <script defer src="/js/checkin-pwa.js?v=20261220-pwa1"></script>
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ngọc Châu">
+  <link rel="stylesheet" href="/css/ngocchau-pwa.css?v=20261220-app-pwa2">
+  <script defer src="/js/ngocchau-pwa.js?v=20261220-app-pwa2"></script>
 </head>
 
 <body>
   <main class="page">
     <section class="card">
-      <h1 class="title"><span class="nc-page-nav nc-page-nav--heading" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg></a><a class="nc-nav-button nc-nav-back" href="/main.html" target="_top" title="Quay lại" aria-label="Quay lại"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M5 12h15"/></svg></a></span>Quản lý Salon</h1>
+      <h1 class="title"><span class="nc-page-nav nc-page-nav--heading" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ">Home</a><a class="nc-nav-button nc-nav-back" href="/main.html" target="_top" title="Quay lại" aria-label="Quay lại">Back</a></span>Quản lý Salon</h1>
 
       <p class="subtitle">
         Chọn chức năng cần sử dụng
       </p>
 
-      <div class="nc-pwa-menu-install"><button class="nc-pwa-install" id="ncPwaInstall" type="button" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M12 6v9m-3-3 3 3 3-3m-5 3v2h4v-2"/></svg> Cài app</button></div>
       <div class="menu">
 
         <!-- CHECK-IN -->
@@ -120,24 +119,9 @@
 
       </div>
 
-      <button
-        id="btnBack"
-        class="back-btn"
-        type="button"
-      >
-        ← Quay lại
-      </button>
-    </section>
+      </section>
   </main>
 
-  <script src="/js/pages/checkin_nhanvien.inline-01.js?v=20261220-all"></script>
-<dialog class="nc-pwa-guide" id="ncPwaGuide" aria-labelledby="ncPwaTitle">
-  <form method="dialog">
-    <header><h2 id="ncPwaTitle">Cài Ngọc Châu Check-in</h2><button class="nc-pwa-close" type="submit" aria-label="Đóng">×</button></header>
-    <p><strong>iPhone (Safari)</strong><br>Mở Chia sẻ → Thêm vào màn hình chính → Thêm. Bật “Mở dưới dạng ứng dụng” nếu có.</p>
-    <p><strong>Android (Chrome)</strong><br>Mở menu ⋮ → Cài đặt ứng dụng hoặc Thêm vào màn hình chính.</p>
-    <button class="nc-pwa-done" type="submit">Đóng</button>
-  </form>
-</dialog>
+  <script src="/js/pages/checkin_nhanvien.inline-01.js?v=20261220-app-pwa2"></script>
 </body>
 </html>

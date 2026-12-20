@@ -250,24 +250,6 @@
       }
     }
 
-    document
-      .querySelector('#btnBack')
-      .addEventListener(
-        'click',
-        () => {
-          if (
-            document.referrer &&
-            window.history.length > 1
-          ) {
-            window.history.back();
-            return;
-          }
-
-          openWithToken(
-            './main.html'
-          );
-        }
-      );
 
     document.addEventListener(
       'DOMContentLoaded',

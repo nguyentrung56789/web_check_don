@@ -67,9 +67,6 @@ export function initPage(title) {
     token ? `Token đã được giữ khi mở trang: ${token.slice(0, 10)}••••••` :
             'Không tìm thấy token trên URL hoặc bộ nhớ trình duyệt.';
 
-  document.querySelector('[data-back]')?.addEventListener('click', () => {
-    openWithToken('./main.html');
-  });
 
   document.querySelector('[data-logout]')?.addEventListener('click', logout);
 

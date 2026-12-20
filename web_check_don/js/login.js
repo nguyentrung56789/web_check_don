@@ -3,8 +3,12 @@ const $ = id=>document.getElementById(id);
 let busy = false;
 function loading(v) { busy=v; $('btnLogin').disabled=v; $('btnLogin').textContent=v?'Đang xử lý…':'Đăng nhập'; }
 function goIndex() {
-  let checkin = new URLSearchParams(location.search).get('pwa') === 'checkin';
-  try { checkin = checkin || sessionStorage.getItem('nc_checkin_pwa') === '1'; } catch {}
+  const pwa = new URLSearchParams(location.search).get('pwa');
+  let checkin = pwa === 'checkin';
+  try {
+    if(pwa === 'ngocchau')sessionStorage.removeItem('nc_checkin_pwa');
+    else checkin = checkin || sessionStorage.getItem('nc_checkin_pwa') === '1';
+  } catch {}
   if (checkin) {
     try { sessionStorage.setItem('nc_checkin_pwa', '1'); } catch {}
     location.replace('/checkin_khach_hang.html?pwa=checkin');

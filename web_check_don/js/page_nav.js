@@ -5,7 +5,11 @@
     deliveryPageFrame:'closeDeliveryPage',
     customerMapFrame:'closeCustomerMap',
     detailFrame:'detailClose',
-    deliveryEmbedFrame:'deliveryEmbedClose'
+    deliveryEmbedFrame:'deliveryEmbedClose',
+    __mapFrame:'__mapHeader',
+    ciFrame:'ciHeader',
+    scanFrame:'scanClose',
+    mapFrame:'closeMap'
   };
   function localReferrer(){
     try{

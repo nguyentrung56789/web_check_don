@@ -33,14 +33,3 @@
         });
       });
 
-    document
-      .getElementById('btnBack')
-      .addEventListener('click', () => {
-        if (document.referrer && history.length > 1) {
-          history.back();
-          return;
-        }
-
-        openPage('./main.html');
-      });
-  

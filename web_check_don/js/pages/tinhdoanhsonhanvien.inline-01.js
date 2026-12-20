@@ -31,11 +31,7 @@
 
       const btnXemDoanhSo =
         document.getElementById('btnXemDoanhSo');
-
-      const btnBack =
-        document.getElementById('btnBack');
-
-      // =========================
+// =========================
       // UI HELPER
       // =========================
       function showToast(msg, ok = false) {
@@ -206,14 +202,6 @@
           }
         );
 
-        btnBack.addEventListener(
-          'click',
-          () => {
-            openPage(
-              FORM_QUAY_LAI
-            );
-          }
-        );
 
         ymInp.addEventListener(
           'keydown',

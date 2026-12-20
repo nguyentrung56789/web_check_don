@@ -10,6 +10,14 @@
 
   <link rel="stylesheet" href="./css/login.css" />
   <link rel="stylesheet" href="/css/pages/login.inline-01.css?v=20261220-all">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/ngocchau-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ngọc Châu">
+  <link rel="stylesheet" href="/css/ngocchau-pwa.css?v=20261220-app-pwa2">
+  <script defer src="/js/ngocchau-pwa.js?v=20261220-app-pwa2"></script>
+  <meta name="theme-color" content="#10213a">
 </head>
 <body>
   <main class="card">
@@ -20,8 +28,9 @@
     <label class="gps-option"><input id="saveLoginGps" type="checkbox"> Lưu vị trí GPS khi đăng nhập (tùy chọn)</label>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
     <div class="small" id="cfgNote">Đang khởi tạo cấu hình…</div>
+    <button id="ncInstallApp" class="nc-install-link" type="button" hidden>Cài app</button>
   </main>
 
-  <script type="module" src="./js/login.js?v=20261220-session-pwa1"></script>
+  <script type="module" src="./js/login.js?v=20261220-app-pwa2"></script>
 </body>
 </html>

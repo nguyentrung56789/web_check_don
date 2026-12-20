@@ -5,7 +5,8 @@ export const config = { matcher: '/((?!api/|js/|css/).*)', runtime: 'edge' };
 const noStore={'Cache-Control':'private, no-store'};
 function redirectLogin(url){
   const checkin = url.pathname.toLowerCase() === '/checkin_khach_hang.html' && url.searchParams.get('pwa') === 'checkin';
-  return new Response(null,{status:302,headers:{...noStore,Location:checkin ? '/login.html?pwa=checkin' : '/login.html'}});
+  const mainApp = url.pathname.toLowerCase() === '/main.html' && url.searchParams.get('pwa') === 'ngocchau';
+  return new Response(null,{status:302,headers:{...noStore,Location:checkin ? '/login.html?pwa=checkin' : mainApp ? '/login.html?pwa=ngocchau' : '/login.html'}});
 }
 function unavailable(){
   return new Response('Không kiểm tra được phiên đăng nhập. Vui lòng tải lại trang.',{status:503,headers:{...noStore,'Content-Type':'text/plain;charset=utf-8'}});

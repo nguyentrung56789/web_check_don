@@ -21,15 +21,8 @@
       const linkDanhSachQuyen =
         document.getElementById(
           'linkDanhSachQuyen'
-        );
-
-      const btnBack =
-        document.getElementById(
-          'btnBack'
-        );
-
-
-      /* =========================
+        ); 
+/* =========================
          CHUYỂN TRANG
          KHÔNG TOKEN
       ========================= */
@@ -172,26 +165,6 @@
 
                   }
                 );
-
-            }
-
-
-            /* =========================
-               7. QUAY LẠI MAIN
-            ========================= */
-
-            if (btnBack) {
-
-              btnBack.addEventListener(
-                'click',
-                () => {
-
-                  goPage(
-                    './main.html'
-                  );
-
-                }
-              );
 
             }
 

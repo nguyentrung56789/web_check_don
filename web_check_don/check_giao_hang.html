@@ -14,8 +14,15 @@
 <link rel="stylesheet" href="/css/pages/check_giao_hang.inline-01.css?v=20261220-all">
 
 <link rel="stylesheet" id="delivery-pending-popup-style" href="/css/pages/check_giao_hang.inline-02.css?v=20261220-all">
-  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-nav1">
-  <script defer src="/js/page_nav.js?v=20261220-nav1"></script>
+  <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
+  <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/icons/ngocchau-180.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Ngọc Châu">
+  <link rel="stylesheet" href="/css/ngocchau-pwa.css?v=20261220-app-pwa2">
+  <script defer src="/js/ngocchau-pwa.js?v=20261220-app-pwa2"></script>
 </head>
 <body>
 <script src="/js/pages/check_giao_hang.inline-01.js?v=20261220-all"></script>
@@ -30,8 +37,8 @@
       <div
         class="sheet-header"
         id="ordersHeader"
-      ><span class="nc-page-nav nc-page-nav--row" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7"/><path d="M5 9.5V21h5v-6h4v6h5V9.5"/></svg></a><a class="nc-nav-button nc-nav-back" href="/check_don.html" target="_top" title="Quay lại" aria-label="Quay lại"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M5 12h15"/></svg></a></span>
-        <div class="delivery-top"><a href="./check_don.html" class="delivery-back" title="Về kiểm tra đơn" data-nc-nav-legacy="true">‹ Kiểm tra đơn</a><strong>Giao hàng</strong><span id="deliveryUser"></span></div>
+      ><span class="nc-page-nav nc-page-nav--row" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ">Home</a><a class="nc-nav-button nc-nav-back" href="/check_don.html" target="_top" title="Quay lại" aria-label="Quay lại">Back</a></span>
+        <div class="delivery-top"><strong>Giao hàng</strong><span id="deliveryUser"></span></div>
 
         <div id="ordersFilterRow">
           <a id="ordersMapLink" href="#" title="Xem bản đồ" aria-label="Xem bản đồ">🗺️</a>

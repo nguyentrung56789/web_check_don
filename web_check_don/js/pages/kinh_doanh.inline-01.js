@@ -221,16 +221,6 @@
       }
     }
 
-    document
-      .querySelector('#btnBack')
-      .addEventListener(
-        'click',
-        () => {
-          openPage(
-            './main.html'
-          );
-        }
-      );
 
     document.addEventListener(
       'DOMContentLoaded',

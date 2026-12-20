@@ -56,11 +56,7 @@
 
     const btnReloadAnalysis =
       $('#btnReloadAnalysis');
-
-    const btnBack =
-      $('#btnBack');
-
-    const kpiCustomers =
+const kpiCustomers =
       $('#kpiCustomers');
 
     const kpiRecent30 =
@@ -2416,26 +2412,6 @@ ${escapeHtml(
           ) {
             runAnalysis();
           }
-        }
-      );
-
-
-      btnBack.addEventListener(
-        'click',
-        () => {
-
-          if (
-            document.referrer &&
-            history.length > 1
-          ) {
-            history.back();
-
-            return;
-          }
-
-
-          location.href =
-            './checkin_nhanvien.html';
         }
       );
 
