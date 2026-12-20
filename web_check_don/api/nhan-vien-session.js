@@ -9,6 +9,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest = s => createHash('sha256').update(s).digest('hex');
 const now = () => new Date().toISOString();
 const eq = x => 'eq.' + x;
+function employeeId(value) {
+  const raw=String(value ?? '');
+  if (!/^\d{1,19}$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw)<1) {
+    throw statusError(400,'Mã nhân viên không hợp lệ');
+  }
+  return Number(raw);
+}
 const cookie = (token, age) => `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${age}`;
 function tokenFrom(req) {
   const part = String(req.headers.cookie || '').split(';').map(s => s.trim()).find(s => s.startsWith(COOKIE + '='));
@@ -119,15 +126,41 @@ export default async function handler(req,res) {
     if (!admin) throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
     if (action === 'list') {
       const limit = 100, offset = Math.max(0,Math.min(100000,Math.floor(Number(body.offset)||0)));
-      const filter = body.all === true ? {} : { dang_xuat_luc:'is.null',het_han_luc:'gt.'+now() };
-      const list = await db(T,{select:'id,nhan_vien_id,trinh_duyet,he_dieu_hanh,ten_thiet_bi,dia_chi_ip,vi_tri_ip,lat,lng,do_chinh_xac_m,vi_tri_gps_luc,dang_nhap_luc,hoat_dong_cuoi_luc,het_han_luc,dang_xuat_luc,ly_do_dang_xuat,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(ma_nv,ten_nv,hoat_dong,session_version)',...filter,order:'hoat_dong_cuoi_luc.desc',limit:limit+1,offset});
-      return res.status(200).json({rows:list.slice(0,limit),more:list.length>limit,current_id:session.id});
+      const targetId = body.nhan_vien_id == null ? null : employeeId(body.nhan_vien_id);
+      let target=null;
+      if (targetId!==null) {
+        [target]=await db('kv_nhan_vien',{select:'id,ma_nv,ten_nv,id_nv,hoat_dong,session_version',id:eq(targetId),limit:1});
+        if(!target)throw statusError(404,'Không tìm thấy nhân viên');
+      }
+      const scope=target ? {nhan_vien_id:eq(target.id)} : {};
+      const activeFilter={dang_xuat_luc:'is.null',het_han_luc:'gt.'+now(),...(target?{session_version:eq(target.session_version)}:{})};
+      const filter=body.all===true?{}:activeFilter;
+      const select='id,nhan_vien_id,trinh_duyet,he_dieu_hanh,ten_thiet_bi,dia_chi_ip,vi_tri_ip,lat,lng,do_chinh_xac_m,vi_tri_gps_luc,dang_nhap_luc,hoat_dong_cuoi_luc,het_han_luc,dang_xuat_luc,ly_do_dang_xuat,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(ma_nv,ten_nv,hoat_dong,session_version)';
+      const list=target && target.hoat_dong!==true && body.all!==true ? [] :
+        await db(T,{select,...scope,...filter,order:'hoat_dong_cuoi_luc.desc,id.desc',limit:limit+1,offset});
+      const hasActive=target && target.hoat_dong===true
+        ? (body.all!==true&&offset===0 ? list.length>0 :
+          (await db(T,{select:'id',...scope,...activeFilter,limit:1})).length>0)
+        : false;
+      return res.status(200).json({rows:list.slice(0,limit),more:list.length>limit,current_id:session.id,target,has_active:hasActive});
     }
     if (action === 'revoke') {
       if (!UUID.test(String(body.id))) throw statusError(400,'Mã phiên không hợp lệ');
-      if (body.id === session.id) throw statusError(400,'Dùng nút Đăng xuất để kết thúc phiên hiện tại');
-      const rows = await revoke({id:eq(body.id)},'Quản trị viên thu hồi',nv.id);
-      return res.status(200).json({ok:true,changed:rows.length});
+      const scope=body.nhan_vien_id==null?{}:{nhan_vien_id:eq(employeeId(body.nhan_vien_id))};
+      const rows=await revoke({id:eq(body.id),...scope},'Quản trị viên thu hồi từng thiết bị',nv.id);
+      const self=body.id===session.id && rows.length>0;
+      if(self)res.setHeader('Set-Cookie',cookie('',0));
+      return res.status(200).json({ok:true,changed:rows.length,self});
+    }
+    if(action==='revoke_all'){
+      const targetId=employeeId(body.nhan_vien_id);
+      const result=await db('rpc/kv_nv_revoke_all_sessions',{},'POST',{
+        p_nhan_vien_id:targetId,p_admin_id:nv.id,p_admin_session_id:session.id
+      });
+      if(!result?.found)throw statusError(404,'Không tìm thấy nhân viên');
+      const self=Number(nv.id)===targetId;
+      if(self)res.setHeader('Set-Cookie',cookie('',0));
+      return res.status(200).json({ok:true,changed:result.changed,self});
     }
     throw statusError(400,'Thao tác không hợp lệ');
   } catch(e) {

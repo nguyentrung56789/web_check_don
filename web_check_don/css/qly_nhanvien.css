@@ -430,3 +430,28 @@
 .session-revoke{font-size:12px;padding:6px 10px;white-space:nowrap}
 #sessionsNote{color:#64748b;font-size:13px}
 @media(max-width:600px){.session-modal{width:calc(100vw - 16px)}.session-scroll{margin:0 8px}.session-toolbar{padding:10px 8px}}
+
+/* Per-employee session management */
+.col-user-actions{width:220px}
+.action-group{flex-wrap:nowrap}
+.session-user-btn{border:1px solid #d3e3f7;background:#f1f7ff;color:#125eac;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer}
+.session-user-btn:hover{background:#e1efff;border-color:#b1d3f9}
+.session-user-btn:focus-visible,.session-all-btn:focus-visible{outline:2px solid #0b78db;outline-offset:2px}
+.session-heading{min-width:0}.session-head h2{overflow-wrap:anywhere}
+.session-employee{margin-top:4px;font-size:13px;color:#64748b}
+.session-employee[hidden],.session-all-btn[hidden]{display:none!important}
+.session-toolbar{flex-shrink:0}.session-toolbar #sessionsNote{flex:1 1 auto}
+.session-all-btn{margin-left:auto;color:#a10f26;background:#fff3f4;border:1px solid #eeb6be;font-weight:700}
+.session-all-btn:hover:not(:disabled){background:#ffe1e5;border-color:#de838e}
+.session-all-btn:disabled{opacity:.45;cursor:not-allowed}
+.session-selected .session-person{display:none}
+.session-selected .session-scroll table{min-width:850px}
+.session-scroll{flex:1 1 auto;padding:0;min-height:100px}
+.session-scroll thead th{position:sticky;top:0;z-index:1}
+.session-scroll td:nth-child(3){min-width:0}
+.session-location{min-width:175px;max-width:240px}
+.session-device{min-width:140px}
+.session-current{display:inline-block;margin-top:4px;padding:2px 6px;border-radius:5px;background:#e9f1fe;color:#1957a1;font-size:11px;font-weight:600}
+.session-foot{flex-shrink:0;align-items:center;flex-wrap:wrap}
+.session-modal{overflow:hidden}
+@media(max-width:600px){#sessionsModal{padding:8px}.session-head{padding:14px 16px}.session-head h2{font-size:17px}.session-toolbar #sessionsNote{flex:1 1 100%;order:3}.session-all-btn{margin-left:0;margin-top:0;flex:1 1 auto}.session-scroll{max-height:54dvh}.session-foot{padding:12px}}
