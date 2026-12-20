@@ -1,0 +1,16 @@
+/* Shared compact page navigation. Kept isolated from existing app buttons. */
+.nc-page-nav{display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:5px!important;flex:0 0 auto!important;vertical-align:middle;white-space:nowrap;line-height:1!important;font-size:0!important;box-sizing:border-box;}
+.nc-page-nav>.nc-nav-button{display:inline-grid!important;place-items:center!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;box-sizing:border-box!important;padding:0!important;margin:0!important;border:1px solid #64748b!important;border-radius:8px!important;background:#1e293b!important;color:#f8fafc!important;text-decoration:none!important;box-shadow:0 1px 3px #0002!important;cursor:pointer!important;line-height:1!important;touch-action:manipulation;}
+.nc-page-nav>.nc-nav-button:hover{background:#2563eb!important;border-color:#2563eb!important;color:white!important;}
+.nc-page-nav>.nc-nav-button:focus-visible{outline:2px solid #60a5fa!important;outline-offset:2px!important;}
+.nc-page-nav>.nc-nav-button svg{display:block!important;width:19px!important;height:19px!important;pointer-events:none!important;}
+.nc-page-nav--heading{margin-inline-end:8px!important;}
+.nc-page-nav--row{display:flex!important;width:max-content!important;margin:2px 0 6px!important;}
+.nc-page-nav--camera,.nc-page-nav--map{position:fixed!important;z-index:2100!important;right:max(10px,env(safe-area-inset-right,0px))!important;}
+.nc-page-nav--camera{top:max(10px,env(safe-area-inset-top,0px))!important;}
+.nc-page-nav--map{bottom:calc(32px + env(safe-area-inset-bottom,0px))!important;}
+body:has(>.nc-page-nav--camera) #tagInfo{max-width:calc(100vw - 108px)!important;box-sizing:border-box;}
+[data-nc-nav-legacy="true"]{display:none!important;}
+@media(pointer:coarse){.nc-page-nav>.nc-nav-button{width:38px!important;height:38px!important;min-width:38px!important;min-height:38px!important;max-width:38px!important;}}
+@media(max-width:480px){.nc-page-nav{gap:4px!important;}.nc-page-nav--heading{margin-inline-end:5px!important;}.nc-page-nav--camera{right:8px!important;}}
+@media print{.nc-page-nav{display:none!important;}}
