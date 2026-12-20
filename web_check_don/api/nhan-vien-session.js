@@ -5,6 +5,7 @@ const COOKIE = '__Host-ngocchau_session';
 const MAX_AGE = 30 * 86400;
 const NV = 'id,ma_nv,ten_nv,id_nv,hoat_dong,vai_tro_id,session_version';
 const T = 'kv_nhan_vien_dang_nhap';
+const SESSION_LIST_SELECT = 'id,nhan_vien_id,trinh_duyet,he_dieu_hanh,ten_thiet_bi,dia_chi_ip,vi_tri_ip,lat,lng,do_chinh_xac_m,vi_tri_gps_luc,dang_nhap_luc,hoat_dong_cuoi_luc,het_han_luc,dang_xuat_luc,ly_do_dang_xuat,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(ma_nv,ten_nv,hoat_dong,session_version)';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest = s => createHash('sha256').update(s).digest('hex');
 const now = () => new Date().toISOString();
@@ -143,15 +144,18 @@ export default async function handler(req,res) {
     if (action === 'counts') {
       if(!Array.isArray(body.nhan_vien_ids)||body.nhan_vien_ids.length>50)throw statusError(400,'Danh sách nhân viên không hợp lệ');
       const ids=[...new Set(body.nhan_vien_ids.map(employeeId))];
+      const include=body.include_sessions===true;
+      if(include&&ids.length>10)throw statusError(400,'Chỉ tải phiên đăng nhập của tối đa 10 nhân viên mỗi trang');
       const counts=Object.fromEntries(ids.map(id=>[id,0]));
-      if(!ids.length)return res.status(200).json({counts});
-      // Only valid sessions, with current employee activity and session version;
-      // return counts only, never device information or tokens.
+      const pages=include?Object.fromEntries(ids.map(id=>[id,[]])):null;
+      if(!ids.length)return res.status(200).json(include?{counts,active_pages:{},current_id:session.id}:{counts});
+      // For the admin's visible page, fetch details and counts in the same authorized query.
+      // Only valid sessions, no tokens or password fields, max 100 rows per employee in response.
       const cutoff=now(),pageSize=250;
       let lastId=null;
       for(;;){
         const rows=await db(T,{
-          select:'id,nhan_vien_id,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(hoat_dong,session_version)',
+          select:include?SESSION_LIST_SELECT:'id,nhan_vien_id,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(hoat_dong,session_version)',
           nhan_vien_id:'in.('+ids.join(',')+')',dang_xuat_luc:'is.null',het_han_luc:'gt.'+cutoff,
           order:'id.asc',limit:pageSize,...(lastId?{id:'gt.'+lastId}:{})
         });
@@ -159,10 +163,21 @@ export default async function handler(req,res) {
           const employee=item.kv_nhan_vien;
           if(employee?.hoat_dong===true&&Number(item.session_version)===Number(employee.session_version)){
             counts[item.nhan_vien_id]++;
+            if(include)pages[item.nhan_vien_id].push(item);
+          }
+        }
+        if(include){
+          for(const id of ids){
+            pages[id].sort((a,b)=>Date.parse(b.hoat_dong_cuoi_luc)-Date.parse(a.hoat_dong_cuoi_luc)||String(b.id).localeCompare(String(a.id)));
+            if(pages[id].length>100)pages[id].length=100;
           }
         }
         if(rows.length<pageSize)break;
         lastId=rows[rows.length-1].id;
+      }
+      if(include){
+        const active_pages=Object.fromEntries(ids.map(id=>[id,{rows:pages[id],more:counts[id]>100,has_active:counts[id]>0,current_id:session.id}]));
+        return res.status(200).json({counts,active_pages});
       }
       return res.status(200).json({counts});
     }
@@ -177,7 +192,7 @@ export default async function handler(req,res) {
       const scope=target ? {nhan_vien_id:eq(target.id)} : {};
       const activeFilter={dang_xuat_luc:'is.null',het_han_luc:'gt.'+now(),...(target?{session_version:eq(target.session_version)}:{})};
       const filter=body.all===true?{}:activeFilter;
-      const select='id,nhan_vien_id,trinh_duyet,he_dieu_hanh,ten_thiet_bi,dia_chi_ip,vi_tri_ip,lat,lng,do_chinh_xac_m,vi_tri_gps_luc,dang_nhap_luc,hoat_dong_cuoi_luc,het_han_luc,dang_xuat_luc,ly_do_dang_xuat,session_version,kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey(ma_nv,ten_nv,hoat_dong,session_version)';
+      const select=SESSION_LIST_SELECT;
       const list=target && target.hoat_dong!==true && body.all!==true ? [] :
         await db(T,{select,...scope,...filter,order:'hoat_dong_cuoi_luc.desc,id.desc',limit:limit+1,offset});
       const hasActive=target && target.hoat_dong===true
