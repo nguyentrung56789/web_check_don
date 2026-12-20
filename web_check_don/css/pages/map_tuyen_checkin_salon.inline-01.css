@@ -1,0 +1,198 @@
+
+    html,body{
+      margin:0; padding:0;
+      height:100%;
+      overflow:hidden;
+      font-family:system-ui;
+    }
+
+    body{
+      visibility:hidden;
+    }
+
+    body.ready{
+      visibility:visible;
+    }
+    #map{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+    }
+    .leaflet-control-zoom{ display:none !important; }
+    .top-controls{
+      position:fixed;
+      top:10px;
+      left:10px;
+      right:10px;
+      z-index:2000;
+      display:flex;
+      flex-direction:column;
+      gap:8px;
+    }
+    .row{
+      display:flex;
+      gap:8px;
+      width:100%;
+      align-items:center;
+    }
+    .row select, #searchBox{
+      flex:1;
+      min-width:0;
+      padding:6px 8px;
+      font-size:14px;
+      border-radius:8px;
+      border:1px solid #d1d5db;
+      background:white;
+    }
+    #gpsBtn{
+      position:fixed;
+      left:10px;
+      top:104px;
+      z-index:2000;
+      width:40px;
+      height:40px;
+      border-radius:50%;
+      border:none;
+      background:white;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      box-shadow:0 4px 10px rgba(0,0,0,0.3);
+      font-size:20px;
+      cursor:pointer;
+    }
+    .mk-red,
+    .mk-orange,
+    .mk-purple{
+      color:white;
+      width:26px;
+      height:26px;
+      border-radius:50%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      border:2px solid white;
+      font-weight:600;
+      font-size:12px;
+      box-shadow:0 0 0 1px rgba(0,0,0,0.3),0 4px 8px rgba(0,0,0,0.2);
+    }
+    .mk-red{ background:#ef4444; }
+    .mk-orange{ background:#f59e0b; }
+    .mk-purple{ background:#8b5cf6; }
+    .search-row{
+      display:flex;
+      gap:8px;
+      width:100%;
+    }
+    #searchBox{ flex:1.2; }
+    #levelFilter,
+    #nvMulti{
+      flex:1;
+      min-width:0;
+    }
+    .ward-multi{
+      flex:1;
+      min-width:0;
+      position:relative;
+    }
+    #wardToggle,
+    #nvToggle{
+      width:100%;
+      padding:6px 8px;
+      font-size:14px;
+      border-radius:8px;
+      border:1px solid #d1d5db;
+      background:white;
+      color:#111827;
+      text-align:left;
+      cursor:pointer;
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    .ward-panel{
+      position:absolute;
+      top:calc(100% + 4px);
+      left:0;
+      right:0;
+      z-index:3000;
+      display:none;
+      max-height:min(320px,60vh);
+      overflow:auto;
+      padding:8px;
+      background:white;
+      border:1px solid #d1d5db;
+      border-radius:8px;
+      box-shadow:0 12px 30px rgba(0,0,0,0.22);
+    }
+    .ward-multi.open .ward-panel{ display:block; }
+    .ward-item{
+      display:flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 6px;
+      border-radius:6px;
+      font-size:14px;
+      color:#111827;
+      cursor:pointer;
+      user-select:none;
+    }
+    .ward-item:hover{ background:#f3f4f6; }
+    .ward-item input{
+      width:16px;
+      height:16px;
+      flex:0 0 16px;
+    }
+    @media (max-width:640px){
+      .top-controls{
+        top:8px;
+        left:8px;
+        right:8px;
+        gap:6px;
+      }
+      .row,
+      .search-row{
+        gap:6px;
+      }
+      .row select,
+      #searchBox,
+      #wardToggle,
+      #nvToggle{
+        font-size:13px;
+        padding:8px 7px;
+      }
+      #gpsBtn{
+        width:38px;
+        height:38px;
+        top:106px;
+        left:8px;
+      }
+    }
+    @media (max-width:430px){
+      .row,
+      .search-row{
+        flex-direction:row;
+      }
+      #levelFilter,
+      #nvMulti,
+      #searchBox,
+      .ward-multi{
+        width:auto;
+        flex:1 1 0;
+      }
+      .ward-panel{
+        max-height:48vh;
+      }
+    }
+    #btnAddLocation{position:fixed;top:104px;left:58px;z-index:2000;height:40px;padding:0 14px;border:0;border-radius:9px;background:#16a34a;color:white;font:700 14px system-ui;cursor:pointer;box-shadow:0 4px 10px #0003}
+    #btnAddLocation:disabled{opacity:.55;cursor:default}
+    @media(max-width:640px){#btnAddLocation{top:106px;left:54px;height:38px}}
+    #gpsBtn.following { background:#2563eb; color:white; }
+    .gps-direction { background:transparent; border:0; }
+    .gps-arrow { width:36px; height:36px; display:block; transform-origin:center; }
+    .gps-arrow svg { width:100%; height:100%; filter:drop-shadow(0 2px 3px #0005); }
+    .gps-arrow .arrow-shape { display:none; }
+    .gps-arrow.has-heading .arrow-shape { display:block; }
+    .gps-arrow.has-heading .dot-shape { display:none; }
+  

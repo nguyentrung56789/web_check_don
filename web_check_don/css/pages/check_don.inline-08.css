@@ -1,0 +1,13 @@
+
+/* Ngày và giờ là một grid item, không tách sang cột nhãn. */
+@media(max-width:900px){
+  .grid tbody td[data-cell="ngay"] .date-time,
+  .grid tbody td[data-cell="ngay_xn"] .date-time{
+    display:inline-block; grid-column:2; white-space:nowrap;
+    min-width:0; font-variant-numeric:tabular-nums;
+  }
+}
+@media(min-width:521px) and (max-width:700px){
+  .grid tbody td[data-cell="ngay"],
+  .grid tbody td[data-cell="ngay_xn"]{grid-column:1/-1;}
+}

@@ -1,0 +1,5 @@
+.location-link{color:var(--brand);font-weight:600;text-decoration:underline;white-space:nowrap}
+.customer-pending-count{color:#b91c1c;font-weight:800;white-space:nowrap}
+#scanCustomerPendingNotice,#detailCustomerPendingNotice{padding:6px 9px;border-radius:6px;background:#fee2e2;color:#b91c1c;font-size:13px;font-weight:800;text-align:center;overflow-wrap:anywhere}
+#scanCustomerPendingNotice[hidden],#detailCustomerPendingNotice[hidden]{display:none!important}
+#detailCustomerPendingNotice{flex-shrink:0;margin:0 8px 5px}

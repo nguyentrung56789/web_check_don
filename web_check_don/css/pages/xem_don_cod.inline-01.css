@@ -1,0 +1,22 @@
+
+  :root{ --bg:#0b1220; --panel:#0f1830; --line:#192542; --txt:#e6edff; --muted:#93a2c7; }
+  html,body{background:var(--bg);color:var(--txt);margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+  .wrap{max-width:1600px;margin:auto;padding:16px}
+  .muted{color:var(--muted)}
+  .grid{border:1px solid var(--line);border-radius:14px;overflow:auto;background:var(--panel)}
+  table{border-collapse:collapse;table-layout:fixed;width:100%}
+  thead, tbody tr{display:table;width:100%;table-layout:fixed}
+  thead th{position:sticky;top:0;z-index:5;background:#0b1220;border-bottom:1px solid rgba(255,255,255,.08);
+           padding:12px 10px;text-align:left;font-weight:700;text-transform:lowercase;color:#89c2ff;letter-spacing:.1px}
+  tbody{display:block;max-height:calc(100vh - 140px);overflow-y:auto}
+  tbody td{padding:10px;border-bottom:1px dashed var(--line);vertical-align:top;color:rgba(255,255,255,.9)}
+  tr:hover td{background:#0e1731}
+  .w100{min-width:100px}
+  .nowrap{white-space:nowrap}
+  .hhmm { color: #facc15; font-weight: 600; }
+  /* nhãn trạng thái (giữ màu chữ đơn giản) */
+  .st{font-weight:600}
+  .st-wait{color:#f59e0b}.st-cancel{color:#ef4444}.st-ok{color:#22c55e}.st-ship{color:#60a5fa}.st-other{color:#cbd5e1}
+  /* hãng VC */
+  .vc-shopee{color:#22c55e}.vc-ghn{color:#38bdf8}.vc-ghtk{color:#60a5fa}.vc-best{color:#a78bfa}
+  .vc-viettel{color:#f97316}.vc-ninja{color:#ef4444}.vc-other{color:#93a2c7}

@@ -105,14 +105,7 @@
     });
 
     // 8) Logout
-    $('#btnLogout')?.addEventListener('click', () => {
-      try {
-        sessionStorage.removeItem('APP_ACCESS');
-      } catch {}
-
-      localStorage.removeItem('nv');
-      location.replace('./login.html');
-    });
+    $('#btnLogout')?.addEventListener('click', () => { void window.logoutSession(); });
 
     // 9) Không có quyền nào -> hiện note
     const hasAny =

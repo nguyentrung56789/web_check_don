@@ -1,0 +1,1 @@
+window.checkLogin().then(user=>{if(!user)return;const script=document.createElement('script');script.src="js/app_checkin.js?v=20261220-split";document.body.appendChild(script);});

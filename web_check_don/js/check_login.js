@@ -1,77 +1,96 @@
-// Kiểm tra phiên đăng nhập do máy chủ quản lý. Không lưu mật khẩu.
+// Shared cookie-session authorization and event-driven remote logout.
 (() => {
-let checkSupabase = null;
-// Opt-in only: checkin_khach_hang.html uses the joined fast verification endpoint.
-const sessionMode=document.currentScript?.dataset?.sessionMode==='checkin-pilot';
-const checkAction=sessionMode?'check_fast':'check';
-const client = import('/js/session_client.js?v=20261220-session');
-let pending = null, lastUser = null, checkedAt = 0, heartbeat = null;
-let redirecting = false;
-let logoutRealtime=null,logoutChannel=null,logoutTopic='',signalCheckPending=false;
+if(window.__ncSessionGuard) return;
+window.__ncSessionGuard=true;
+let checkSupabase=null;
+const client=import('/js/session_client.js?v=20261220-session');
+let pending=null,lastUser=null,checkedAt=0,redirecting=false;
+let logoutRealtime=null,logoutChannel=null,logoutTopic='',wantedTopic='',setupPending=null;
+let signalCheckPending=false,signalQueued=false,libraryPromise=null;
 function stopLogoutListener(){
+  wantedTopic='';
   const channel=logoutChannel;
   logoutChannel=null;logoutTopic='';
   if(channel&&logoutRealtime)void logoutRealtime.removeChannel(channel).catch(()=>{});
 }
 function recheckAfterSignal(){
-  // Even a public broadcast is only a wake-up hint. The server decides if the
-  // current cookie is actually revoked; a forged message cannot log someone out.
-  if(!sessionMode||redirecting||signalCheckPending)return;
+  if(redirecting)return;
+  signalQueued=true;
+  if(signalCheckPending)return;
   signalCheckPending=true;
   void (async()=>{
     try{
-      if(pending)await pending;
-      if(!redirecting)await checkLogin(true);
+      while(signalQueued&&!redirecting){
+        signalQueued=false;
+        if(pending)await pending;
+        if(!redirecting)await checkLogin(true);
+      }
     }finally{signalCheckPending=false;}
   })();
 }
-function listenForSessionRevocation(topic){
-  if(!sessionMode||redirecting||!/^nv-logout:[0-9a-f]{64}$/.test(String(topic||'')))return;
-  if(topic===logoutTopic&&logoutChannel)return;
-  stopLogoutListener();
-  try{
-    // Separate Realtime-only client with the project's PUBLISHABLE key.
-    // Never reuse the application's database key for this listener.
-    if(!logoutRealtime){
-      if(!window.supabase?.createClient)throw new Error('Thiếu thư viện Realtime');
-      logoutRealtime=window.supabase.createClient("https://cywtgdtsxajczljspwxe.supabase.co","sb_publishable_7JQgLYYV4lInX4HLl7JSNw_6Ou9ghPZ",{
-        auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
-      });
-    }
-    const channel=logoutRealtime.channel(topic,{config:{private:false,broadcast:{self:false}}});
-    logoutChannel=channel;logoutTopic=topic;
-    channel.on('broadcast',{event:'session_revoked'},()=>{
-      if(logoutChannel===channel)recheckAfterSignal();
-    }).subscribe(status=>{
-      // Also verify once on join/rejoin, covering revocation while disconnected.
-      if(logoutChannel===channel&&status==='SUBSCRIBED')recheckAfterSignal();
+async function realtimeLibrary(){
+  if(window.supabase?.createClient)return window.supabase;
+  if(!libraryPromise){
+    libraryPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/+esm').catch(error=>{
+      libraryPromise=null;throw error;
     });
-  }catch(error){
-    stopLogoutListener();
-    console.warn('[CHECK_LOGIN] Chưa kết nối được Realtime:',error.name);
   }
+  return libraryPromise;
 }
-async function goLogin(reason = '') {
-  if(redirecting) return;
-  redirecting = true;
-  stopLogoutListener();
-  const {clearContext} = await client;
-  clearContext();
-  if(sessionMode){
-    // A confirmed logout must not leave the previous employee's captured photo or pending shot in this tab.
-    for(const key of ['CHECKIN_IMAGE_PAYLOAD','CHECKIN_BROWSER_DONE_V1','CHECKIN_DIRECT_PENDING_V1']){
-      try{sessionStorage.removeItem(key);}catch{}
+async function listenForSessionRevocation(topic){
+  if(redirecting||!/^nv-logout:[0-9a-f]{64}$/.test(String(topic||'')))return;
+  if(topic===logoutTopic&&logoutChannel)return;
+  wantedTopic=topic;
+  if(setupPending)return setupPending;
+  setupPending=(async()=>{
+    try{
+      if(!logoutRealtime){
+        const library=await realtimeLibrary();
+        if(redirecting)return;
+        logoutRealtime=library.createClient("https://cywtgdtsxajczljspwxe.supabase.co","sb_publishable_7JQgLYYV4lInX4HLl7JSNw_6Ou9ghPZ",{
+          auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}
+        });
+      }
+      if(redirecting||!wantedTopic)return;
+      const target=wantedTopic;
+      if(logoutChannel){const oldChannel=logoutChannel;logoutChannel=null;void logoutRealtime.removeChannel(oldChannel).catch(()=>{});}
+      const channel=logoutRealtime.channel(target,{config:{private:false,broadcast:{self:false}}});
+      logoutChannel=channel;logoutTopic=target;
+      channel.on('broadcast',{event:'session_revoked'},()=>{
+        if(logoutChannel===channel)recheckAfterSignal();
+      }).subscribe(status=>{
+        // On initial join and reconnect, verify again to catch missed broadcasts.
+        if(logoutChannel===channel&&status==='SUBSCRIBED')recheckAfterSignal();
+      });
+    }catch(error){
+      stopLogoutListener();
+      console.warn('[CHECK_LOGIN] Chưa kết nối được Realtime:',error.name);
     }
+  })();
+  try{await setupPending;}finally{setupPending=null;}
+  if(!redirecting&&wantedTopic&&wantedTopic!==logoutTopic)void listenForSessionRevocation(wantedTopic);
+}
+async function goLogin(reason=''){
+  if(redirecting)return;
+  redirecting=true;
+  stopLogoutListener();
+  try{const {clearContext}=await client;clearContext();}catch{}
+  for(const key of ['CHECKIN_IMAGE_PAYLOAD','CHECKIN_BROWSER_DONE_V1','CHECKIN_DIRECT_PENDING_V1','APP_ACCESS']){
+    try{sessionStorage.removeItem(key);}catch{}
   }
-  if(reason) console.warn('[CHECK_LOGIN]',reason);
-  if(!location.pathname.endsWith('/login.html')) {
-    try { if(window.top !== window.self) window.top.location.replace('/login.html'); else location.replace('/login.html'); }
-    catch { location.replace('/login.html'); }
+  if(reason)console.warn('[CHECK_LOGIN]',reason);
+  if(!location.pathname.endsWith('/login.html')){
+    try{if(window.top!==window.self)window.top.location.replace('/login.html');else location.replace('/login.html');}
+    catch{location.replace('/login.html');}
   }
 }
-async function logoutSession() {
-  try { const c=await client; await c.sessionApi('logout'); await goLogin(); }
-  catch(e) { alert('Chưa đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.'); }
+let loggingOut=false;
+async function logoutSession(){
+  if(loggingOut||redirecting)return;
+  loggingOut=true;
+  try{const c=await client;await c.sessionApi('logout');await goLogin();}
+  catch(e){alert('Chưa đăng xuất được. Vui lòng kiểm tra kết nối và thử lại.');}
+  finally{loggingOut=false;}
 }
 async function getSupabase() {
 
@@ -287,50 +306,60 @@ async function getSupabase() {
 
 
 
-async function checkLogin(force = false) {
-  if(redirecting) return false;
-  if(pending) return pending;
-  if(!force && lastUser && Date.now()-checkedAt<5000) return lastUser;
+
+function showConnectionError(){
+  if(document.getElementById('sessionConnectionError'))return;
+  const b=document.createElement('button');
+  b.id='sessionConnectionError';
+  b.textContent='Không kiểm tra được đăng nhập — Bấm thử lại';
+  b.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#b91c1c;padding:12px;border:0;cursor:pointer;font:600 16px system-ui';
+  b.onclick=()=>location.reload();
+  (document.body||document.documentElement).append(b);
+}
+async function checkLogin(force=false){
+  if(redirecting)return false;
+  if(pending)return pending;
+  if(!force&&lastUser&&Date.now()-checkedAt<5000)return lastUser;
   pending=(async()=>{
-    try {
+    try{
       const c=await client;
-      const result=await c.sessionApi(checkAction);
+      const result=await c.sessionApi('check_fast');
+      if(redirecting)return false;
       const previous=lastUser;
       lastUser=c.saveContext(result.user);
       checkedAt=Date.now();
-      if(previous && String(previous.id)!==String(lastUser.id)) { stopLogoutListener();location.reload(); return false; }
-      if(sessionMode)listenForSessionRevocation(result.logout_topic);
-      return lastUser;
-    } catch(e) {
-      if(e.status===401) { await goLogin('Phiên đăng nhập đã kết thúc.'); return false; }
-      console.warn('[CHECK_LOGIN] Chưa kiểm tra được phiên',e.name);
-      // A network error is not a logout; retry and do not report a new valid session.
-      if(!lastUser) {
-        if(!document.getElementById('sessionConnectionError')) {
-          const b=document.createElement('button'); b.id='sessionConnectionError'; b.textContent='Không kiểm tra được đăng nhập — Bấm thử lại';
-          b.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:2147483647;background:#b91c1c;color:#fff;padding:12px;border:0;border-radius:8px;cursor:pointer';
-          b.onclick=()=>location.reload(); (document.body||document.documentElement).append(b);
-        }
+      document.getElementById('sessionConnectionError')?.remove();
+      if(previous&&String(previous.id)!==String(lastUser.id)){
+        stopLogoutListener();location.reload();return false;
       }
+      void listenForSessionRevocation(result.logout_topic);
+      return lastUser;
+    }catch(e){
+      if(e.status===401){await goLogin('Phiên đăng nhập đã kết thúc.');return false;}
+      console.warn('[CHECK_LOGIN] Chưa kiểm tra được phiên',e.name);
+      if(!lastUser)showConnectionError();
       return false;
     }
   })();
-  try { return await pending; } finally { pending=null; }
+  try{return await pending;}finally{pending=null;}
 }
 window.checkLogin=checkLogin;
 window.logoutCheck=goLogin;
 window.logoutSession=logoutSession;
 window.getCheckSupabase=getSupabase;
 window.sessionApi=async(action,data)=>(await client).sessionApi(action,data);
-checkLogin();
-// Only legacy pages keep their existing fallback heartbeat. The check-in pilot is event-driven.
-if(!sessionMode)heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},60000);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkLogin(true);});
-if(sessionMode){
-  window.addEventListener('focus',()=>{if(document.visibilityState==='visible'&&Date.now()-checkedAt>1500)checkLogin(true);});
-  window.addEventListener('pageshow',e=>{if(e.persisted)checkLogin(true);});
-  window.addEventListener('online',()=>{if(document.visibilityState==='visible')checkLogin(true);});
-}
-window.addEventListener('storage',e=>{if(e.key==='nv' && !e.newValue && lastUser) checkLogin(true);});
+void checkLogin();
+// No periodic database polling: broadcast, reconnect and browser lifecycle only.
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void checkLogin(true);});
+window.addEventListener('focus',()=>{if(document.visibilityState==='visible'&&Date.now()-checkedAt>1500)void checkLogin(true);});
+window.addEventListener('pageshow',e=>{if(e.persisted)void checkLogin(true);});
+window.addEventListener('online',()=>{if(document.visibilityState==='visible')void checkLogin(true);});
+window.addEventListener('storage',e=>{
+  if(e.key==='nv'&&lastUser){
+    if(!e.newValue)void checkLogin(true);
+    else{
+      try{if(String(JSON.parse(e.newValue).id)!==String(lastUser.id))void checkLogin(true);}catch{}
+    }
+  }
+});
 })();
-

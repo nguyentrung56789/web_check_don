@@ -1,0 +1,51 @@
+
+#deliveryPageDialog{box-sizing:border-box;margin:auto;color:var(--txt);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0;overflow:hidden;width:min(1000px,96vw);max-width:96vw;height:92vh;height:92dvh;max-height:96dvh}
+#deliveryPageDialog::backdrop{background:rgba(2,6,23,.7)}
+#deliveryPageDialog[open]{display:flex;flex-direction:column}
+.order-popup-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--line);flex:none}
+.order-popup-head h2{font-size:15px;font-weight:700;margin:0;min-width:0;overflow-wrap:anywhere}
+.order-popup-close{height:34px;width:34px;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--txt);font-size:25px;line-height:1;cursor:pointer;padding:0}
+.order-popup-close:hover{background:#334155}.order-popup-close:focus-visible{outline:2px solid var(--brand)}
+#deliveryPageFrame{width:100%;min-height:0;flex:1;border:0;background:#fff}
+button.customer-pending-count{display:inline;padding:0;border:0;background:none;color:#ef4444;font:inherit;font-weight:800;white-space:nowrap;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+button.customer-pending-count:focus-visible{outline:2px solid #f87171;outline-offset:2px;border-radius:2px}
+
+/* Popup đơn chưa giao: nền trắng, tự co trong viewport, chỉ cuộn DỌC khi nhiều đơn. */
+#customerPendingDialog{position:fixed;inset:0;box-sizing:border-box;width:calc(100vw - 16px);max-width:650px;min-width:0;height:fit-content;max-height:min(82vh,640px);max-height:min(82dvh,640px);margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#111827;overflow:hidden;color-scheme:light;box-shadow:0 15px 40px #0f172a33}
+#customerPendingDialog[open]{display:flex;flex-direction:column}
+#customerPendingDialog::backdrop{background:rgba(15,23,42,.52)}
+#customerPendingDialog .order-popup-head{box-sizing:border-box;width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-bottom:1px solid #e2e8f0;flex:none;background:#fff}
+#customerPendingTitle{flex:1 1 0;min-width:0;margin:0;color:#111827;font-size:14px;font-weight:700;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+#closeCustomerPending{appearance:none;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:0 0 32px;width:32px;height:32px;min-width:0;margin:0;padding:0;background:#fff;border:1px solid #cbd5e1;border-radius:8px;color:#334155;font-size:24px;line-height:1;cursor:pointer}
+#closeCustomerPending:hover{background:#f1f5f9}
+#closeCustomerPending:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+#customerPendingContent{box-sizing:border-box;flex:1 1 auto;min-height:0;min-width:0;width:100%;max-width:100%;overflow-y:auto;overflow-x:hidden;padding:6px 8px;overscroll-behavior:contain;background:#fff}
+#customerPendingMessage{color:#475569;font-size:12px;margin:0 0 5px;overflow-wrap:anywhere}
+#customerPendingMessage:empty{display:none}
+/* Không kế thừa min-width:1180px, màu tối hoặc chữ thường của bảng chính. */
+#customerPendingTable{display:table;box-sizing:border-box;width:100%!important;min-width:0!important;max-width:100%!important;margin:0;border-spacing:0;border-collapse:collapse;table-layout:fixed;font-size:12px;line-height:1.35;background:#fff;color:#111827}
+#customerPendingTable[hidden]{display:none!important}
+#customerPendingTable thead{display:table-header-group}
+#customerPendingTable tbody{display:table-row-group}
+#customerPendingTable tr{display:table-row}
+#customerPendingTable th,#customerPendingTable td{display:table-cell;box-sizing:border-box;min-width:0!important;max-width:none!important;padding:6px 5px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;vertical-align:middle}
+#customerPendingTable th{font-weight:600;color:#334155;background:#f8fafc;position:sticky;top:0;text-transform:none;box-shadow:none}
+#customerPendingTable td{background:#fff;color:#111827}
+#customerPendingTable tr:hover td{background:#f8fafc;color:#111827}
+#customerPendingTable th:nth-child(1){width:23%}
+#customerPendingTable th:nth-child(2){width:36%}
+#customerPendingTable th:nth-child(3){width:20%}
+#customerPendingTable th:nth-child(4){width:21%}
+#customerPendingTable th:nth-child(3),#customerPendingTable td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+#customerPendingTable td:first-child{font-weight:700}
+@media(max-width:600px){
+ #deliveryPageDialog{width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100dvh;border-radius:0;border:0}
+ #customerPendingDialog{width:calc(100vw - 12px);max-width:650px}
+ #customerPendingContent{padding:5px 3px}
+ #customerPendingTable{font-size:11px}
+ #customerPendingTable th,#customerPendingTable td{padding:6px 3px}
+ #customerPendingTable th:nth-child(1){width:25%}
+ #customerPendingTable th:nth-child(2){width:31%}
+ #customerPendingTable th:nth-child(3){width:24%}
+ #customerPendingTable th:nth-child(4){width:20%}
+}

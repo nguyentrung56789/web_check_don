@@ -1,0 +1,1 @@
+html:not(.nc-session-ok) body{visibility:hidden}#sessionConnectionError{visibility:visible}

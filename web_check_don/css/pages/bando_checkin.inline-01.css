@@ -1,0 +1,102 @@
+
+    :root{
+      --marker-bg:#2563eb;
+    }
+    html,body{
+      margin:0;
+      padding:0;
+      height:100%;
+      overflow:hidden;
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+    }
+
+    #map{
+      position:fixed;
+      inset:0;
+      width:100%;
+      height:100%;
+    }
+
+    /* Panel lọc hàng ngang */
+    .map-controls{
+      position:fixed;
+      top:10px;
+      left:10px;
+      z-index:1000;
+      background:rgba(255,255,255,0.95);
+      border-radius:12px;
+      padding:6px 8px;
+      box-shadow:0 10px 20px rgba(15,23,42,0.18);
+      display:flex;
+      align-items:center;
+      gap:6px;
+      max-width:calc(100vw - 20px);
+      box-sizing:border-box;
+      flex-wrap:wrap;
+      font-size:12px;
+    }
+    .map-controls input,
+    .map-controls select{
+      font-size:12px;
+      padding:3px 6px;
+      border-radius:8px;
+      border:1px solid #d1d5db;
+      background:#f9fafb;
+      height:28px;
+    }
+
+    .map-controls input,.map-controls select{min-width:0;max-width:100%;box-sizing:border-box}
+    #nvFilter{max-width:min(240px,55vw)}
+    .map-tile-status{
+      position:fixed;left:50%;bottom:48px;transform:translateX(-50%);
+      max-width:calc(100vw - 120px);z-index:950;
+      background:#fff;color:#9a3412;border:1px solid #fed7aa;
+      padding:8px 12px;border-radius:9px;font-size:12px;
+      box-shadow:0 4px 14px rgba(15,23,42,.16);
+    }
+    .map-tile-status[hidden]{display:none}
+
+    /* Badge đếm */
+    .count-badge{
+      background:#2563eb;
+      color:#fff;
+      padding:3px 8px;
+      border-radius:10px;
+      font-size:12px;
+      font-weight:600;
+      margin-left:4px;
+    }
+
+    /* Marker đánh số */
+    .num-marker{
+      background:var(--marker-bg);
+      color:#fff;
+      width:26px;
+      height:26px;
+      border-radius:50%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-size:12px;
+      font-weight:600;
+      border:2px solid #ffffff;
+      box-shadow:0 0 0 1px rgba(15,23,42,0.25), 0 6px 10px rgba(15,23,42,0.3);
+    }
+
+    @media (max-width:640px){
+      .map-controls{
+        left:8px;
+        right:8px;
+        gap:4px;
+      }
+      .map-controls input,
+      .map-controls select{
+        font-size:11px;
+        padding:2px 5px;
+        height:26px;
+      }
+      .num-marker{
+        width:24px;height:24px;font-size:11px;
+      }
+    }
+  

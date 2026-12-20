@@ -1,0 +1,7 @@
+
+.invoice-code{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-width:0;vertical-align:middle}
+.invoice-code-text{min-width:0;overflow-wrap:anywhere}
+.copy-invoice{display:inline-flex;align-items:center;justify-content:center;flex:0 0 23px;width:23px;height:23px;padding:3px!important;background:transparent;color:var(--brand);border:0;border-radius:4px;cursor:pointer;line-height:1}
+.copy-invoice:hover,.copy-invoice:focus-visible{background:#20345e;outline:1px solid var(--brand)}
+.copy-invoice[data-copied="true"]{color:#2dd4bf;background:#103126}
+.copy-invoice svg{width:14px;height:14px;pointer-events:none}

@@ -1,0 +1,12 @@
+
+#notifyBell{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:15px!important}
+#notifyPanel{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:49px!important;max-width:calc(100vw - 24px)}
+@media(max-width:900px){#notifyBell{top:12px!important}#notifyPanel{top:43px!important}}
+@media(max-width:520px){h1{padding-right:0;max-width:calc(50% - 19px);font-size:14px;overflow-wrap:anywhere}}
+/* Badge gắn trực tiếp lên góc phải biểu tượng chuông. */
+#notifyBell{position:fixed!important;overflow:visible!important;display:flex!important;align-items:center;justify-content:center;isolation:isolate}
+#notifyBell .bell-icon{display:block;font-size:20px;line-height:1}
+#notifyBell .bell-count{position:absolute;top:-2px;right:-3px;z-index:2;min-width:15px;height:15px;padding:0 3px;display:flex;align-items:center;justify-content:center;border-radius:999px;background:#ef4444;color:#fff;font-size:10px;font-weight:800;line-height:1;border:1px solid #0f1830;box-shadow:0 1px 3px #0005;pointer-events:none}
+#notifyBell .bell-count[hidden]{display:none!important}
+#notifyBell::after{content:none!important}
+@media(max-width:900px){#notifyBell .bell-icon{font-size:18px}#notifyBell .bell-count{top:-2px;right:-3px}}

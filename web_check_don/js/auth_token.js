@@ -9,37 +9,15 @@ window.makeAccess = function () {
   return token;
 };
 
-// Kiểm tra và tự đồng bộ token
+// Legacy navigation marker only; actual access is checked by the server cookie
+// middleware and the shared Realtime session guard. It is not a credential.
 window.checkAccess = function () {
-  const tokenUrl   = new URLSearchParams(location.search).get('token') || '';
-  const tokenSaved = sessionStorage.getItem('APP_ACCESS');
-
-  // Trường hợp 1: URL có token, storage trống (mở tab mới) → lưu lại và chấp nhận
-  if (tokenUrl && !tokenSaved) {
-    sessionStorage.setItem('APP_ACCESS', tokenUrl);
-    return true;
+  const url = new URL(location.href);
+  const token = url.searchParams.get('token') || sessionStorage.getItem('APP_ACCESS') || window.makeAccess();
+  sessionStorage.setItem('APP_ACCESS',token);
+  if(!url.searchParams.get('token')){
+    url.searchParams.set('token',token);
+    history.replaceState({},'',url.toString());
   }
-
-  // Trường hợp 2: Storage có token, URL thiếu → tự thêm vào URL
-  if (!tokenUrl && tokenSaved) {
-    const url = new URL(location.href);
-    url.searchParams.set('token', tokenSaved);
-    history.replaceState({}, '', url.toString());
-    return true;
-  }
-
-  // Trường hợp 3: Có cả 2 nhưng khác nhau → ưu tiên token URL, đồng bộ lại
-  if (tokenUrl && tokenSaved && tokenUrl !== tokenSaved) {
-    sessionStorage.setItem('APP_ACCESS', tokenUrl);
-    return true;
-  }
-
-  // Trường hợp 4: cả 2 đều trống → chặn
-  if (!tokenUrl && !tokenSaved) {
-    alert('Không có quyền truy cập trang này!');
-    location.href = 'index.html';
-    return false;
-  }
-
   return true;
 };

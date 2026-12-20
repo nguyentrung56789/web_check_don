@@ -1,0 +1,266 @@
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      font-family: Arial, Helvetica, sans-serif;
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      background: #e7edf0;
+    }
+
+    #filters {
+      position: fixed;
+      z-index: 1000;
+      top: 10px;
+      left: 10px;
+      width: min(900px, calc(100vw - 20px));
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      pointer-events: none;
+    }
+
+    #filters select,
+    #filters input {
+      pointer-events: auto;
+      min-width: 0;
+      width: 100%;
+      height: 42px;
+      border: 1px solid #d2d8e2;
+      border-radius: 10px;
+      padding: 0 13px;
+      background: rgba(255,255,255,.97);
+      font-size: 15px;
+      color: #172033;
+      outline: none;
+      box-shadow: 0 1px 5px rgba(0,0,0,.06);
+    }
+
+    #filters input:focus,
+    #filters select:focus {
+      border-color: #597fe4;
+    }
+
+    #filterInfo {
+      position: fixed;
+      z-index: 900;
+      top: 106px;
+      left: 12px;
+      max-width: calc(100vw - 24px);
+      color: #334155;
+      background: rgba(255,255,255,.91);
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      box-shadow: 0 1px 8px #0001;
+    }
+
+    #leftBtns {
+      position: fixed;
+      z-index: 1000;
+      top: 143px;
+      left: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    #rightBtns {
+      position: fixed;
+      z-index: 1000;
+      top: 143px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .mapBtn {
+      width: 46px;
+      height: 46px;
+      border: 0;
+      background: white;
+      border-radius: 50%;
+      font-size: 22px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 3px 12px #0003;
+    }
+
+    .mapBtn:active {
+      transform: scale(.95);
+    }
+
+    #mapConfigPanel {
+      position: fixed;
+      z-index: 1200;
+      top: 194px;
+      right: 12px;
+      width: min(300px, calc(100vw - 24px));
+      max-height: calc(100vh - 215px);
+      overflow: auto;
+      border-radius: 12px;
+      padding: 12px;
+      background: white;
+      box-shadow: 0 6px 25px #0003;
+      font-size: 13px;
+    }
+
+    #mapConfigPanel[hidden] {
+      display: none;
+    }
+
+    #mapConfigPanel label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 0;
+    }
+
+    #mapConfigPanel input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+    }
+
+    #mapConfigPanel select,
+    #mapConfigPanel input[type="number"] {
+      max-width: 140px;
+      padding: 5px;
+      border: 1px solid #ccd4df;
+      border-radius: 6px;
+    }
+
+    #mapConfigPanel button {
+      border: 0;
+      border-radius: 7px;
+      padding: 8px 13px;
+      color: #fff;
+      background: #2563eb;
+      cursor: pointer;
+    }
+
+    .poi {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: 2px solid white;
+      border-radius: 50%;
+      color: white;
+      text-shadow: 0 1px 2px #0005;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 2px 7px #0008;
+    }
+
+    .clusterPin {
+      background: #6637cf;
+      color: #fff;
+      border: 3px solid #fff;
+      border-radius: 50%;
+      width: 42px;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      font-weight: bold;
+      box-shadow: 0 2px 8px #0006;
+    }
+
+    .name-near {
+      background: rgba(255,255,255,.89);
+      border: 0;
+      font-size: 11px;
+      color: #222;
+      font-weight: 600;
+      padding: 1px 4px;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 10px !important;
+      background: rgba(255,255,255,.88) !important;
+    }
+
+    .leaflet-container {
+      font: inherit;
+    }
+
+    #mapBuildBadge {
+      position: fixed;
+      bottom: 22px;
+      left: 10px;
+      z-index: 1500;
+      background: rgba(255,255,255,.96);
+      border: 1px solid #c8ded1;
+      border-radius: 7px;
+      padding: 5px 9px;
+      font: 600 12px Arial,sans-serif;
+      color: #177245;
+      box-shadow: 0 1px 5px #0002;
+      pointer-events: none;
+    }
+
+    #mapError {
+      display: none;
+      position: fixed;
+      left: 50%;
+      top: 108px;
+      transform: translateX(-50%);
+      max-width: calc(100vw - 24px);
+      z-index: 1700;
+      background: #fff5f5;
+      border: 1px solid #f9aaaa;
+      color: #991b1b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      font: 13px Arial,sans-serif;
+      box-shadow: 0 3px 10px #0002;
+    }
+
+    #mapError.visible {
+      display: block;
+    }
+
+    @media (max-width:480px) {
+      #filters {
+        top: 8px;
+        left: 8px;
+        width: calc(100vw - 16px);
+        gap: 7px;
+      }
+
+      #filters select,
+      #filters input {
+        height: 41px;
+        font-size: 14px;
+        padding: 0 10px;
+      }
+
+      #filterInfo {
+        top: 102px;
+        left: 9px;
+        font-size: 11px;
+      }
+
+      #leftBtns {
+        top: 141px;
+        left: 9px;
+      }
+
+      #rightBtns {
+        top: 141px;
+        right: 9px;
+      }
+    }
+  
+#routeOpen{font:700 13px Arial;color:white;background:#2563eb;width:auto;border-radius:20px;padding:0 12px;min-height:44px;box-shadow:0 3px 12px #0003;cursor:pointer;border:0}
+.gps-arrow {background:transparent;border:0;filter:drop-shadow(0 2px 3px #0006)}

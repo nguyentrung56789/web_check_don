@@ -1,0 +1,8 @@
+
+.search-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.search-row #q{flex:1 1 220px;width:auto;min-width:0}
+#orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
+#orderTools #btnToggleHeader:hover{background:#fde047}
+@media(max-width:600px){
+ .search-row #q{flex:1 1 100%;width:100%}
+}

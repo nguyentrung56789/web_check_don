@@ -1,0 +1,1 @@
+window.checkLogin().then(user=>{if(user)document.documentElement.classList.add('nc-session-ok');});

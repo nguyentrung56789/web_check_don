@@ -1,0 +1,3 @@
+
+#orderTools #btnPrintedFilter{box-sizing:border-box;min-width:100px;max-width:100%;height:32px;padding:5px 8px;background:#111b3a;color:var(--txt);border:1px solid var(--line);border-radius:7px;font:inherit;cursor:pointer}
+#orderTools #btnPrintedFilter:focus-visible{outline:2px solid var(--brand);outline-offset:2px}

@@ -1,0 +1,10 @@
+
+    /* Chỉ hiện giao diện sau khi check đăng nhập hợp lệ */
+    body {
+      visibility: hidden;
+    }
+
+    body.ready {
+      visibility: visible;
+    }
+  

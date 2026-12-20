@@ -1,0 +1,9 @@
+
+#customerMapDialog{box-sizing:border-box;width:min(1100px,96vw);height:90dvh;max-height:94dvh;max-width:96vw;margin:auto;padding:8px;background:#fff;color:#222;border:1px solid #ccc;border-radius:12px;overflow:hidden;color-scheme:light}
+#customerMapDialog::backdrop{background:rgba(0,0,0,.68)}
+#customerMapDialog .map-wrap{display:flex;flex-direction:column;height:100%;gap:8px}
+#customerMapDialog .map-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
+#customerMapTitle{margin:0;font-size:16px;overflow-wrap:anywhere;min-width:0}
+#closeCustomerMap{background:#fff;color:#222;border:1px solid #ccc;border-radius:8px;padding:8px 10px;flex-shrink:0;font-weight:400}
+#customerMapFrame{flex:1;min-height:0;width:100%;border:0;border-radius:6px}
+@media(max-width:640px){#customerMapDialog{width:98vw;max-width:98vw;height:94dvh;padding:6px}#customerMapTitle{font-size:13px}}

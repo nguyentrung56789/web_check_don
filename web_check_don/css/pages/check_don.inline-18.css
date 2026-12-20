@@ -1,0 +1,5 @@
+
+#pager{position:relative;bottom:auto;left:auto;right:auto;z-index:7;flex:0 0 auto;min-width:0;margin-top:0!important;border:1px solid #22345c;border-radius:8px;box-shadow:none}
+#pager .btn-action:not(:disabled){cursor:pointer;pointer-events:auto}
+#pager .btn-action:disabled{opacity:.4;cursor:default}
+#pager[aria-busy="true"] #pgInfo{color:var(--brand)}

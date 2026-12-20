@@ -1,0 +1,12 @@
+
+#btnPackingScan{background:#166534;color:#fff;border-color:#23865e}
+#packingScanDialog{width:min(460px,96vw);max-width:96vw;max-height:94vh;max-height:94dvh;overflow:auto;margin:auto;padding:12px;background:var(--panel);color:var(--txt);border:1px solid #22345c;border-radius:12px;color-scheme:dark}
+#packingScanDialog::backdrop{background:#000a}
+#packingScanDialog .ps-head,#packingScanDialog .ps-form,#packingScanDialog .ps-tools{display:flex;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+#packingScanDialog .ps-head{justify-content:space-between}#packingScanDialog h2{font-size:16px;margin:0}
+#packingScanInput{flex:1;min-width:120px;font-size:16px;border:1px solid #2dd4bf}
+#packingReader{width:100%;overflow:hidden;border-radius:8px;background:#0b1426}
+#packingReader video{max-width:100%;object-fit:contain}
+#packingScanMsg{font-size:13px;overflow-wrap:anywhere;white-space:pre-wrap;margin:8px 0}
+#packingScanMsg[data-state="ok"]{color:#9FE870}#packingScanMsg[data-state="err"]{color:#ff9a9a}
+#packingScanDialog button:disabled{opacity:.5;cursor:not-allowed}

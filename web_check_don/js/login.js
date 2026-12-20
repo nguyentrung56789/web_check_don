@@ -32,7 +32,7 @@ for(const id of ['ma_nv','mat_khau']) $(id).addEventListener('keydown',e=>{if(e.
 (async()=>{
   loading(true);
   try {
-    const result=await sessionApi('check'); saveContext(result.user); goIndex();
+    const result=await sessionApi('check_fast'); saveContext(result.user); goIndex();
   } catch(e) {
     if(e.status===401) clearContext();
     else $('msg').textContent='Chưa kiểm tra được phiên. Anh có thể thử đăng nhập lại.';

@@ -1,0 +1,23 @@
+
+.search-update-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.search-update-row #q{flex:1 1 220px;width:auto;min-width:0}
+.search-update-row .order-search-actions{display:flex;flex:1 1 280px;align-items:center;gap:6px;min-width:0}
+.search-update-row .order-search-actions #q{flex:1 1 0;width:0;min-width:0}
+#btnRefreshOrderList,#btnOpenDeliveryPage{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;white-space:nowrap;flex-shrink:0;text-decoration:none;box-sizing:border-box}
+#btnRefreshOrderList{width:38px;padding:5px;color:var(--brand);border:1px solid var(--line);background:var(--panel);border-radius:8px}
+#btnOpenDeliveryPage{padding:7px 9px;color:var(--txt);border:1px solid var(--line);background:var(--panel);border-radius:8px;font-weight:600}
+#btnRefreshOrderList svg,#btnOpenDeliveryPage svg{width:19px;height:19px;flex:none}
+#btnRefreshOrderList:disabled{opacity:.65;cursor:wait}
+#btnRefreshOrderList[aria-busy="true"] svg{animation:checkDonRefreshSpin .8s linear infinite}
+@keyframes checkDonRefreshSpin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#btnRefreshOrderList[aria-busy="true"] svg{animation:none}}
+@media(max-width:600px){.search-update-row .order-search-actions{flex:1 1 100%}#btnOpenDeliveryPage{font-size:12px;padding:6px}}
+.search-update-row .update-controls{display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;min-width:0;margin-left:auto;color:var(--muted)}
+.search-update-row #btnCapNhatDon{white-space:nowrap}
+#orderTools #btnToggleHeader{background:#facc15;color:#172033;border-color:#eab308;font-weight:700}
+#orderTools #btnToggleHeader:hover{background:#fde047}
+@media(max-width:600px){
+ .search-update-row #q{flex:1 1 100%;width:100%}
+ .search-update-row .update-controls{flex:1 1 100%;margin-left:0;justify-content:flex-start}
+ .search-update-row #btnCapNhatDon{flex:1 1 auto}
+}

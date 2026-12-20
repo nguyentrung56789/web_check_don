@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@sparticuz/chromium": "^133",
-    "puppeteer-core": "^22"
+    "puppeteer-core": "^22",
+    "@vercel/functions": "^2.2.0"
   }
 }

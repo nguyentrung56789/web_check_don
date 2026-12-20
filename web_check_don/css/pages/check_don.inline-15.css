@@ -1,0 +1,4 @@
+
+/* Chỉ sáng khi đã tải và render thành công, không làm mờ dữ liệu đang xem. */
+.grid.refresh-success{border-color:#2dd4bf;box-shadow:0 0 0 1px rgba(45,212,191,.45),0 0 12px rgba(45,212,191,.28)}
+#sbMsg.refresh-success{color:#5ff3df!important;text-shadow:0 0 8px rgba(45,212,191,.65)}

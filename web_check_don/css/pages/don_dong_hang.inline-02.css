@@ -1,0 +1,122 @@
+
+  body{
+    visibility:hidden;
+  }
+
+  body.ready{
+    visibility:visible;
+  }
+
+  #userBar{
+    position:fixed; top:8px; right:16px;
+    display:flex; align-items:center; gap:10px; z-index:2000;
+    background:transparent;
+  }
+  #userBar .name{
+    max-width:220px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+
+  #notifyBell{
+    background:none;
+    border:0;
+    cursor:pointer;
+    font-size:18px;
+    line-height:1;
+    color:#fbbf24;
+  }
+  #notifyBell:hover{ filter:brightness(1.1); }
+
+  #notifyPanel{
+    position:fixed;
+    top:40px;
+    right:16px;
+    width:280px;
+    display:none;
+    overflow:hidden;
+    z-index:2001;
+    background:#0f1830;
+    color:#e6edff;
+    border:1px solid #2a3d6a;
+    border-radius:12px;
+    box-shadow:0 8px 30px rgba(0,0,0,.45);
+  }
+  #notifyPanel .np-head{
+    padding:10px 12px;
+    font-weight:700;
+    border-bottom:1px solid #22345c;
+    background:#11214a;
+  }
+  #notifyPanel .np-body{
+    max-height:50vh;
+    overflow:auto;
+  }
+  #notifyPanel .np-item{
+    padding:10px 12px;
+    border-bottom:1px dashed #20345e;
+    font-size:14px;
+  }
+  #notifyPanel .np-item time{
+    display:block;
+    font-size:12px;
+    color:#9aa7c7;
+    margin-top:4px;
+  }
+  #notifyPanel .np-empty{
+    padding:14px;
+    color:#9aa7c7;
+    font-size:14px;
+    text-align:center;
+  }
+
+  th.col-don-hang, td.col-don-hang{
+    width:180px;
+    max-width:260px;
+  }
+  th.col-nv-xn, td.col-nv-xn,
+  th.col-nv-gl, td.col-nv-gl{
+    width:120px;
+    max-width:120px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+  }
+  th.col-ngay-dh, td.col-ngay-dh{
+    width:140px;
+    max-width:140px;
+    white-space:nowrap;
+  }
+
+  .inline-label{
+    font-size:14px;
+    opacity:.85;
+  }
+
+  #sbState{
+    gap:10px;
+  }
+
+
+  #pager .btn-action{ padding:8px 12px; }
+
+  #pgSize{
+    padding:6px 10px;
+    background:#0b1220;
+    color:#e6edff;
+    border:1px solid #2a3d6a;
+    border-radius:8px;
+  }
+
+  .grid table{
+    table-layout:fixed;
+  }
+
+  #tbody{
+    transition:opacity .12s ease;
+  }
+
+  #tbody tr{
+    transition:opacity .12s ease;
+  }
