@@ -1106,7 +1106,9 @@ function bindViewRouteButton(){
   selectionEl('btnPacking').addEventListener('click',transferPacking);
   selectionEl('btnToggleHeader').addEventListener('click',()=>{
     const header=selectionEl('orderHeader'),button=selectionEl('btnToggleHeader');
-    header.hidden=!header.hidden;button.textContent=header.hidden?'Mở rộng ▾':'Thu nhỏ ▴';button.setAttribute('aria-expanded',String(!header.hidden));
+    header.hidden=!header.hidden;button.title=header.hidden?'Mở rộng phần quét và tìm kiếm':'Thu gọn phần quét và tìm kiếm';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-expanded',String(!header.hidden));
   });
   refreshSelectionUI();
 }
@@ -1849,7 +1851,7 @@ function resetFiltersOnPageLoad(){
   syncInvoiceUpdateControls();
   const header=document.getElementById('orderHeader');if(header)header.hidden=false;
   const toggle=document.getElementById('btnToggleHeader');
-  if(toggle){toggle.textContent='Thu nhỏ ▴';toggle.setAttribute('aria-expanded','true');}
+  if(toggle){toggle.title='Thu gọn phần quét và tìm kiếm';toggle.setAttribute('aria-label',toggle.title);toggle.setAttribute('aria-expanded','true');}
   refreshSelectionUI();
   updatePagerUI();
 }
