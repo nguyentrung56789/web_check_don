@@ -186,28 +186,8 @@ async function getSupabaseLib(){
     }
   }
 
-  function getLoggedNV(){
-    try{
-      const s = sessionStorage.getItem('nv_ctx');
-      if (s){
-        const o = JSON.parse(s);
-        if (o?.ma_nv) return o;
-      }
-    }catch{}
-
-    try{
-      const s2 = localStorage.getItem('nv');
-      if (s2){
-        const o2 = JSON.parse(s2);
-        if (o2?.ma_nv) return o2;
-      }
-    }catch{}
-
-    return null;
-  }
-
   function getCurrentNVID(){
-    return getLoggedNV()?.ma_nv ? String(getLoggedNV().ma_nv) : null;
+    return AUTH_NV.ma_nv ? String(AUTH_NV.ma_nv) : null;
   }
 
   function getUrlEmployee(){
@@ -224,15 +204,14 @@ async function getSupabaseLib(){
     throw new Error(message);
   }
 
-  function requireMatchedEmployee(){
+  function requireMatchedEmployee(logged){
     const fromUrl = getUrlEmployee();
-    const logged = getLoggedNV();
 
     if (!fromUrl.ma_nv){
       blockPage('Thiếu mã nhân viên. Vui lòng vào từ Trang chính.', './main.html');
     }
 
-    if (!logged || !logged.ma_nv || logged.hoat_dong === false){
+    if (!logged || !logged.ma_nv || logged.hoat_dong !== true){
       blockPage('Bạn chưa đăng nhập.', './login.html');
     }
 
@@ -241,12 +220,36 @@ async function getSupabaseLib(){
     }
 
     return {
-      ma_nv: fromUrl.ma_nv,
-      ten_nv: fromUrl.ten_nv || logged.ten_nv || ''
+      id: logged.id,
+      ma_nv: String(logged.ma_nv),
+      ten_nv: logged.ten_nv || ''
     };
   }
 
-  const AUTH_NV = requireMatchedEmployee();
+  // The shared guard already checked the cookie before loading this script.
+  // Take identity from its verified response, not from the URL or browser storage.
+  const verifiedUser=await window.checkLogin();
+  if(!verifiedUser)return;
+  const AUTH_NV = requireMatchedEmployee(verifiedUser);
+
+  async function ensureActiveSession(){
+    try{
+      const user=await window.checkLogin(true);
+      if(!user){
+        toast('Chưa xác thực được phiên đăng nhập. Vui lòng thử lại.','err');
+        return false;
+      }
+      if(user.hoat_dong!==true||String(user.id)!==String(AUTH_NV.id)||String(user.ma_nv)!==AUTH_NV.ma_nv){
+        if(typeof window.logoutCheck==='function')await window.logoutCheck('Tài khoản check-in đã thay đổi.');
+        else location.replace('./login.html');
+        return false;
+      }
+      return true;
+    }catch(error){
+      toast('Không kiểm tra được phiên đăng nhập. Vui lòng thử lại.','err');
+      return false;
+    }
+  }
 
   function getImagePayloadFromSession(){
     try{
@@ -675,8 +678,22 @@ async function getSupabaseLib(){
       toast(`Hãy hoàn tất check-in cho KH ${pending.ma_kh} trước.`, 'err');
       return;
     }
-    const requestId = 'web:' + AUTH_NV.ma_nv + ':' + shotId;
+    const currentBtn = document.querySelector(`.ma-kh-btn[data-id="${cssEscapeSafe(ma_kh)}"]`);
+    // Capture the selected customer's saved information before updating the row.
+    const customer = currentBtn?.closest('tr')?.dataset || {};
+    const ten_kh = String(customer.ten_kh || '').trim();
+    const dia_chi = String(customer.dia_chi || '').trim();
+    const phuong_xa = String(customer.phuong_xa || '').trim();
+    const thanh_pho = String(customer.thanh_pho || '').trim();
+    const dia_chi_day_du = [...new Set([dia_chi, phuong_xa, thanh_pho].filter(Boolean))].join(', ');
+
+
     checkinBusy = true;
+    if(!await ensureActiveSession()){
+      checkinBusy=false;
+      return;
+    }
+    const requestId = 'web:' + AUTH_NV.ma_nv + ':' + shotId;
     pendingCheckins.add(ma_kh);
     let dbSaved = !!pending?.saved;
     try{ setDirectPending(String(ma_kh), shotId, dbSaved); }
@@ -687,14 +704,6 @@ async function getSupabaseLib(){
       return;
     }
 
-    const currentBtn = document.querySelector(`.ma-kh-btn[data-id="${cssEscapeSafe(ma_kh)}"]`);
-    // Capture the selected customer's saved information before updating the row.
-    const customer = currentBtn?.closest('tr')?.dataset || {};
-    const ten_kh = String(customer.ten_kh || '').trim();
-    const dia_chi = String(customer.dia_chi || '').trim();
-    const phuong_xa = String(customer.phuong_xa || '').trim();
-    const thanh_pho = String(customer.thanh_pho || '').trim();
-    const dia_chi_day_du = [...new Set([dia_chi, phuong_xa, thanh_pho].filter(Boolean))].join(', ');
 
     $$('#tbody .ma-kh-btn:not(.ma-kh-disabled)').forEach(btn=>{
       btn.disabled = true;
@@ -832,6 +841,10 @@ async function getSupabaseLib(){
         btn.disabled = true;
         btn.textContent = 'Đang xóa...';
       }
+      if(!await ensureActiveSession()){
+        if(btn){btn.disabled=false;btn.textContent='Xóa';}
+        return;
+      }
 
       const { error } = await SB
         .from(TABLE)
@@ -888,6 +901,8 @@ async function getSupabaseLib(){
       return;
     }
 
+    const formState=CURRENT;
+    if(!formState)return;
     let ma_kh = $('#f_ma_kh').value.trim();
 
     const ten_kh     = $('#f_ten_kh').value.trim();
@@ -923,9 +938,15 @@ async function getSupabaseLib(){
     const lat = coords?.lat ?? null;
     const lng = coords?.lng ?? null;
 
+    if(saveBusy||CURRENT!==formState||$('#modalWrap').style.display==='none')return;
     saveBusy = true;
     const btnSave = $('#btnSave');
     if (btnSave) btnSave.disabled = true;
+    if(!await ensureActiveSession()||CURRENT!==formState||$('#modalWrap').style.display==='none'){
+      saveBusy=false;
+      if(btnSave)btnSave.disabled=false;
+      return;
+    }
 
     if (CURRENT?.mode === 'add'){
       const { error } = await SB
@@ -1066,7 +1087,8 @@ async function getSupabaseLib(){
   const btnOpenCheckin = $('#btnOpenCheckin');
 
   if (btnOpenCheckin){
-    btnOpenCheckin.addEventListener('click', ()=>{
+    btnOpenCheckin.addEventListener('click', async ()=>{
+      if(!await ensureActiveSession())return;
       const coords = getLatLngFromURL();
       const url = new URL('app_checkin.html', location.href);
 

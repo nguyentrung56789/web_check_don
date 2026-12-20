@@ -54,10 +54,12 @@ async function role(nv) {
   const [vt] = await db('kv_vai_tro', { select: 'ten_vai_tro', id: eq(nv.vai_tro_id), limit: 1 });
   return vt?.ten_vai_tro || '';
 }
-async function userPayload(nv) {
-  const name = await role(nv);
-  const { mat_khau, ...safe } = nv;
+function userPayloadWithRole(nv,name) {
+  const { mat_khau, employee_role, ...safe } = nv;
   return { ...safe, ten_vai_tro: name, can_manage_sessions: ['quản trị', 'admin'].includes(name.trim().toLowerCase()) };
+}
+async function userPayload(nv) {
+  return userPayloadWithRole(nv,await role(nv));
 }
 async function current(req) {
   const token = tokenFrom(req);
@@ -68,10 +70,10 @@ async function current(req) {
   if (!nv || Number(nv.session_version) !== Number(session.session_version)) throw statusError(401, 'Tài khoản hoặc phiên đã thay đổi');
   return { session, nv };
 }
-// Read-only admin actions: fetch the live session, employee and role together.
+// Joined session verification: fetch the live session, employee and role together.
 // The cookie hash, expiry, revocation, employee activity and version checks are unchanged.
 // Do not cache this result; every request revalidates authorization in the database.
-async function currentAdminRead(req) {
+async function currentJoinedRead(req,requireAdmin=false) {
   const token=tokenFrom(req);
   if(!token)throw statusError(401,'Phiên đăng nhập không hợp lệ');
   const select='id,nhan_vien_id,session_version,hoat_dong_cuoi_luc,employee:kv_nhan_vien!kv_nhan_vien_dang_nhap_nhan_vien_id_fkey('+NV+',employee_role:kv_vai_tro!kv_nhan_vien_vai_tro_id_fkey(ten_vai_tro))';
@@ -80,8 +82,8 @@ async function currentAdminRead(req) {
   const {employee:nv,...session}=record;
   if(!nv||nv.hoat_dong!==true||Number(nv.id)!==Number(session.nhan_vien_id)||Number(nv.session_version)!==Number(session.session_version))throw statusError(401,'Tài khoản hoặc phiên đã thay đổi');
   const name=nv.employee_role?.ten_vai_tro||'';
-  if(!['quản trị','admin'].includes(name.trim().toLowerCase()))throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
-  return {session,nv};
+  if(requireAdmin&&!['quản trị','admin'].includes(name.trim().toLowerCase()))throw statusError(403,'Chỉ quản trị viên được quản lý phiên đăng nhập');
+  return {session,nv,roleName:name};
 }
 async function revoke(query, reason, by = null) {
   return db(T, { ...query, dang_xuat_luc: 'is.null' }, 'PATCH', { dang_xuat_luc: now(), ly_do_dang_xuat: reason, dang_xuat_boi: by });
@@ -124,13 +126,14 @@ export default async function handler(req,res) {
       return res.status(200).json({ok:true});
     }
     const adminRead=action==='list'||action==='counts';
-    const { session,nv } = adminRead?await currentAdminRead(req):await current(req);
-    if (action === 'check') {
+    const fastCheck=action==='check_fast';
+    const { session,nv,roleName } = adminRead||fastCheck?await currentJoinedRead(req,adminRead):await current(req);
+    if (action === 'check'||fastCheck) {
       if (Date.now()-new Date(session.hoat_dong_cuoi_luc).getTime() >= 55000) {
         const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
         if (!rows.length) throw statusError(401,'Phiên đã bị đăng xuất');
       }
-      return res.status(200).json({user:await userPayload(nv),session_id:session.id});
+      return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id});
     }
     if (action === 'gps') {
       const {lat,lng,accuracy} = body;

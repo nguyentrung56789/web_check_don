@@ -1,6 +1,10 @@
 // Kiểm tra phiên đăng nhập do máy chủ quản lý. Không lưu mật khẩu.
 (() => {
 let checkSupabase = null;
+// Opt-in only: checkin_khach_hang.html uses the joined fast verification endpoint.
+const sessionMode=document.currentScript?.dataset?.sessionMode==='checkin-pilot';
+const heartbeatMs=sessionMode?10000:60000;
+const checkAction=sessionMode?'check_fast':'check';
 const client = import('/js/session_client.js?v=20261220-session');
 let pending = null, lastUser = null, checkedAt = 0, heartbeat = null;
 let redirecting = false;
@@ -9,6 +13,12 @@ async function goLogin(reason = '') {
   redirecting = true;
   const {clearContext} = await client;
   clearContext();
+  if(sessionMode){
+    // A confirmed logout must not leave the previous employee's captured photo or pending shot in this tab.
+    for(const key of ['CHECKIN_IMAGE_PAYLOAD','CHECKIN_BROWSER_DONE_V1','CHECKIN_DIRECT_PENDING_V1']){
+      try{sessionStorage.removeItem(key);}catch{}
+    }
+  }
   if(reason) console.warn('[CHECK_LOGIN]',reason);
   if(!location.pathname.endsWith('/login.html')) {
     try { if(window.top !== window.self) window.top.location.replace('/login.html'); else location.replace('/login.html'); }
@@ -240,7 +250,7 @@ async function checkLogin(force = false) {
   pending=(async()=>{
     try {
       const c=await client;
-      const result=await c.sessionApi('check');
+      const result=await c.sessionApi(checkAction);
       const previous=lastUser;
       lastUser=c.saveContext(result.user);
       checkedAt=Date.now();
@@ -268,8 +278,12 @@ window.logoutSession=logoutSession;
 window.getCheckSupabase=getSupabase;
 window.sessionApi=async(action,data)=>(await client).sessionApi(action,data);
 checkLogin();
-heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},60000);
+heartbeat=setInterval(()=>{if(document.visibilityState==='visible')checkLogin(true);},heartbeatMs);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkLogin(true);});
+if(sessionMode){
+  window.addEventListener('focus',()=>{if(document.visibilityState==='visible'&&Date.now()-checkedAt>1500)checkLogin(true);});
+  window.addEventListener('pageshow',e=>{if(e.persisted)checkLogin(true);});
+}
 window.addEventListener('storage',e=>{if(e.key==='nv' && !e.newValue && lastUser) checkLogin(true);});
 })();
 
