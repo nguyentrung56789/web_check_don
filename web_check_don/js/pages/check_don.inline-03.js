@@ -1,6 +1,6 @@
 
 /* ================== CẤU HÌNH & TRẠNG THÁI ================== */
-window.CHECK_DON_BUILD='2026-12-19-check-don-v8-unpacked-order-link';
+window.CHECK_DON_BUILD='2026-12-21-packing-count';
 const TABLE = 'don_hang'; // bảng ghi và Realtime
 const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
@@ -1645,24 +1645,30 @@ function missingFastView(error){
 }
 let reloadVersion = 0;
 let reloadController = null;
-// Đồng nhất số đếm với don_dong_hang.html, không phụ thuộc bộ lọc đang xem.
+// Số đơn chờ đóng dùng chung với don_dong_hang, độc lập với bộ lọc bảng.
 const UNPACKED_ORDER_VIEW = 'sql_don_chua_dong';
-async function refreshUnpackedOrderNotice(version,signal){
+let countingUnpacked=false, recountUnpacked=false;
+async function refreshUnpackedOrderNotice(){
   const el=document.getElementById('unpackedOrderNotice');
   if(!el||!supa||!STAFF_PERMISSION_READY)return;
-  const isCurrent=()=>version===reloadVersion&&!signal.aborted;
+  if(countingUnpacked){recountUnpacked=true;return;}
+  countingUnpacked=true;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),12000);
   try{
     const {count,error}=await supa.from(UNPACKED_ORDER_VIEW)
-      .select('id',{count:'exact',head:true}).abortSignal(signal);
-    if(!isCurrent())return;
+      .select('id',{count:'exact'}).limit(1).abortSignal(controller.signal);
     if(error||!Number.isInteger(count)||count<0)throw error||new Error('Không có số đếm hợp lệ');
     el.textContent=count>0?`Còn ${count.toLocaleString('vi-VN')} đơn chưa đóng`:'';
     el.hidden=count===0;
   }catch(error){
-    if(!isCurrent())return;
-    // Không hiển thị số cũ hoặc thông báo giả bằng 0 khi truy vấn thất bại.
-    el.textContent='';el.hidden=true;
+    el.textContent='Xem đơn chưa đóng';
+    el.hidden=false;
     console.warn('Không đếm được đơn chưa đóng:',error);
+  }finally{
+    clearTimeout(timeout);
+    countingUnpacked=false;
+    if(recountUnpacked){recountUnpacked=false;void refreshUnpackedOrderNotice();}
   }
 }
 let searchReloadTimer = null;
@@ -1746,8 +1752,7 @@ async function reload({silent=false,reuseHistory=false}={}){
     if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
     setPagerBusy(false);return;
   }
-  // Truy vấn HEAD chạy nền và được làm mới theo cả lượt lọc lẫn Realtime.
-  void refreshUnpackedOrderNotice(version,controller.signal);
+  if(!reuseHistory) void refreshUnpackedOrderNotice();
   setPagerBusy(true);
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
   if(!silent)setState(true,'đang lọc…');
