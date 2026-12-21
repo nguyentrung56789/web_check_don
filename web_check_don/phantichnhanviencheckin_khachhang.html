@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/check_login.js?v=20261220-all-realtime"></script>
 
-  <link rel="stylesheet" href="/css/pages/phantichnhanviencheckin_khachhang.inline-01.css?v=20261220-all">
+  <link rel="stylesheet" href="/css/pages/phantichnhanviencheckin_khachhang.inline-01.css?v=salon-v3">
   <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
   <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -34,11 +34,7 @@
     <header class="topbar">
       <div class="title-wrap">
         <h1>Phân tích nhân viên check-in khách hàng</h1>
-        <p>
-          Phân tích trực tiếp từ bảng
-          <b>nv_checkin</b>
-          trong Supabase.
-        </p>
+        <p>Chọn bộ lọc để xem ngay kết quả. Bấm vào khách để xem từng lần ghé.</p>
       </div>
 
       <span class="nc-page-nav" role="navigation" aria-label="Điều hướng trang"><a class="nc-nav-button nc-nav-home" href="/main.html" target="_top" title="Trang chủ" aria-label="Trang chủ">Home</a><a class="nc-nav-button nc-nav-back" href="/checkin_nhanvien.html" target="_top" title="Quay lại" aria-label="Quay lại">Back</a></span></header>
@@ -48,7 +44,7 @@
       <div class="filters">
 
         <div class="field">
-          <label>Nhân viên</label>
+          <label>Nhân viên đã ghé</label>
 
           <div
             class="multi-select"
@@ -81,13 +77,14 @@
         </div>
 
         <div class="field">
-          <label>Form phân tích</label>
+          <label>Nội dung phân tích</label>
 
           <select id="analysisType">
             <option value="frequent">
               Khách đi nhiều nhất
             </option>
 
+            <option value="all">Tất cả khách có check-in</option>
             <option value="inactive">
               Khách lâu chưa đi
             </option>
@@ -107,10 +104,11 @@
         </div>
 
         <div class="field">
-          <label>Mốc thời gian / khách hàng</label>
+          <label>Thời gian hoặc khách hàng</label>
 
           <select id="analysisDays">
-            <option value="30">
+            <option value="7">7 ngày qua</option>
+          <option value="30">
               30 ngày
             </option>
 
@@ -147,13 +145,7 @@
       </div>
 
       <div class="actions">
-        <button
-          id="btnRunAnalysis"
-          class="btn"
-          type="button"
-        >
-          Phân tích
-        </button>
+        
 
         <button
           id="btnCopyAnalysis"
@@ -216,15 +208,14 @@
         class="result"
       >
         <div class="empty">
-          Chọn loại phân tích rồi bấm
-          <b>Phân tích</b>.
+          Đang tải lịch sử…
         </div>
       </div>
 
-      <div class="note">
-        Quy tắc nguy cơ mất khách:
+      <div id="reportPager"></div><div class="note">
+        Bộ lọc nhân viên áp dụng cho người đã ghé. Cột NV phụ trách thể hiện phân công hiện tại. Nguy cơ mất khách khi
         khách có ít nhất 3 lần check-in,
-        đã trên 30 ngày chưa ghé,
+        đã từ 30 ngày chưa ghé,
         và khoảng thời gian hiện tại lớn hơn
         khoảng 2 lần nhịp ghé trung bình trước đây.
       </div>
@@ -233,6 +224,6 @@
 
   </div>
 
-  <script src="/js/pages/phantichnhanviencheckin_khachhang.inline-01.js?v=20261220-app-pwa2"></script>
+  <script src="/js/pages/phantichnhanviencheckin_khachhang.inline-01.js?v=salon-v3"></script>
 </body>
 </html>

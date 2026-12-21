@@ -409,3 +409,71 @@
       }
     }
   
+:root{--bg:#eff4fa;--text:#172c45;--muted:#516782;--border:#dce6f2;--accent:#1466c0}
+.wrap{width:min(100%,1580px);padding:0 clamp(10px,2vw,30px)}
+.topbar{padding:19px 23px;background:linear-gradient(112deg,#112c50,#174975 65%,#0d696e);color:white;border-radius:17px}
+.title-wrap h1{font-size:clamp(19px,2vw,25px);letter-spacing:-.4px}
+.title-wrap p{color:#d1eafa}
+.panel{box-shadow:0 4px 16px #183b6210;border-radius:15px}
+.panel:has(.kpi-grid){background:none;border:none;padding:0;box-shadow:none}
+.field{min-width:0}
+.field>label{font-weight:650;color:#354c69}
+.actions{align-items:center}
+.btn-secondary,#reportPager button{border-radius:9px;background:white;border:1px solid #ccdaea;color:#164f88;font-weight:600;font-size:13px}
+#btnReloadAnalysis{background:#145daf;color:#fff;border-color:#145daf}
+.status{font-size:13px}
+.kpi-grid{gap:12px}
+.kpi{--tone:#215ec0;--tint:#e8f1ff;background:linear-gradient(120deg,white,var(--tint));border-left:4px solid var(--tone);padding:14px 17px;cursor:pointer;transition:box-shadow .15s}
+.kpi:nth-child(2){--tone:#007963;--tint:#d9f7ee}
+.kpi:nth-child(3){--tone:#a45106;--tint:#fff0d5}
+.kpi:nth-child(4){--tone:#bc314d;--tint:#ffe7ef}
+.kpi:hover,.kpi:focus-visible{box-shadow:0 0 0 2px var(--tone)}
+.kpi span{font-size:13px;font-weight:600;color:#35455b}
+.kpi strong{color:var(--tone);font-size:27px;font-variant-numeric:tabular-nums}
+.result{max-height:65vh;min-height:100px}
+#analysisTable{border-collapse:separate;border-spacing:0}
+#analysisTable th{background:#163e66;color:white;vertical-align:middle;padding:0 8px;height:43px}
+th button,.expand{font:inherit;color:inherit;border:0;background:none;cursor:pointer;padding:11px 0}
+th button:hover{color:#aaefe5}
+#analysisTable td{padding:9px 8px;vertical-align:middle}
+tr[data-index]{cursor:pointer}
+tr[data-index]:nth-child(even){background:#f7fafe}
+tr[data-index]:hover,tr[data-index].open{background:#e8f3ff}
+td[data-label="Khách"]{color:#154f91;font-weight:650}
+td[data-label="Địa chỉ"]{white-space:normal;min-width:160px;max-width:310px}
+td[data-label="Tổng lần"]{font-weight:700;color:#007963}
+.owner{font:600 13px system-ui;min-height:34px;width:148px;padding:5px 7px;background:#f1f7ff;color:#154d87;border-radius:8px}
+.expand{width:26px;height:26px;padding:0;font:600 21px/1 system-ui;color:#165ead;background:#deecff;border-radius:8px}
+.expand[aria-expanded=true]{transform:rotate(90deg)}
+.risk-high,.risk-mid,.risk-ok{display:inline-block;padding:4px 9px;border-radius:15px;background:#ffe4eb}
+.risk-mid{background:#fff1d3}.risk-ok{background:#ddf7eb}
+.history td{white-space:normal;background:#eef6ff}
+.timeline{padding:12px;color:#174c79;max-width:90vw}
+.timeline ol{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin:10px 0 0;padding:0;max-height:260px;overflow:auto;list-style:none}
+.timeline li{background:white;border:1px solid #dae6f3;border-left:3px solid #099d91;padding:8px 12px;border-radius:8px}
+.timeline time{display:block;font-variant-numeric:tabular-nums;color:#172c45}
+.timeline small{color:#965107}
+#reportPager{display:flex;justify-content:flex-end;gap:8px;align-items:center;color:var(--muted);font-size:13px}
+#reportPager:not(:empty){margin-top:12px}
+#reportPager button{padding:7px 12px;cursor:pointer}
+#reportPager button:disabled{opacity:.45}
+#analysisCustomer:disabled{display:none}
+@media(max-width:760px){
+ .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .panel,.topbar,.kpi{padding:11px}
+ .kpi span{font-size:12px}
+ .kpi strong{font-size:22px}
+ .filters{gap:9px}
+ .actions .btn{flex:auto;padding:8px}
+ #analysisTable thead{display:none}
+ #analysisTable,#analysisTable tbody,#analysisTable td,.history{display:block;width:100%}
+ #analysisTable tr[data-index]{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px;border-bottom:1px solid var(--border)}
+ #analysisTable tr[data-index] td{border:0;padding:0;min-width:0;white-space:normal;overflow-wrap:anywhere;max-width:none}
+ #analysisTable tr[data-index] td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400}
+ #analysisTable tr[data-index] td:first-child{grid-area:1/2;justify-self:end}
+ #analysisTable tr[data-index] td:nth-child(2){grid-area:1/1;font-size:16px}
+ #analysisTable tr[data-index] td:nth-child(2)::before{display:none}
+ #analysisTable td[data-label="Địa chỉ"]{grid-column:1/-1}
+ .owner{max-width:100%}
+ .timeline{padding:6px}
+}

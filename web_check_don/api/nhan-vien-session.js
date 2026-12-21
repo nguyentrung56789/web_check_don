@@ -140,6 +140,23 @@ export default async function handler(req,res) {
       if (!rows?.[0]?.ngay_gio) throw statusError(502,'Chưa lưu được vị trí');
       return res.status(200).json({ok:true});
     }
+    if(action==='salon_owners' || action==='salon_transfer'){
+      const {nv,roleName}=await currentJoinedRead(req,action==='salon_transfer');
+      if(action==='salon_owners'){
+        const rows=[];
+        for(let offset=0;;offset+=500){
+          const page=await db('salon_phan_cong',{select:'ma_kh,ma_nv',order:'ma_kh.asc',limit:500,offset});
+          rows.push(...page);
+          if(page.length<500)break;
+        }
+        return res.status(200).json({rows,canTransfer:['admin','quản trị'].includes(roleName.trim().toLowerCase())});
+      }
+      const {customer,to,previous}=body;
+      if(![customer,to,previous].every(v=>typeof v==='string'&&v.length<=150)||!customer.trim()||!to.trim())throw statusError(400,'Mã không hợp lệ');
+      const result=await db('rpc/salon_chuyen_phu_trach',{},'POST',{p_kh:customer,p_nv:to,p_old:previous,p_actor:nv.id});
+      if(!result?.ok&&!result?.conflict)throw statusError(409,'Chưa chuyển được khách. Hãy tải lại dữ liệu.');
+      return res.status(200).json(result);
+    }
     const adminRead=action==='list'||action==='counts';
     const fastCheck=action==='check_fast';
     const { session,nv,roleName } = adminRead||fastCheck?await currentJoinedRead(req,adminRead):await current(req);

@@ -1,7 +1,7 @@
 
     const CFG_CACHE_KEY = 'nv_checkin_cfg_v5';
-    const ANALYSIS_FETCH_SIZE = 1000;
-    const ANALYSIS_MAX_ROWS = 50000;
+
+
 
     let supa = null;
 
@@ -10,7 +10,7 @@
 
     let analysisRows = null;
     let analysisStats = [];
-    let analysisEmployeeKey = '';
+
 
     const $ = (selector) =>
       document.querySelector(selector);
@@ -48,8 +48,7 @@
     const analysisResultEl =
       $('#analysisResult');
 
-    const btnRunAnalysis =
-      $('#btnRunAnalysis');
+
 
     const btnCopyAnalysis =
       $('#btnCopyAnalysis');
@@ -279,38 +278,6 @@ const kpiCustomers =
     }
 
 
-    function diffDays(date) {
-
-      const from =
-        new Date(date);
-
-      const now =
-        new Date();
-
-      from.setHours(
-        0,
-        0,
-        0,
-        0
-      );
-
-      now.setHours(
-        0,
-        0,
-        0,
-        0
-      );
-
-      return Math.max(
-        0,
-        Math.floor(
-          (now - from) /
-          86400000
-        )
-      );
-    }
-
-
     function formatDateVN(date) {
 
       if (!date) {
@@ -320,84 +287,6 @@ const kpiCustomers =
       return date.toLocaleDateString(
         'vi-VN'
       );
-    }
-
-
-    async function loadNhanVien() {
-
-      const sb =
-        await ensureSupa();
-
-
-      const {
-        data,
-        error
-      } =
-        await sb
-          .from('kv_nhan_vien')
-          .select('ma_nv,ten_nv')
-          .not('ma_nv', 'is', null)
-          .order(
-            'ten_nv',
-            {
-              ascending: true
-            }
-          );
-
-
-      if (error) {
-        throw error;
-      }
-
-
-      const map =
-        new Map();
-
-
-      (data || [])
-        .forEach(
-          (row) => {
-
-            const ma =
-              String(
-                row.ma_nv || ''
-              ).trim();
-
-            const ten =
-              String(
-                row.ten_nv || ''
-              ).trim();
-
-
-            if (!ma) {
-              return;
-            }
-
-
-            if (!map.has(ma)) {
-              map.set(
-                ma,
-                ten
-              );
-            }
-          }
-        );
-
-
-      nhanVienOptions =
-        Array
-          .from(
-            map.entries()
-          )
-          .map(
-            ([ma_nv, ten_nv]) => ({
-              ma_nv,
-              ten_nv
-            })
-          );
-
-
-      renderNhanVien();
     }
 
 
@@ -498,131 +387,94 @@ const kpiCustomers =
     }
 
 
-    function invalidateAnalysis() {
+    const owners=new Map(), profiles=new Map(), staffNames=new Map();
+let canTransfer=false, allVisits=[], loaded=false, busy=false, saving=false;
+const clean=v=>String(v??'').trim();
+const staffName=code=>staffNames.get(code)||code||'Chưa gán';
+const apiCall=async(action,args)=>(await import('/js/session_client.js?v=20261220-session')).sessionApi(action,args);
 
-      analysisRows =
-        null;
-
-      analysisStats =
-        [];
-
-      analysisEmployeeKey =
-        '';
+async function pageRows(table,columns,by){
+  const sb=await ensureSupa(), rows=[];
+  for(let start=0;;start+=1000){
+    let query=sb.from(table).select(columns);
+    for(const col of by)query=query.order(col,{ascending:true});
+    const {data,error}=await query.range(start,start+999);
+    if(error)throw error;
+    rows.push(...data);
+    if(data.length<1000)return rows;
+  }
+}
+async function reloadData(){
+  if(busy||saving)return;
+  busy=true;
+  btnReloadAnalysis.disabled=true;
+  analysisStatusEl.textContent='Đang tải hồ sơ và lượt ghé…';
+  try{
+    const [visits,customers,employees,assign]=await Promise.all([
+      pageRows('nv_checkin','ma_kh,ten_kh,dia_chi,ma_nv,ten_nv,ngay',['ma_kh','ngay','ma_nv']),
+      pageRows('sql_nv_checkin_khach_hang','ma_kh,ten_kh,ma_nv,ten_nhan_vien,dien_thoai,dia_chi',['ma_kh']),
+      pageRows('kv_nhan_vien','ma_nv,ten_nv,hoat_dong',['ten_nv','ma_nv']),
+      apiCall('salon_owners')
+    ]);
+    if(!Array.isArray(assign.rows))throw Error('Chưa nhận được phân công');
+    owners.clear();profiles.clear();staffNames.clear();
+    nhanVienOptions=employees.filter(e=>clean(e.ma_nv));
+    for(const e of nhanVienOptions)staffNames.set(clean(e.ma_nv),clean(e.ten_nv));
+    for(const c of customers){
+      const code=clean(c.ma_kh);
+      profiles.set(code,c);owners.set(code,clean(c.ma_nv));
     }
-
-
-    async function loadAllAnalysisRows(
-      force = false
-    ) {
-
-      const employeeKey =
-        selectedMaNvList
-          .slice()
-          .sort()
-          .join(',');
-
-
-      if (
-        !force &&
-        analysisRows &&
-        analysisEmployeeKey ===
-          employeeKey
-      ) {
-        return analysisRows;
-      }
-
-
-      const sb =
-        await ensureSupa();
-
-
-      analysisStatusEl.textContent =
-        'Đang tải toàn bộ lịch sử check-in...';
-
-
-      const allRows = [];
-
-      let from =
-        0;
-
-
-      while (
-        from <
-        ANALYSIS_MAX_ROWS
-      ) {
-
-        let query =
-          sb
-            .from(
-              'nv_checkin'
-            )
-            .select('*')
-            .range(
-              from,
-              from +
-                ANALYSIS_FETCH_SIZE -
-                1
-            );
-
-
-        if (
-          selectedMaNvList.length >
-          0
-        ) {
-          query =
-            query.in(
-              'ma_nv',
-              selectedMaNvList
-            );
-        }
-
-
-        const {
-          data,
-          error
-        } =
-          await query;
-
-
-        if (error) {
-          throw error;
-        }
-
-
-        const rows =
-          data || [];
-
-
-        allRows.push(
-          ...rows
-        );
-
-
-        if (
-          rows.length <
-          ANALYSIS_FETCH_SIZE
-        ) {
-          break;
-        }
-
-
-        from +=
-          ANALYSIS_FETCH_SIZE;
-      }
-
-
-      analysisRows =
-        allRows;
-
-      analysisEmployeeKey =
-        employeeKey;
-
-
-      return allRows;
-    }
-
-
-    function customerKey(row) {
+    for(const a of assign.rows)owners.set(clean(a.ma_kh),clean(a.ma_nv));
+    canTransfer=assign.canTransfer===true;
+    allVisits=visits;
+    loaded=true;
+    renderNhanVien();
+    recalculate();
+  } catch(error){
+    analysisStatusEl.textContent='Không tải được dữ liệu. '+error.message;
+    if(!loaded)analysisResultEl.innerHTML='<div class="empty">Hãy bấm Tải lại dữ liệu.</div>';
+  } finally {busy=false;btnReloadAnalysis.disabled=false;}
+}
+function recalculate(){
+  if(!loaded)return;
+  const selected=new Set(selectedMaNvList);
+  analysisRows=allVisits.filter(r=>!selected.size||selected.has(clean(r.ma_nv)));
+  analysisStats=buildAnalysisStats(analysisRows);
+  updateKPIs();fillCustomerList();runAnalysis();
+}
+function dayVN(){
+  const d=new Date(Date.now()+7*3600000);
+  return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate());
+}
+function diffDays(date){
+  return Math.round((dayVN()-Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()))/86400000);
+}
+function buildAnalysisStats(rows){
+  const groups=new Map();
+  for(const r of rows){
+    const date=parseCheckinDate(r.ngay),key=customerKey(r);
+    if(!date||diffDays(date)<0||key==='TEN:|')continue;
+    const code=clean(r.ma_kh),c=profiles.get(code)||{};
+    if(!groups.has(key))groups.set(key,{ma_kh:code,ten_kh:c.ten_kh||r.ten_kh,dia_chi:c.dia_chi||r.dia_chi,dien_thoai:c.dien_thoai||'',visits:[]});
+    const item=groups.get(key);
+    item.ten_kh ||= r.ten_kh;item.dia_chi ||= r.dia_chi;
+    item.visits.push({date,code:clean(r.ma_nv),name:clean(r.ten_nv),age:diffDays(date)});
+  }
+  return [...groups.values()].map(item=>{
+    const v=item.visits.sort((a,b)=>b.date-a.date),counts=new Map(),gaps=[];
+    v.forEach((x,i)=>{
+      const name=x.name||staffName(x.code);
+      counts.set(name,(counts.get(name)||0)+1);
+      if(i&&x.age>v[i-1].age)gaps.push(x.age-v[i-1].age);
+    });
+    const avgGap=gaps.length?gaps.reduce((s,n)=>s+n,0)/gaps.length:null;
+    const daysSinceLast=v[0].age;
+    return {...item,avgGap,daysSinceLast,count:v.length,lastDate:v[0].date,
+      topEmployee:[...counts].sort((a,b)=>b[1]-a[1])[0][0],
+      isRisk:v.length>=3&&daysSinceLast>=30&&(avgGap?daysSinceLast>2*avgGap:daysSinceLast>=60)};
+  });
+}
+function customerKey(row) {
 
       const ma =
         String(
@@ -648,318 +500,6 @@ const kpiCustomers =
           row.dia_chi || ''
         ).trim()
       );
-    }
-
-
-    function buildAnalysisStats(rows) {
-
-      const map =
-        new Map();
-
-
-      (rows || [])
-        .forEach(
-          (row) => {
-
-            const date =
-              parseCheckinDate(
-                row.ngay
-              );
-
-
-            if (!date) {
-              return;
-            }
-
-
-            const key =
-              customerKey(
-                row
-              );
-
-
-            if (
-              key ===
-              'TEN:|'
-            ) {
-              return;
-            }
-
-
-            if (
-              !map.has(key)
-            ) {
-              map.set(
-                key,
-                {
-                  ma_kh:
-                    row.ma_kh ||
-                    '',
-
-                  ten_kh:
-                    row.ten_kh ||
-                    '',
-
-                  dia_chi:
-                    row.dia_chi ||
-                    '',
-
-                  dien_thoai:
-                    row.dien_thoai ||
-                    '',
-
-                  visits: [],
-
-                  employeeMap:
-                    new Map()
-                }
-              );
-            }
-
-
-            const item =
-              map.get(key);
-
-
-            /*
-              Nếu bản ghi đầu chưa có địa chỉ / điện thoại
-              nhưng bản ghi sau có thì lấy bổ sung.
-            */
-            if (
-              !item.dia_chi &&
-              row.dia_chi
-            ) {
-              item.dia_chi =
-                row.dia_chi;
-            }
-
-
-            if (
-              !item.dien_thoai &&
-              row.dien_thoai
-            ) {
-              item.dien_thoai =
-                row.dien_thoai;
-            }
-
-
-            if (
-              !item.ten_kh &&
-              row.ten_kh
-            ) {
-              item.ten_kh =
-                row.ten_kh;
-            }
-
-
-            item.visits.push(
-              date
-            );
-
-
-            const maNv =
-              String(
-                row.ma_nv ||
-                ''
-              ).trim();
-
-
-            if (maNv) {
-              item.employeeMap.set(
-                maNv,
-                (
-                  item.employeeMap.get(
-                    maNv
-                  ) || 0
-                ) + 1
-              );
-            }
-          }
-        );
-
-
-      const today =
-        new Date();
-
-      today.setHours(
-        0,
-        0,
-        0,
-        0
-      );
-
-
-      return Array
-        .from(
-          map.values()
-        )
-        .map(
-          (item) => {
-
-            item.visits.sort(
-              (a, b) =>
-                a - b
-            );
-
-
-            const count =
-              item.visits.length;
-
-
-            const lastDate =
-              item.visits[
-                count - 1
-              ];
-
-
-            const daysSinceLast =
-              diffDays(
-                lastDate
-              );
-
-
-            const gaps =
-              [];
-
-
-            for (
-              let i = 1;
-              i < count;
-              i++
-            ) {
-
-              const gap =
-                Math.round(
-                  (
-                    item.visits[i] -
-                    item.visits[i - 1]
-                  ) /
-                  86400000
-                );
-
-
-              if (gap > 0) {
-                gaps.push(
-                  gap
-                );
-              }
-            }
-
-
-            const avgGap =
-              gaps.length
-                ? (
-                    gaps.reduce(
-                      (a, b) =>
-                        a + b,
-                      0
-                    ) /
-                    gaps.length
-                  )
-                : null;
-
-
-            const countWithin =
-              (days) => {
-
-                const start =
-                  new Date(
-                    today
-                  );
-
-                start.setDate(
-                  start.getDate() -
-                  days
-                );
-
-
-                return item.visits
-                  .filter(
-                    d =>
-                      d >= start &&
-                      d <= today
-                  )
-                  .length;
-              };
-
-
-            let topEmployee =
-              '';
-
-            let topEmployeeCount =
-              0;
-
-
-            item.employeeMap
-              .forEach(
-                (
-                  number,
-                  ma
-                ) => {
-
-                  if (
-                    number >
-                    topEmployeeCount
-                  ) {
-                    topEmployeeCount =
-                      number;
-
-                    topEmployee =
-                      ma;
-                  }
-                }
-              );
-
-
-            const isRisk =
-              count >= 3 &&
-              daysSinceLast >=
-                30 &&
-              (
-                avgGap
-                  ? (
-                      daysSinceLast >
-                      avgGap * 2
-                    )
-                  : (
-                      daysSinceLast >=
-                      60
-                    )
-              );
-
-
-            return {
-              ...item,
-
-              count,
-
-              lastDate,
-
-              daysSinceLast,
-
-              avgGap,
-
-              count30:
-                countWithin(30),
-
-              count60:
-                countWithin(60),
-
-              count90:
-                countWithin(90),
-
-              count180:
-                countWithin(180),
-
-              count365:
-                countWithin(365),
-
-              topEmployee,
-
-              isRisk
-            };
-          }
-        );
     }
 
 
@@ -1061,536 +601,82 @@ const kpiCustomers =
     }
 
 
-    function getCountPeriod(
-      item,
-      days
-    ) {
-
-      if (days === 30) {
-        return item.count30;
-      }
-
-      if (days === 60) {
-        return item.count60;
-      }
-
-      if (days === 90) {
-        return item.count90;
-      }
-
-      if (days === 180) {
-        return item.count180;
-      }
-
-      if (days === 365) {
-        return item.count365;
-      }
-
-      return item.count;
-    }
-
-
-    function renderTable(
-      headers,
-      rows
-    ) {
-
-      if (!rows.length) {
-
-        analysisResultEl.innerHTML = `
-          <div class="empty">
-            Không có khách phù hợp.
-          </div>
-        `;
-
-        return;
-      }
-
-
-      analysisResultEl.innerHTML = `
-        <table id="analysisTable">
-
-          <thead>
-            <tr>
-              ${headers
-                .map(
-                  (header, index) => `
-                    <th
-                      class="sortable"
-                      data-column="${index}"
-                      title="Bấm để sắp xếp"
-                    >
-                      ${escapeHtml(header)}
-                    </th>
-                  `
-                )
-                .join('')
-              }
-            </tr>
-          </thead>
-
-          <tbody>
-            ${rows
-              .map(
-                row => `
-                  <tr>
-                    ${row
-                      .map(
-                        cell =>
-                          `<td>${cell}</td>`
-                      )
-                      .join('')
-                    }
-                  </tr>
-                `
-              )
-              .join('')
-            }
-          </tbody>
-
-        </table>
-      `;
-
-
-      enableTableSorting();
-    }
-
-
-    function getCellSortValue(cell) {
-
-      if (!cell) {
-        return {
-          type: 'text',
-          value: ''
-        };
-      }
-
-
-      const text =
-        cell.innerText
-          .trim();
-
-
-      /*
-        Ngày dd/mm/yyyy
-      */
-      const dateMatch =
-        text.match(
-          /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/
-        );
-
-
-      if (dateMatch) {
-
-        const timestamp =
-          new Date(
-            Number(dateMatch[3]),
-            Number(dateMatch[2]) - 1,
-            Number(dateMatch[1])
-          ).getTime();
-
-
-        return {
-          type: 'number',
-          value: timestamp
-        };
-      }
-
-
-      /*
-        Dạng: 60 ngày, 5 lần...
-      */
-      const numberMatch =
-        text.match(
-          /^-?[\d.,]+/
-        );
-
-
-      if (numberMatch) {
-
-        let numericText =
-          numberMatch[0];
-
-
-        if (
-          numericText.includes(',') &&
-          numericText.includes('.')
-        ) {
-          numericText =
-            numericText
-              .replace(/\./g, '')
-              .replace(',', '.');
-
-        } else if (
-          numericText.includes(',')
-        ) {
-          numericText =
-            numericText.replace(
-              ',',
-              '.'
-            );
-        }
-
-
-        const number =
-          Number(
-            numericText
-          );
-
-
-        if (!isNaN(number)) {
-          return {
-            type: 'number',
-            value: number
-          };
-        }
-      }
-
-
-      return {
-        type: 'text',
-        value:
-          normalizeText(
-            text
-          )
-      };
-    }
-
-
-    function enableTableSorting() {
-
-      const table =
-        document.getElementById(
-          'analysisTable'
-        );
-
-
-      if (!table) {
-        return;
-      }
-
-
-      const tbody =
-        table.querySelector(
-          'tbody'
-        );
-
-
-      const headers =
-        table.querySelectorAll(
-          'th.sortable'
-        );
-
-
-      headers.forEach(
-        (header) => {
-
-          header.addEventListener(
-            'click',
-            () => {
-
-              const columnIndex =
-                Number(
-                  header.dataset.column
-                );
-
-
-              const previousAsc =
-                header.classList.contains(
-                  'sort-asc'
-                );
-
-
-              headers.forEach(
-                item => {
-                  item.classList.remove(
-                    'sort-asc',
-                    'sort-desc'
-                  );
-                }
-              );
-
-
-              const direction =
-                previousAsc
-                  ? 'desc'
-                  : 'asc';
-
-
-              header.classList.add(
-                direction === 'asc'
-                  ? 'sort-asc'
-                  : 'sort-desc'
-              );
-
-
-              const tableRows =
-                Array.from(
-                  tbody.querySelectorAll(
-                    'tr'
-                  )
-                );
-
-
-              tableRows.sort(
-                (rowA, rowB) => {
-
-                  const cellA =
-                    rowA.children[
-                      columnIndex
-                    ];
-
-
-                  const cellB =
-                    rowB.children[
-                      columnIndex
-                    ];
-
-
-                  const a =
-                    getCellSortValue(
-                      cellA
-                    );
-
-
-                  const b =
-                    getCellSortValue(
-                      cellB
-                    );
-
-
-                  let result =
-                    0;
-
-
-                  if (
-                    a.type ===
-                      'number' &&
-                    b.type ===
-                      'number'
-                  ) {
-
-                    result =
-                      a.value -
-                      b.value;
-
-                  } else {
-
-                    result =
-                      String(a.value)
-                        .localeCompare(
-                          String(b.value),
-                          'vi',
-                          {
-                            numeric: true,
-                            sensitivity: 'base'
-                          }
-                        );
-                  }
-
-
-                  return direction ===
-                    'asc'
-                    ? result
-                    : -result;
-                }
-              );
-
-
-              tableRows.forEach(
-                row =>
-                  tbody.appendChild(
-                    row
-                  )
-              );
-            }
-          );
-        }
-      );
-    }
-
-
-    function renderFrequent() {
-
-      const days =
-        Number(
-          analysisDaysEl.value ||
-          60
-        );
-
-
-      const data =
-        analysisStats
-          .map(
-            item => ({
-              ...item,
-
-              period:
-                getCountPeriod(
-                  item,
-                  days
-                )
-            })
-          )
-          .filter(
-            item =>
-              item.period > 0
-          )
-          .sort(
-            (a, b) =>
-              b.period -
-                a.period ||
-              b.count -
-                a.count
-          )
-          .slice(
-            0,
-            500
-          );
-
-
-      renderTable(
-        [
-          '#',
-          'Mã KH',
-          'Khách',
-          'Điện thoại',
-          'Địa chỉ',
-          `${days} ngày`,
-          'Tổng lần',
-          'Lần gần nhất',
-          'NV ghé nhiều'
-        ],
-
-        data.map(
-          (item, index) => [
-
-            index + 1,
-
-            escapeHtml(
-              item.ten_kh ||
-              ''
-            ),
-
-            escapeHtml(
-              item.ma_kh ||
-              ''
-            ),
-
-            `<span class="phone-cell">
-              ${escapeHtml(
-                item.dien_thoai ||
-                ''
-              )}
-            </span>`,
-
-            `<span class="address-cell">
-              ${escapeHtml(
-                item.dia_chi ||
-                ''
-              )}
-            </span>`,
-
-            item.period,
-
-            item.count,
-
-            formatDateVN(
-              item.lastDate
-            ),
-
-            escapeHtml(
-              item.topEmployee ||
-              ''
-            )
-          ]
-        )
-      );
-    }
-
-
-    function renderInactive() {
-
-      const days =
-        Number(
-          analysisDaysEl.value ||
-          60
-        );
-
-
-      const data =
-        analysisStats
-          .filter(
-            item =>
-              item.daysSinceLast >=
-              days
-          )
-          .sort(
-            (a, b) =>
-              b.daysSinceLast -
-              a.daysSinceLast
-          )
-          .slice(
-            0,
-            500
-          );
-
-
-      renderTable(
-        [
-          '#',
-          'Khách',
-          'Mã KH',
-          'Điện thoại',
-          'Địa chỉ',
-          'Lần gần nhất',
-          'Chưa ghé',
-          'Tổng lần'
-        ],
-
-        data.map(
-          (item, index) => [
-
-            index + 1,
-
-            escapeHtml(
-              item.ten_kh ||
-              ''
-            ),
-
-            escapeHtml(
-              item.ma_kh ||
-              ''
-            ),
-
-            `<span class="phone-cell">
-              ${escapeHtml(
-                item.dien_thoai ||
-                ''
-              )}
-            </span>`,
-
-            `<span class="address-cell">
-              ${escapeHtml(
-                item.dia_chi ||
-                ''
-              )}
-            </span>`,
-
-            formatDateVN(
-              item.lastDate
-            ),
-
-            `${item.daysSinceLast} ngày`,
-
-            item.count
-          ]
-        )
-      );
-    }
-
-
-    function riskLevel(item) {
+    let display=[],fields=[],page=0,sortKey='',direction=1;
+const limit=50,esc=escapeHtml;
+function ownerPicker(item){
+  const code=owners.get(item.ma_kh)||'';
+  if(!item.ma_kh)return 'Thiếu mã KH';
+  const label=staffName(code);
+  if(!canTransfer)return '<span class="owner">'+esc(label)+'</span>';
+  return '<select class="owner" aria-label="Chuyển nhân viên cho '+esc(item.ten_kh||item.ma_kh)+'" '+(saving?'disabled':'')+'>'+
+    '<option selected disabled value="'+esc(code)+'">'+esc(label)+'</option>'+
+    nhanVienOptions.filter(e=>e.hoat_dong===true&&e.ma_nv!==code).map(e=>'<option value="'+esc(e.ma_nv)+'">'+esc(e.ten_nv||e.ma_nv)+'</option>').join('')+'</select>';
+}
+function historyHTML(item){
+  const visits=item.visits;
+  const days=Number(analysisDaysEl.value);
+  const limited=analysisTypeEl.value==='frequent';
+  return '<div class="timeline"><b>'+visits.length+' lượt · '+new Set(visits.map(x=>x.age)).size+' ngày ghé'+
+    (limited?' · '+visits.filter(v=>v.age<days).length+' lượt trong '+days+' ngày':'')+'</b><ol>'+
+    visits.map(v=>'<li><time>'+formatDateVN(v.date)+' <strong>'+v.date.toTimeString().slice(0,5)+'</strong></time> '+esc(v.name||staffName(v.code))+
+    (limited&&v.age>=days?' <small>Ngoài kỳ</small>':'')+'</li>').join('')+'</ol></div>';
+}
+async function transfer(el,item){
+  const previous=owners.get(item.ma_kh)||'',to=el.value;
+  el.value=previous;
+  if(!canTransfer||saving||busy||!to||previous===to)return;
+  if(!confirm('Chuyển '+(item.ten_kh||item.ma_kh)+' ('+item.ma_kh+') từ '+staffName(previous)+' sang '+staffName(to)+'?'))return;
+  saving=true;
+  analysisResultEl.querySelectorAll('select.owner').forEach(e=>e.disabled=true);
+  analysisStatusEl.textContent='Đang lưu phân công…';
+  try{
+    const result=await apiCall('salon_transfer',{previous,to,customer:item.ma_kh});
+    if(!result.ok&&!result.conflict)throw Error('Chưa nhận được xác nhận lưu.');
+    owners.set(item.ma_kh,result.owner);
+    analysisStatusEl.textContent=result.conflict?'Người phụ trách đã thay đổi. Vui lòng chọn lại.':'Đã chuyển '+item.ten_kh+' sang '+staffName(result.owner)+'.';
+  }catch(err){analysisStatusEl.textContent='Chưa xác nhận được thay đổi. '+err.message;}
+  finally{
+    saving=false;
+    analysisResultEl.querySelectorAll('select.owner').forEach(e=>{
+      e.disabled=false;
+      if(e.closest('[data-customer]')?.dataset.customer===item.ma_kh)e.outerHTML=ownerPicker(item);
+    });
+  }
+}
+function drawPage(){
+  if(!display.length){analysisResultEl.innerHTML='<div class="empty">Không có khách phù hợp.</div>';return;}
+  const start=page*limit, subset=display.slice(start,start+limit);
+  const head=fields.map(([k,title])=>'<th><button data-sort="'+k+'">'+esc(title)+(sortKey===k?(direction>0?' ↑':' ↓'):' ↕')+'</button></th>').join('');
+  const body=subset.map((item,i)=>{
+    const cells=fields.map(([key,title,value,html])=>'<td data-label="'+esc(title)+'">'+(html?html(item):esc(value(item)??'—'))+'</td>').join('');
+    return '<tr data-index="'+(start+i)+'" data-customer="'+esc(item.ma_kh)+'"><td><button class="expand" aria-expanded="false" aria-label="Lịch sử '+esc(item.ten_kh)+'">›</button> '+(start+i+1)+'</td>'+cells+'</tr>';
+  }).join('');
+  analysisResultEl.innerHTML='<table id="analysisTable"><thead><tr><th>#</th>'+head+'</tr></thead><tbody>'+body+'</tbody></table>';
+  const pager=document.getElementById('reportPager');
+  pager.innerHTML='<span>'+(start+1)+'–'+(start+subset.length)+' / '+display.length+' khách</span><button data-p="-1" '+(!page?'disabled':'')+'>‹ Trước</button><button data-p="1" '+(start+limit>=display.length?'disabled':'')+'>Sau ›</button>';
+  analysisResultEl.scrollTop=0;
+}
+function report(type){
+  const days=Number(analysisDaysEl.value);
+  fields=[['name','Khách',i=>i.ten_kh],['code','Mã KH',i=>i.ma_kh],['owner','NV phụ trách',i=>staffName(owners.get(i.ma_kh)),ownerPicker],
+    ['tel','Điện thoại',i=>i.dien_thoai||'—'],['address','Địa chỉ',i=>i.dia_chi]];
+  const last=['last','Lần gần nhất',i=>i.lastDate.getTime(),i=>formatDateVN(i.lastDate)];
+  const gap=['gap','Chưa ghé',i=>i.daysSinceLast,i=>i.daysSinceLast+' ngày'];
+  const total=['total','Tổng lần',i=>i.count];
+  if(type==='all'){
+    display=analysisStats.slice().sort((a,b)=>b.count-a.count);fields.push(total,last,['most','NV ghé nhiều',i=>i.topEmployee]);
+  }else if(type==='frequent'){
+    display=analysisStats.map(i=>({...i,period:i.visits.filter(v=>v.age<days).length})).filter(i=>i.period).sort((a,b)=>b.period-a.period||b.count-a.count);
+    fields.push(['period',days+' ngày',i=>i.period],total,last,['most','NV ghé nhiều',i=>i.topEmployee]);
+  }else{
+    display=analysisStats.filter(i=>type==='risk'?i.isRisk:i.daysSinceLast>=days).sort((a,b)=>b.daysSinceLast-a.daysSinceLast);
+    if(type==='inactive')fields.push(last,gap,total);
+    else fields.push(gap,['avg','Nhịp TB',i=>i.avgGap||0,i=>i.avgGap?Math.round(i.avgGap)+' ngày':'—'],total,
+      ['risk','Mức',i=>riskLevel(i).text,i=>'<span class="'+riskLevel(i).cls+'">'+riskLevel(i).text+'</span>']);
+  }
+  page=0;sortKey='';drawPage();
+}
+function riskLevel(item) {
 
       if (!item.isRisk) {
 
@@ -1631,94 +717,6 @@ const kpiCustomers =
         cls:
           'risk-mid'
       };
-    }
-
-
-    function renderRisk() {
-
-      const data =
-        analysisStats
-          .filter(
-            item =>
-              item.isRisk
-          )
-          .sort(
-            (a, b) =>
-              b.daysSinceLast -
-              a.daysSinceLast
-          );
-
-
-      renderTable(
-        [
-          '#',
-          'Khách',
-          'Mã KH',
-          'Điện thoại',
-          'Địa chỉ',
-          'Chưa ghé',
-          'Nhịp TB',
-          'Tổng lần',
-          'Mức'
-        ],
-
-        data.map(
-          (item, index) => {
-
-            const risk =
-              riskLevel(
-                item
-              );
-
-
-            return [
-
-              index + 1,
-
-              escapeHtml(
-                item.ten_kh ||
-                ''
-              ),
-
-              escapeHtml(
-                item.ma_kh ||
-                ''
-              ),
-
-              `<span class="phone-cell">
-                ${escapeHtml(
-                  item.dien_thoai ||
-                  ''
-                )}
-              </span>`,
-
-              `<span class="address-cell">
-                ${escapeHtml(
-                  item.dia_chi ||
-                  ''
-                )}
-              </span>`,
-
-              `${item.daysSinceLast} ngày`,
-
-              item.avgGap
-                ? (
-                    Math.round(
-                      item.avgGap
-                    ) +
-                    ' ngày'
-                  )
-                : '—',
-
-              item.count,
-
-              `<span class="${risk.cls}">
-                ${risk.text}
-              </span>`
-            ];
-          }
-        )
-      );
     }
 
 
@@ -1909,7 +907,7 @@ const kpiCustomers =
             )}
           </h3>
 
-          <div class="customer-grid">
+          <div data-customer="${esc(item.ma_kh)}">Nhân viên phụ trách ${ownerPicker(item)}</div>${historyHTML(item)}<div class="customer-grid">
 
             <div class="customer-item">
               <span>Mã KH</span>
@@ -2017,126 +1015,61 @@ ${escapeHtml(
     }
 
 
-    async function ensureAnalysis(
-      force = false
-    ) {
-
-      const rows =
-        await loadAllAnalysisRows(
-          force
-        );
-
-
-      analysisStats =
-        buildAnalysisStats(
-          rows
-        );
-
-
-      updateKPIs();
-
-      fillCustomerList();
-
-
-      analysisStatusEl.textContent =
-        `Đã phân tích ${analysisStats.length.toLocaleString('vi-VN')} khách từ ${rows.length.toLocaleString('vi-VN')} lượt check-in.`;
+    
+function runAnalysis(){
+  updateControlState();
+  if(!loaded)return;
+  document.getElementById('reportPager').innerHTML='';
+  analysisStatusEl.textContent=analysisStats.length.toLocaleString('vi-VN')+' khách có lịch sử · '+analysisRows.length.toLocaleString('vi-VN')+' lượt check-in';
+  const type=analysisTypeEl.value;
+  if(['customer','followup'].includes(type)){
+    display=[];renderCustomer(type==='followup');
+  }else report(type);
+}
+function bindReport(){
+  const pager=document.getElementById('reportPager');
+  pager.onclick=e=>{if(e.target.dataset.p){page+=Number(e.target.dataset.p);drawPage();}};
+  analysisResultEl.addEventListener('change',e=>{
+    if(!e.target.matches('select.owner'))return;
+    const code=e.target.closest('[data-customer]').dataset.customer;
+    const item=analysisStats.find(i=>i.ma_kh===code);
+    if(item)void transfer(e.target,item);
+  });
+  analysisResultEl.addEventListener('click',e=>{
+    const sort=e.target.closest('[data-sort]');
+    if(sort){
+      const key=sort.dataset.sort;
+      direction=key===sortKey?-direction:1; sortKey=key;
+      const value=fields.find(f=>f[0]===key)[2];
+      const collator=new Intl.Collator('vi',{numeric:true,sensitivity:'base'});
+      display.sort((a,b)=>direction*collator.compare(value(a)??'',value(b)??''));
+      page=0;drawPage();return;
     }
-
-
-    async function runAnalysis() {
-
-      btnRunAnalysis.disabled =
-        true;
-
-
-      try {
-
-        await ensureAnalysis(
-          false
-        );
-
-
-        const type =
-          analysisTypeEl.value;
-
-
-        if (
-          type ===
-          'frequent'
-        ) {
-          renderFrequent();
-        }
-
-        else if (
-          type ===
-          'inactive'
-        ) {
-          renderInactive();
-        }
-
-        else if (
-          type ===
-          'risk'
-        ) {
-          renderRisk();
-        }
-
-        else if (
-          type ===
-          'customer'
-        ) {
-          renderCustomer(
-            false
-          );
-        }
-
-        else if (
-          type ===
-          'followup'
-        ) {
-          renderCustomer(
-            true
-          );
-        }
-
-      } catch (error) {
-
-        console.error(
-          error
-        );
-
-
-        analysisStatusEl.textContent =
-          'Lỗi: ' +
-          (
-            error.message ||
-            error
-          );
-
-
-        analysisResultEl.innerHTML = `
-          <div class="empty">
-            ❌ ${escapeHtml(
-              error.message ||
-              error
-            )}
-          </div>
-        `;
-
-      } finally {
-
-        btnRunAnalysis.disabled =
-          false;
-      }
+    const row=e.target.closest('tr[data-index]');
+    if(!row||e.target.closest('select,option,a'))return;
+    const btn=row.querySelector('.expand');
+    if(row.nextElementSibling?.classList.contains('history')){
+      row.nextElementSibling.remove();btn.setAttribute('aria-expanded','false');row.classList.remove('open');return;
     }
+    const details=document.createElement('tr');
+    details.className='history';
+    details.innerHTML='<td colspan="'+(fields.length+1)+'">'+historyHTML(display[Number(row.dataset.index)])+'</td>';
+    row.after(details);btn.setAttribute('aria-expanded','true');row.classList.add('open');
+  });
+  document.querySelectorAll('.kpi').forEach((el,i)=>{
+    el.setAttribute('role','button');el.tabIndex=0;
+    el.onclick=()=>{
+      analysisTypeEl.value=['frequent','frequent','inactive','risk'][i];
+      if(i===0){analysisTypeEl.value='all';runAnalysis();return;}
+      if(i<3)analysisDaysEl.value=i===1?'30':'60';
+      runAnalysis();
+    };
+    el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}};
+  });
+}
+async function copyAnalysis() {
 
-
-    async function copyAnalysis() {
-
-      const text =
-        analysisResultEl
-          .innerText
-          .trim();
+      const text=display.length?[fields.map(f=>f[1]).join('\t'),...display.map(item=>fields.map(([k,,get])=>k==='last'?formatDateVN(item.lastDate):get(item)).join('\t'))].join('\n'):analysisResultEl.innerText.trim();
 
 
       if (!text) {
@@ -2278,7 +1211,7 @@ ${escapeHtml(
 
             updateNhanVienText();
 
-            invalidateAnalysis();
+            recalculate();
           }
         }
       );
@@ -2341,86 +1274,23 @@ ${escapeHtml(
 
           updateNhanVienText();
 
-          invalidateAnalysis();
+          recalculate();
         }
       );
 
 
-      analysisTypeEl.addEventListener(
-        'change',
-        updateControlState
-      );
-
-
-      btnRunAnalysis.addEventListener(
-        'click',
-        runAnalysis
-      );
-
-
-      btnReloadAnalysis.addEventListener(
-        'click',
-        async () => {
-
-          btnReloadAnalysis.disabled =
-            true;
-
-
-          try {
-
-            invalidateAnalysis();
-
-            await ensureAnalysis(
-              true
-            );
-
-
-            analysisStatusEl.textContent =
-              '✅ Đã tải lại dữ liệu mới nhất.';
-
-          } catch (error) {
-
-            analysisStatusEl.textContent =
-              'Lỗi: ' +
-              (
-                error.message ||
-                error
-              );
-
-          } finally {
-
-            btnReloadAnalysis.disabled =
-              false;
-          }
-        }
-      );
-
-
-      btnCopyAnalysis.addEventListener(
-        'click',
-        copyAnalysis
-      );
-
-
-      analysisCustomerEl.addEventListener(
-        'keydown',
-        event => {
-
-          if (
-            event.key ===
-            'Enter'
-          ) {
-            runAnalysis();
-          }
-        }
-      );
-
-
-      updateControlState();
-    }
-
-
-    async function init() {
+      
+  bindReport();
+  analysisTypeEl.onchange=runAnalysis;
+  analysisDaysEl.onchange=runAnalysis;
+  btnReloadAnalysis.onclick=reloadData;
+  btnCopyAnalysis.onclick=copyAnalysis;
+  let timer;
+  analysisCustomerEl.oninput=()=>{clearTimeout(timer);timer=setTimeout(runAnalysis,160);};
+  analysisCustomerEl.onchange=runAnalysis;
+  updateControlState();
+}
+async function init() {
 
       let authenticated =
         false;
@@ -2448,15 +1318,7 @@ ${escapeHtml(
           );
 
 
-        await ensureSupa();
-
-        await loadNhanVien();
-
-        bindEvents();
-
-
-        analysisStatusEl.textContent =
-          '✅ Supabase sẵn sàng. Chọn nhân viên và loại phân tích.';
+        bindEvents(); await reloadData();
 
 
       } catch (error) {
