@@ -1,1 +1,1 @@
-window.checkLogin().then(user=>{if(!user)return;const script=document.createElement('script');script.src="js/checkin_khach_hang.js?v=20261220-checkin-session-realtime";document.body.appendChild(script);});
+window.checkLogin().then(user=>{if(!user)return;const script=document.createElement('script');script.src="js/checkin_khach_hang.js?v=20261221-once-vn";document.body.appendChild(script);});

@@ -261,17 +261,23 @@ async function getSupabaseLib(){
     return null;
   }
 
-  function getTodayPrefix_ddMMyyyy(){
-    const d = new Date();
-    const dd = String(d.getDate()).padStart(2,'0');
-    const mm = String(d.getMonth()+1).padStart(2,'0');
-    const yyyy = d.getFullYear();
-    return `${dd}/${mm}/${yyyy}`;
+  const duplicateNotice='Khách hàng này đã check-in hôm nay. Vui lòng quay lại vào ngày mai.';
+  const confirmedToday=new Map();
+  let currentRows=[];
+  function vietnamDay(ms=Date.now()){
+    return new Date(ms+7*3600000).toISOString().slice(0,10);
   }
-
+  function getTodayPrefix_ddMMyyyy(){
+    return vietnamDay().split('-').reverse().join('/');
+  }
   function isSameTodayFromText(v){
-    const s = String(v || '').trim();
-    return !!s && s.startsWith(getTodayPrefix_ddMMyyyy());
+    const value=String(v||'').trim();
+    if(!value)return false;
+    if(/^\d{4}-\d{2}-\d{2}[T ]/.test(value) && /(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)){
+      const ms=Date.parse(value);
+      return Number.isFinite(ms)&&vietnamDay(ms)===vietnamDay();
+    }
+    return value.slice(0,10)===vietnamDay()||value.slice(0,10)===getTodayPrefix_ddMMyyyy();
   }
 
   function getCheckinTodayState(rows){
@@ -279,7 +285,7 @@ async function getSupabaseLib(){
     let disabledCount = 0;
 
     const mapped = all.map(r => {
-      const checkedToday = isSameTodayFromText(r.ngay_cuoi_cung_checkin);
+      const checkedToday = confirmedToday.get(String(r.ma_kh))===vietnamDay() || isSameTodayFromText(r.ngay_cuoi_cung_checkin);
       if (checkedToday) disabledCount++;
       return { ...r, checkedToday };
     });
@@ -549,12 +555,13 @@ async function getSupabaseLib(){
     const { rows, disabledCount } = getCheckinTodayState(data || []);
 
     $('#countInfo').textContent =
-      `${rows.length} dòng` + (disabledCount ? ` • Disable ${disabledCount} KH đã check-in hôm nay` : '');
+      `${rows.length} dòng` + (disabledCount ? ` • ${disabledCount} KH đã check-in hôm nay` : '');
 
     renderRows(rows);
   }
 
   function renderRows(rows){
+    currentRows=rows;
     if (!rows.length){
       $('#tbody').innerHTML =
         `<tr><td colspan="4" class="muted">Không có dữ liệu</td></tr>`;
@@ -572,7 +579,9 @@ async function getSupabaseLib(){
             ? 'Trình duyệt này đã check-in, cần chụp ảnh mới để check-in tiếp'
             : '';
 
-        const btnHtml = disabled
+        const btnHtml = disabledByCustomer
+          ? `<button type="button" class="ma-kh-btn ma-kh-disabled" data-blocked-day="${vietnamDay()}" aria-disabled="true" title="${escAttr(duplicateNotice)}">${escAttr(r.ma_kh)}</button>`
+          : disabled
           ? `<button class="ma-kh-btn ma-kh-disabled" disabled title="${escAttr(title)}">${escAttr(r.ma_kh)}</button>`
           : `<button class="ma-kh-btn" data-id="${escAttr(r.ma_kh)}">${escAttr(r.ma_kh)}</button>`;
 
@@ -587,7 +596,7 @@ async function getSupabaseLib(){
         <td class="col-ma">${btnHtml}</td>
         <td class="col-ten">
           ${r.ten_kh || ''}
-          ${disabledByCustomer ? `<span class="muted"> • Đã check-in hôm nay</span>` : ``}
+          ${disabledByCustomer ? `<span class="muted" style="color:#f59e0b;font-weight:700"> • Đã check-in hôm nay</span>` : ``}
         </td>
         <td class="col-phone">${r.dien_thoai || ''}</td>
         <td class="col-actions">
@@ -608,6 +617,13 @@ async function getSupabaseLib(){
       b.addEventListener('click', () => onDeleteClick(b.dataset.id))
     );
 
+    $$('#tbody [data-blocked-day]').forEach(b=>b.addEventListener('click',()=>{
+      if(b.dataset.blockedDay!==vietnamDay()){
+        renderRows(getCheckinTodayState(currentRows).rows);
+        return;
+      }
+      toast(duplicateNotice,'err');
+    }));
     $$('#tbody .ma-kh-btn:not(.ma-kh-disabled)').forEach(b =>
       b.addEventListener('click', () => onMaKHClick(b.dataset.id))
     );
@@ -639,7 +655,7 @@ async function getSupabaseLib(){
       p_lng: payload.lng,
       p_request_id: requestId
     });
-    if (error) throw new Error('Supabase: ' + error.message);
+    if (error) throw Object.assign(new Error('Supabase: ' + error.message),{code:error.code});
     if (!data?.saved) throw new Error('Supabase chưa xác nhận lưu check-in');
     return data;
   }
@@ -776,6 +792,13 @@ async function getSupabaseLib(){
     } catch(err){
       console.error(err);
       clearBrowserCheckinDone();
+      if(err.code==='PCK01'){
+        clearDirectPending();
+        confirmedToday.set(String(ma_kh),vietnamDay());
+        renderRows(getCheckinTodayState(currentRows).rows);
+        toast(duplicateNotice,'err');
+        return;
+      }
       // Keep the pending customer on an ambiguous network error as well: the
       // same request can be safely retried, but another customer must not be used.
       $$('#tbody .ma-kh-btn.ma-kh-disabled').forEach(btn=>{
@@ -1062,7 +1085,7 @@ async function getSupabaseLib(){
       $('#tbody').innerHTML =
         `<tr><td colspan="4" class="muted">Không có dữ liệu</td></tr>`;
       $('#countInfo').textContent =
-        `0 dòng (lọc ${Math.round(radius)}m)` + (disabledCount ? ` • Disable ${disabledCount} KH đã check-in hôm nay` : '');
+        `0 dòng (lọc ${Math.round(radius)}m)` + (disabledCount ? ` • ${disabledCount} KH đã check-in hôm nay` : '');
       if (showStatusToast) toast(`Không có KH trong ${Math.round(radius)}m`, 'info');
       return;
     }
@@ -1070,11 +1093,11 @@ async function getSupabaseLib(){
     renderRows(nearby);
 
     $('#countInfo').textContent =
-      `${nearby.length} dòng (lọc ${Math.round(radius)}m)` + (disabledCount ? ` • Disable ${disabledCount} KH đã check-in hôm nay` : '');
+      `${nearby.length} dòng (lọc ${Math.round(radius)}m)` + (disabledCount ? ` • ${disabledCount} KH đã check-in hôm nay` : '');
 
     if (showStatusToast){
       toast(
-        `Tìm thấy ${nearby.length} KH` + (disabledCount ? ` • Disable ${disabledCount} KH đã check-in hôm nay` : ''),
+        `Tìm thấy ${nearby.length} KH` + (disabledCount ? ` • ${disabledCount} KH đã check-in hôm nay` : ''),
         'ok'
       );
     }
