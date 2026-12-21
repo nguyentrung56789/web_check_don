@@ -629,7 +629,13 @@ function packingMode(ids, states){
 let selectedOnly = false, selectionBusy = false;
 let packingFilter = 'pending';
 const UNPACKED_VIEW = 'sql_don_chua_dong';
+function historyFilterIds(){
+  const label=STATUS_CATALOG.find(([id])=>id===FILTER_STATUS)?.[1];
+  if(!label)return [FILTER_STATUS];
+  return STATUS_CATALOG.filter(([,name])=>vnFold(name)===vnFold(label)).map(([id])=>id);
+}
 function packingSource(){
+  if(FILTER_STATUS)return 'sql_don_dong_hang_lich_su_loc';
   if(packingFilter==='pending') return UNPACKED_VIEW;
   if(packingFilter==='packed') return 'sql_don_da_dong';
   return READ_VIEW;
@@ -637,8 +643,7 @@ function packingSource(){
 function syncPackingFilter(){
   document.getElementById('packingFilter').value=packingFilter;
   const status=document.getElementById('filterTrangThai');
-  status.disabled=packingFilter!=='all';
-  if(status.disabled){FILTER_STATUS='';status.value='';}
+  status.disabled=false;
 }
 async function refreshUnpackedCount(version, signal){
   const el = document.getElementById('unpackedCount');
@@ -818,7 +823,13 @@ function renderStatusFilterOptions(statusList){
   if (!sel) return;
 
   // Luôn giữ đầy đủ đúng các trạng thái này, không phụ thuộc dữ liệu đang có trong DB
-  const fixedStatuses = [['', 'Tất cả'], ...STATUS_CATALOG.map(([id,name])=>[id,name])];
+  const seen = new Set();
+  const fixedStatuses = [['', 'Tất cả'], ...STATUS_CATALOG.filter(([,name])=>{
+    const key=vnFold(name);
+    if(seen.has(key))return false;
+    seen.add(key);
+    return true;
+  })];
 
   // Chuyển bộ lọc đã lưu ở phiên bản cũ (tên) sang mã trạng thái.
   const fold = value => vnFold(value).replace(/đ/g,'d');
@@ -913,8 +924,10 @@ async function reload(){
 
 
 
-  if (!selectedOnly && packingFilter==='all' && FILTER_STATUS) {
-    q = q.eq('id_trang_thai', FILTER_STATUS);
+  if (FILTER_STATUS) {
+    q=q.overlaps('lich_su_ids',historyFilterIds());
+    if(packingFilter==='pending')q=q.eq('chua_dong',true);
+    if(packingFilter==='packed')q=q.eq('da_dong',true);
   }
 
   if (!selectedOnly && FILTER_NV !== '') q = q.eq('id_nv', FILTER_NV);
@@ -1145,7 +1158,7 @@ async function init(){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(r?.don_dong_hang !== true || packingFilter!=='all'){ void reload(); return false; }
+    if(r?.don_dong_hang !== true || FILTER_STATUS || packingFilter!=='all'){ void reload(); return false; }
     if(!r || !r.ma_hd) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;
