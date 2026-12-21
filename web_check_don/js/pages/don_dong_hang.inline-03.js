@@ -628,7 +628,7 @@ function packingMode(ids, states){
 }
 let selectedOnly = false, selectionBusy = false;
 let unpackedOnly = true; // Mở trang hoặc F5 luôn lọc hóa đơn chưa đóng.
-const EMPTY_STATUS_FILTER = 'id_trang_thai.is.null,id_trang_thai.eq.""';
+const UNPACKED_VIEW = 'sql_don_chua_dong';
 function refreshUnpackedButton(){
   const b = document.getElementById('btnUnpackedOnly');
   b.setAttribute('aria-pressed', String(unpackedOnly));
@@ -640,9 +640,9 @@ async function refreshUnpackedCount(version, signal){
   const el = document.getElementById('unpackedCount');
   if(!el || !supa) return;
   try{
-    const {count,error} = await supa.from(READ_VIEW)
+    const {count,error} = await supa.from(UNPACKED_VIEW)
       .select('id', {count:'exact',head:true})
-      .eq('don_dong_hang',true).or(EMPTY_STATUS_FILTER).abortSignal(signal);
+      .abortSignal(signal);
     if(version !== reloadVersion || signal.aborted) return;
     if(error || count == null) throw error || new Error('Không có số đếm');
     el.textContent = `Còn ${count.toLocaleString('vi-VN')} hóa đơn chưa đóng`;
@@ -865,10 +865,10 @@ async function reload(){
     if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="13" class="empty">Đang tải…</td></tr>';
   }
 
-  let q = supa.from(READ_VIEW).select(VIEW_COLS, { count: 'exact' });
+  let q = supa.from(unpackedOnly ? UNPACKED_VIEW : READ_VIEW).select(VIEW_COLS, { count: 'exact' });
   q=q.eq('don_dong_hang',true);
   void refreshUnpackedCount(version, controller.signal);
-  if(unpackedOnly) q=q.or(EMPTY_STATUS_FILTER);
+
 
   if(selectedOnly){
     if(!selectedOrders.size){
@@ -1117,7 +1117,7 @@ async function init(){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(r?.don_dong_hang !== true || (unpackedOnly && String(r?.id_trang_thai ?? '').trim() !== '')){ void reload(); return false; }
+    if(r?.don_dong_hang !== true || unpackedOnly){ void reload(); return false; }
     if(!r || !r.ma_hd) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;

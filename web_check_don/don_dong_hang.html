@@ -25,7 +25,6 @@
 <link rel="stylesheet" id="customer-map-popup" href="/css/pages/don_dong_hang.inline-07.css?v=20261220-all">
 <link rel="stylesheet" id="mobile-date-time-fix" href="/css/pages/don_dong_hang.inline-08.css?v=20261220-all">
 <link rel="stylesheet" id="packing-selection-css" href="/css/pages/don_dong_hang.inline-09.css?v=20261220-all">
-<link rel="stylesheet" id="packing-scan-css" href="/css/pages/don_dong_hang.inline-10.css?v=20261220-all">
 <link rel="stylesheet" id="prep-button-visible" href="/css/pages/don_dong_hang.inline-11.css?v=20261220-all">
 <link rel="stylesheet" href="/css/pages/don_dong_hang.inline-12.css?v=20261220-all">
 <link rel="stylesheet" id="search-layout" href="/css/pages/don_dong_hang.inline-13.css?v=20261220-all">
@@ -88,7 +87,6 @@
       <span class="packing-label">Chỉ đơn đóng hàng</span>
       <button id="btnViewRoute" type="button" disabled>Xem bản đồ tuyến</button>
       <button id="btnPacking" type="button" disabled>Hủy đóng hàng</button>
-      <button id="btnPackingScan" type="button">Quét đóng hàng</button>
       <button id="btnUnpackedOnly" type="button" aria-pressed="true">Bỏ lọc chưa đóng</button>
       <span id="unpackedCount" role="status" aria-live="polite">Còn … hóa đơn chưa đóng</span>
       <span id="selectionCount" role="status">Đã chọn 0</span>
@@ -179,22 +177,13 @@
 
 
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script src="/js/pages/don_dong_hang.inline-03.js?v=20261220-all"></script>
+<script src="/js/pages/don_dong_hang.inline-03.js?v=history21"></script>
 
 <script src="/js/pages/don_dong_hang.inline-04.js?v=20261220-all"></script>
 
 
 <script src="/js/pages/don_dong_hang.inline-05.js?v=20261220-all"></script>
-<dialog id="packingScanDialog" aria-labelledby="packingScanTitle">
-  <div class="ps-head"><h2 id="packingScanTitle">Quét đóng hàng</h2><button id="packingScanClose" class="btn-action" type="button">Đóng ×</button></div>
-  <form id="packingScanForm" class="ps-form"><input id="packingScanInput" placeholder="Quét hoặc nhập mã hóa đơn" autocomplete="off" enterkeyhint="go" aria-label="Mã hóa đơn hoặc mã vận đơn"><button id="packingScanSubmit" type="submit">Xác nhận</button></form>
-  <div class="ps-tools"><button id="packingCameraStart" class="btn-action" type="button">Bật camera</button><button id="packingCameraStop" class="btn-action" type="button" disabled>Tắt camera</button><span id="packingScanCount" class="muted">Đã đóng: 0</span></div>
-  <div id="packingReader"></div>
-  <p id="packingCameraMsg" class="muted" role="status">Cho phép camera để quét QR.</p>
-  <p id="packingScanMsg" role="status" aria-live="polite">Sẵn sàng quét mã.</p>
-</dialog>
-<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
-<script src="/js/pages/don_dong_hang.inline-06.js?v=20261220-all"></script>
+
 </body>
 </html>
 

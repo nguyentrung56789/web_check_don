@@ -1646,15 +1646,14 @@ function missingFastView(error){
 let reloadVersion = 0;
 let reloadController = null;
 // Đồng nhất số đếm với don_dong_hang.html, không phụ thuộc bộ lọc đang xem.
-const UNPACKED_ORDER_STATUS_FILTER = 'id_trang_thai.is.null,id_trang_thai.eq.""';
+const UNPACKED_ORDER_VIEW = 'sql_don_chua_dong';
 async function refreshUnpackedOrderNotice(version,signal){
   const el=document.getElementById('unpackedOrderNotice');
   if(!el||!supa||!STAFF_PERMISSION_READY)return;
   const isCurrent=()=>version===reloadVersion&&!signal.aborted;
   try{
-    const {count,error}=await supa.from(READ_VIEW)
-      .select('id',{count:'exact',head:true})
-      .eq('don_dong_hang',true).or(UNPACKED_ORDER_STATUS_FILTER).abortSignal(signal);
+    const {count,error}=await supa.from(UNPACKED_ORDER_VIEW)
+      .select('id',{count:'exact',head:true}).abortSignal(signal);
     if(!isCurrent())return;
     if(error||!Number.isInteger(count)||count<0)throw error||new Error('Không có số đếm hợp lệ');
     el.textContent=count>0?`Còn ${count.toLocaleString('vi-VN')} đơn chưa đóng`:'';
