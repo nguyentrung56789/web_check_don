@@ -627,14 +627,18 @@ function packingMode(ids, states){
   return packed===ids.length?'cancel':packed===0?'transfer':'mixed';
 }
 let selectedOnly = false, selectionBusy = false;
-let unpackedOnly = true; // Mở trang hoặc F5 luôn lọc hóa đơn chưa đóng.
+let packingFilter = 'pending';
 const UNPACKED_VIEW = 'sql_don_chua_dong';
-function refreshUnpackedButton(){
-  const b = document.getElementById('btnUnpackedOnly');
-  b.setAttribute('aria-pressed', String(unpackedOnly));
-  b.textContent = unpackedOnly ? 'Bỏ lọc chưa đóng' : 'Lọc hóa đơn chưa đóng';
-  const status = document.getElementById('filterTrangThai');
-  if(status) status.disabled = unpackedOnly;
+function packingSource(){
+  if(packingFilter==='pending') return UNPACKED_VIEW;
+  if(packingFilter==='packed') return 'sql_don_da_dong';
+  return READ_VIEW;
+}
+function syncPackingFilter(){
+  document.getElementById('packingFilter').value=packingFilter;
+  const status=document.getElementById('filterTrangThai');
+  status.disabled=packingFilter!=='all';
+  if(status.disabled){FILTER_STATUS='';status.value='';}
 }
 async function refreshUnpackedCount(version, signal){
   const el = document.getElementById('unpackedCount');
@@ -759,7 +763,29 @@ async function transferPacking(){
   if(missing.length){alert(`Đã xác nhận ${confirmed.size}/${ids.length} đơn. Chưa xác nhận: ${missing.join(', ')}.\n${failure||'Kiểm tra quyền cập nhật (RLS) hoặc trạng thái đơn đã thay đổi.'}\nCác đơn chưa xác nhận vẫn được tích chọn.`);}
   else showSlideBanner(`✅ ${target?'Đã chuyển':'Đã hủy đóng hàng cho'} ${confirmed.size} đơn`,'ok');
 }
+async function copyPackingInvoice(e){
+  const button=e.target.closest('.copy-invoice');
+  if(!button)return;
+  const code=button.closest('tr').dataset.ma;
+  if(!code)return;
+  try{
+    await navigator.clipboard.writeText(code);
+  }catch{
+    const field=document.createElement('textarea');
+    field.value=code;
+    field.style.cssText='position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(field);
+    field.select();
+    try{
+      if(!document.execCommand('copy'))throw new Error();
+    }catch{
+      showSlideBanner('Không sao chép được mã '+code,'err');return;
+    }finally{field.remove();button.focus({preventScroll:true});}
+  }
+  showSlideBanner('Đã sao chép '+code);
+}
 function bindViewRouteButton(){
+  selectionEl('tbody').addEventListener('click',copyPackingInvoice);
   const tb=selectionEl('tbody');
   tb.addEventListener('change',e=>{
     const c=e.target.closest('.order-check');if(!c||selectionBusy)return;
@@ -769,17 +795,19 @@ function bindViewRouteButton(){
     if(selectionBusy)return;for(const c of visibleChecks()){if(e.target.checked)selectedOrders.add(c.value);else selectedOrders.delete(c.value);}changeSelection();
   });
   selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload();});
-  selectionEl('btnUnpackedOnly').addEventListener('click',()=>{
-    unpackedOnly=!unpackedOnly;
+  selectionEl('packingFilter').addEventListener('change',e=>{
+    packingFilter=e.target.value;
     selectedOnly=false;
-    resetToPage1();refreshUnpackedButton();refreshSelectionUI();reload();
+    resetToPage1();syncPackingFilter();refreshSelectionUI();reload();
   });
-  refreshUnpackedButton();
+  syncPackingFilter();
   selectionEl('btnViewRoute').addEventListener('click',openSelectedRoute);
   selectionEl('btnPacking').addEventListener('click',transferPacking);
   selectionEl('btnToggleHeader').addEventListener('click',()=>{
     const header=selectionEl('orderHeader'),button=selectionEl('btnToggleHeader');
-    header.hidden=!header.hidden;button.textContent=header.hidden?'Mở rộng ▾':'Thu nhỏ ▴';button.setAttribute('aria-expanded',String(!header.hidden));
+    header.hidden=!header.hidden;button.title=header.hidden?'Mở rộng':'Thu gọn';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-expanded',String(!header.hidden));
   });
   refreshSelectionUI();
 }
@@ -865,7 +893,7 @@ async function reload(){
     if(!tb.querySelector("tr[data-ma]")) tb.innerHTML='<tr><td colspan="13" class="empty">Đang tải…</td></tr>';
   }
 
-  let q = supa.from(unpackedOnly ? UNPACKED_VIEW : READ_VIEW).select(VIEW_COLS, { count: 'exact' });
+  let q = supa.from(packingSource()).select(VIEW_COLS, { count: 'exact' });
   q=q.eq('don_dong_hang',true);
   void refreshUnpackedCount(version, controller.signal);
 
@@ -885,7 +913,7 @@ async function reload(){
 
 
 
-  if (!selectedOnly && !unpackedOnly && FILTER_STATUS) {
+  if (!selectedOnly && packingFilter==='all' && FILTER_STATUS) {
     q = q.eq('id_trang_thai', FILTER_STATUS);
   }
 
@@ -937,7 +965,7 @@ async function reload(){
           data-nv_giaohang="${esc(r.nv_giao_hang||'')}"
           data-diachi="${esc(r.dia_chi || r.diachi || '')}">
         <td data-cell="chon" data-label="Chọn"><input class="order-check" type="checkbox" value="${ma}" data-packed="${r.don_dong_hang===true}" aria-label="Chọn ${ma}" ${selectedOrders.has(orderKey(maRaw))?'checked':''} ${!maRaw||selectionBusy?'disabled':''}></td>
-        <td data-cell="ma_hd" data-label="Mã hóa đơn">${ma}</td>
+        <td data-cell="ma_hd" data-label="Mã hóa đơn"><span class="invoice-code">${maRaw ? `<button class="copy-invoice" type="button" title="Sao chép mã hóa đơn" aria-label="Sao chép ${ma}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg></button>` : ''}<span>${ma}</span></span></td>
         <td data-cell="ma_vd" data-label="Mã VD">${esc(r.ma_vd ?? '')}</td>
         <td data-cell="vi_tri" data-label="Vị trí">${renderLocationCell(r)}</td>
         <td data-cell="ngay" data-label="Ngày">${fmtDateHTML(r.ngay)}</td>
@@ -1020,7 +1048,7 @@ async function init(){
 
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
   // Mỗi lần mở trang, luôn bật lọc chưa đóng; không khôi phục bộ lọc trạng thái cũ.
-  unpackedOnly = true;
+  packingFilter = 'pending';
   FILTER_STATUS = '';
   renderStatusFilterOptions();
 
@@ -1117,7 +1145,7 @@ async function init(){
   window.pushNotify = window.pushNotify || pushNotify;
 
   function updateRowFromRecord(r){
-    if(r?.don_dong_hang !== true || unpackedOnly){ void reload(); return false; }
+    if(r?.don_dong_hang !== true || packingFilter!=='all'){ void reload(); return false; }
     if(!r || !r.ma_hd) return false;
     const tr = document.querySelector(`#tbody tr[data-ma="${CSS.escape(r.ma_hd)}"]`);
     if(!tr) return false;

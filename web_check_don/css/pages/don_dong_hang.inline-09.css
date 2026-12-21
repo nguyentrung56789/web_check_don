@@ -8,8 +8,6 @@
 #btnPackingOnly[aria-pressed="true"]{background:#166534;color:#fff;border-color:#22c55e}
 #selectionCount{font-size:11px;color:var(--muted)}
 #unpackedCount{color:#facc15;font-weight:700;font-size:12px}
-#btnUnpackedOnly{background:#332b10;color:#facc15;border-color:#8f7a1f}
-#btnUnpackedOnly[aria-pressed="true"]{background:#facc15;color:#172033;border-color:#eab308}
 #orderHeader{display:flex;flex-direction:column;gap:6px;min-width:0;flex-shrink:0}
 #orderHeader[hidden]{display:none!important}
 .order-check,#selectPage,#selectPageMobile{width:16px;height:16px;margin:0;padding:0;accent-color:#2dd4bf;cursor:pointer;vertical-align:middle}
@@ -40,3 +38,12 @@
  .grid tr.order-selected td{background:transparent}
 }
 @media(max-width:520px){.grid tbody td[data-cell="chon"]{grid-template-columns:85px minmax(0,1fr)} #orderTools button{font-size:10px;padding:5px 6px}}
+
+#orderTools #packingFilter{width:auto;max-width:100%;min-height:31px;padding:4px 7px;font:600 12px system-ui;color:#facc15;border:1px solid #8f7a1f;border-radius:7px;background:#25251c;cursor:pointer}
+#orderTools #btnToggleHeader,.grid .copy-invoice{display:inline-flex;align-items:center;justify-content:center;padding:0;width:31px;height:31px}
+#btnToggleHeader[aria-expanded="false"] svg{transform:rotate(180deg)}
+.grid .invoice-code{display:flex;align-items:center;gap:4px;min-width:0}
+.grid .invoice-code span{white-space:normal;overflow-wrap:anywhere}
+.grid .copy-invoice{flex:none;width:23px;height:28px;border:0;border-radius:5px;background:transparent;color:#83c8ff;cursor:pointer}
+.grid .copy-invoice:hover,.grid .copy-invoice:focus-visible{background:#214777;color:white}
+@media(max-width:900px){.grid .copy-invoice,#orderTools #btnToggleHeader{width:35px;height:35px}#orderTools #packingFilter{min-height:35px}}
