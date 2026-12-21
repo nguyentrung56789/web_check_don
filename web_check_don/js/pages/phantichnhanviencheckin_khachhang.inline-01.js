@@ -1140,10 +1140,13 @@ async function copyAnalysis() {
         !needCustomer;
 
 
-      analysisDaysEl.disabled =
-        type ===
-          'risk' ||
-        needCustomer;
+      analysisDaysEl.disabled = needCustomer || type==='risk' || type==='all';
+      analysisDaysEl.hidden = analysisDaysEl.disabled;
+      const hint = document.getElementById('periodHint');
+      if(hint){
+        hint.hidden = !['risk','all'].includes(type);
+        hint.textContent = type==='risk'?'Theo nhịp ghé và mốc 30 ngày':'Toàn bộ lịch sử';
+      }
     }
 
 
