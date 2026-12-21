@@ -1,0 +1,8 @@
+CREATE OR REPLACE VIEW public.sql_don_chua_dong WITH (security_invoker = true) AS
+SELECT d.*
+FROM public.sql_kiem_tra_don_hang d
+WHERE d.don_dong_hang IS TRUE
+  AND NOT EXISTS (
+    SELECT 1 FROM public.giao_hang g
+    WHERE g.ma_hd = d.ma_hd AND g.id_trang_thai = '21'
+  );
