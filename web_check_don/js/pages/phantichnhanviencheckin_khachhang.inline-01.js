@@ -412,7 +412,7 @@ async function reloadData(){
   try{
     const [visits,customers,employees,assign]=await Promise.all([
       pageRows('nv_checkin','ma_kh,ten_kh,dia_chi,ma_nv,ten_nv,ngay',['ma_kh','ngay','ma_nv']),
-      pageRows('sql_nv_checkin_khach_hang','ma_kh,ten_kh,ma_nv,ten_nhan_vien,dien_thoai,dia_chi',['ma_kh']),
+      pageRows('sql_nv_checkin_khach_hang','ma_kh,ten_kh,ma_nv,ten_nhan_vien,dien_thoai,dia_chi,lat,lng',['ma_kh']),
       pageRows('kv_nhan_vien','ma_nv,ten_nv,hoat_dong',['ten_nv','ma_nv']),
       apiCall('salon_owners')
     ]);
@@ -604,6 +604,16 @@ function customerKey(row) {
 
     let display=[],fields=[],page=0,sortKey='',direction=1;
 const limit=50,esc=escapeHtml;
+function customerNameWithMap(item){
+  const code=clean(item.ma_kh);
+  const name=esc(item.ten_kh||code||'—');
+  const profile=code&&profiles.get(code);
+  if(!profile)return name;
+  const lat=Number(profile.lat),lng=Number(profile.lng);
+  if(!Number.isFinite(lat)||!Number.isFinite(lng)||lat<7||lat>25||lng<100||lng>112)return name;
+  const href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lng);
+  return `<span class="customer-with-map"><a class="customer-map-pin" href="${href}" target="_blank" rel="noopener noreferrer" title="Mở Google Maps" aria-label="Mở vị trí ${name} trên Google Maps"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5.2-8 12-8 12S4 15.2 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg></a><span>${name}</span></span>`;
+}
 function ownerPicker(item){
   const code=owners.get(item.ma_kh)||'';
   if(!item.ma_kh)return 'Thiếu mã KH';
@@ -659,7 +669,7 @@ function drawPage(){
 }
 function report(type){
   const days=Number(analysisDaysEl.value);
-  fields=[['name','Khách',i=>i.ten_kh],['code','Mã KH',i=>i.ma_kh],['owner','NV phụ trách',i=>staffName(owners.get(i.ma_kh)),ownerPicker],
+  fields=[['name','Khách',i=>i.ten_kh,customerNameWithMap],['code','Mã KH',i=>i.ma_kh],['owner','NV phụ trách',i=>staffName(owners.get(i.ma_kh)),ownerPicker],
     ['tel','Điện thoại',i=>i.dien_thoai||'—'],['address','Địa chỉ',i=>i.dia_chi]];
   const last=['last','Lần gần nhất',i=>i.lastDate.getTime(),i=>formatDateVN(i.lastDate)];
   const gap=['gap','Chưa ghé',i=>i.daysSinceLast,i=>i.daysSinceLast+' ngày'];
@@ -908,12 +918,7 @@ function riskLevel(item) {
       analysisResultEl.innerHTML = `
         <div class="customer-card">
 
-          <h3>
-            ${escapeHtml(
-              item.ten_kh ||
-              item.ma_kh
-            )}
-          </h3>
+          <h3>${customerNameWithMap(item)}</h3>
 
           <div data-customer="${esc(item.ma_kh)}">Nhân viên phụ trách ${ownerPicker(item)}</div>${historyHTML(item)}<div class="customer-grid">
 

@@ -497,3 +497,13 @@ td[data-label="Tổng lần"]{font-weight:700;color:#007963}
  #reportPager button{min-height:40px}
  .customer-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+.customer-with-map{display:inline-flex;align-items:center;gap:7px;max-width:100%;vertical-align:middle}
+.customer-with-map>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.customer-map-pin{display:inline-flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:10px;color:#075fbb;background:#e1efff;touch-action:manipulation}
+.customer-map-pin:hover,.customer-map-pin:active{background:#c7e3ff;color:#07458a}
+.customer-map-pin:focus-visible{outline:2px solid #1768c6;outline-offset:2px}
+@media(max-width:900px){
+  #analysisTable tr[data-index] td:first-child{width:auto}
+  .customer-map-pin{width:44px;height:44px;border-radius:13px}
+}
