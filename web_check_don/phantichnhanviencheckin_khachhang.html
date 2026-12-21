@@ -15,7 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="/js/check_login.js?v=20261220-all-realtime"></script>
 
-  <link rel="stylesheet" href="/css/pages/phantichnhanviencheckin_khachhang.inline-01.css?v=salon-v3">
+  <link rel="stylesheet" href="/css/pages/phantichnhanviencheckin_khachhang.inline-01.css?v=salon-v5">
   <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
   <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -107,14 +107,13 @@
           <label>Thời gian hoặc khách hàng</label>
 
           <span id="periodHint" hidden style="padding:10px 0;color:#516782;font-size:14px"></span><select id="analysisDays">
-            <option value="7">7 ngày qua</option>
+            <option value="7" selected>7 ngày qua</option>
           <option value="30">
               30 ngày
             </option>
 
             <option
               value="60"
-              selected
             >
               60 ngày
             </option>
@@ -183,12 +182,12 @@
         </div>
 
         <div class="kpi">
-          <span>Có ghé trong 30 ngày</span>
+          <span>Có ghé trong 7 ngày</span>
           <strong id="kpiRecent30">—</strong>
         </div>
 
         <div class="kpi">
-          <span>≥ 60 ngày chưa ghé</span>
+          <span>≥ 7 ngày chưa ghé</span>
           <strong id="kpiInactive60">—</strong>
         </div>
 
@@ -224,6 +223,6 @@
 
   </div>
 
-  <script src="/js/pages/phantichnhanviencheckin_khachhang.inline-01.js?v=salon-v4"></script>
+  <script src="/js/pages/phantichnhanviencheckin_khachhang.inline-01.js?v=salon-v5"></script>
 </body>
 </html>

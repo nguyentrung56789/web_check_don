@@ -440,7 +440,7 @@ function recalculate(){
   const selected=new Set(selectedMaNvList);
   analysisRows=allVisits.filter(r=>!selected.size||selected.has(clean(r.ma_nv)));
   analysisStats=buildAnalysisStats(analysisRows);
-  updateKPIs();fillCustomerList();runAnalysis();
+  fillCustomerList();runAnalysis();
 }
 function dayVN(){
   const d=new Date(Date.now()+7*3600000);
@@ -504,6 +504,9 @@ function customerKey(row) {
 
 
     function updateKPIs() {
+      const period=Number(analysisDaysEl.value);
+      if(kpiRecent30.previousElementSibling)kpiRecent30.previousElementSibling.textContent='Có ghé trong '+period+' ngày';
+      if(kpiInactive60.previousElementSibling)kpiInactive60.previousElementSibling.textContent='≥ '+period+' ngày chưa ghé';
 
       kpiCustomers.textContent =
         analysisStats
@@ -517,8 +520,7 @@ function customerKey(row) {
         analysisStats
           .filter(
             x =>
-              x.daysSinceLast <=
-              30
+              x.daysSinceLast < period
           )
           .length
           .toLocaleString(
@@ -530,8 +532,7 @@ function customerKey(row) {
         analysisStats
           .filter(
             x =>
-              x.daysSinceLast >=
-              60
+              x.daysSinceLast >= period
           )
           .length
           .toLocaleString(
@@ -613,13 +614,12 @@ function ownerPicker(item){
     nhanVienOptions.filter(e=>e.hoat_dong===true&&e.ma_nv!==code).map(e=>'<option value="'+esc(e.ma_nv)+'">'+esc(e.ten_nv||e.ma_nv)+'</option>').join('')+'</select>';
 }
 function historyHTML(item){
-  const visits=item.visits;
+  const visits=item.periodVisits ?? item.visits;
   const days=Number(analysisDaysEl.value);
-  const limited=analysisTypeEl.value==='frequent';
-  return '<div class="timeline"><b>'+visits.length+' lượt · '+new Set(visits.map(x=>x.age)).size+' ngày ghé'+
-    (limited?' · '+visits.filter(v=>v.age<days).length+' lượt trong '+days+' ngày':'')+'</b><ol>'+
-    visits.map(v=>'<li><time>'+formatDateVN(v.date)+' <strong>'+v.date.toTimeString().slice(0,5)+'</strong></time> '+esc(v.name||staffName(v.code))+
-    (limited&&v.age>=days?' <small>Ngoài kỳ</small>':'')+'</li>').join('')+'</ol></div>';
+  const title=visits.length+' lượt · '+new Set(visits.map(x=>x.age)).size+' ngày ghé'+
+    (item.periodVisits?' trong '+days+' ngày qua':'');
+  return '<div class="timeline"><b>'+title+'</b><ol>'+
+    visits.map(v=>'<li><time>'+formatDateVN(v.date)+' <strong>'+v.date.toTimeString().slice(0,5)+'</strong></time> <span>'+esc(v.name||staffName(v.code))+'</span></li>').join('')+'</ol></div>';
 }
 async function transfer(el,item){
   const previous=owners.get(item.ma_kh)||'',to=el.value;
@@ -655,6 +655,7 @@ function drawPage(){
   const pager=document.getElementById('reportPager');
   pager.innerHTML='<span>'+(start+1)+'–'+(start+subset.length)+' / '+display.length+' khách</span><button data-p="-1" '+(!page?'disabled':'')+'>‹ Trước</button><button data-p="1" '+(start+limit>=display.length?'disabled':'')+'>Sau ›</button>';
   analysisResultEl.scrollTop=0;
+  analysisResultEl.scrollLeft=0;
 }
 function report(type){
   const days=Number(analysisDaysEl.value);
@@ -666,13 +667,20 @@ function report(type){
   if(type==='all'){
     display=analysisStats.slice().sort((a,b)=>b.count-a.count);fields.push(total,last,['most','NV ghé nhiều',i=>i.topEmployee]);
   }else if(type==='frequent'){
-    display=analysisStats.map(i=>({...i,period:i.visits.filter(v=>v.age<days).length})).filter(i=>i.period).sort((a,b)=>b.period-a.period||b.count-a.count);
+    display=analysisStats.map(i=>{
+      const periodVisits=i.visits.filter(v=>v.age>=0&&v.age<days);
+      return {...i,periodVisits,period:periodVisits.length};
+    }).filter(i=>i.period).sort((a,b)=>b.period-a.period||b.count-a.count);
     fields.push(['period',days+' ngày',i=>i.period],total,last,['most','NV ghé nhiều',i=>i.topEmployee]);
   }else{
     display=analysisStats.filter(i=>type==='risk'?i.isRisk:i.daysSinceLast>=days).sort((a,b)=>b.daysSinceLast-a.daysSinceLast);
     if(type==='inactive')fields.push(last,gap,total);
     else fields.push(gap,['avg','Nhịp TB',i=>i.avgGap||0,i=>i.avgGap?Math.round(i.avgGap)+' ngày':'—'],total,
       ['risk','Mức',i=>riskLevel(i).text,i=>'<span class="'+riskLevel(i).cls+'">'+riskLevel(i).text+'</span>']);
+  }
+  if(type==='frequent'){
+    const n=display.reduce((sum,i)=>sum+i.period,0);
+    analysisStatusEl.textContent=days+' ngày qua · '+display.length.toLocaleString('vi-VN')+' khách · '+n.toLocaleString('vi-VN')+' lượt ghé';
   }
   page=0;sortKey='';drawPage();
 }
@@ -1019,12 +1027,21 @@ ${escapeHtml(
 function runAnalysis(){
   updateControlState();
   if(!loaded)return;
+  const expanded=analysisTypeEl.value==='frequent'
+    ? new Set(Array.from(analysisResultEl.querySelectorAll('tr.open[data-customer]'),tr=>tr.dataset.customer).filter(Boolean))
+    : new Set();
+  updateKPIs();
   document.getElementById('reportPager').innerHTML='';
   analysisStatusEl.textContent=analysisStats.length.toLocaleString('vi-VN')+' khách có lịch sử · '+analysisRows.length.toLocaleString('vi-VN')+' lượt check-in';
   const type=analysisTypeEl.value;
   if(['customer','followup'].includes(type)){
     display=[];renderCustomer(type==='followup');
-  }else report(type);
+  }else {
+    report(type);
+    if(expanded.size) for(const row of analysisResultEl.querySelectorAll('tr[data-customer]')){
+      if(expanded.has(row.dataset.customer))row.querySelector('.expand').click();
+    }
+  }
 }
 function bindReport(){
   const pager=document.getElementById('reportPager');
@@ -1061,7 +1078,7 @@ function bindReport(){
     el.onclick=()=>{
       analysisTypeEl.value=['frequent','frequent','inactive','risk'][i];
       if(i===0){analysisTypeEl.value='all';runAnalysis();return;}
-      if(i<3)analysisDaysEl.value=i===1?'30':'60';
+      
       runAnalysis();
     };
     el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.click();}};

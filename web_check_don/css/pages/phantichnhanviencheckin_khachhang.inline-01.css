@@ -458,22 +458,42 @@ td[data-label="Tổng lần"]{font-weight:700;color:#007963}
 #reportPager button{padding:7px 12px;cursor:pointer}
 #reportPager button:disabled{opacity:.45}
 #analysisCustomer:disabled{display:none}
-@media(max-width:760px){
+
+@media(max-width:900px){
+ .wrap{max-width:100%;margin:8px auto 20px;padding:0 max(9px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(9px,env(safe-area-inset-left))}
+ .topbar{flex-direction:column;align-items:stretch}
  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .panel,.topbar,.kpi{padding:11px}
+ .panel,.topbar,.kpi{padding:11px;min-width:0}
  .kpi span{font-size:12px}
  .kpi strong{font-size:22px}
- .filters{gap:9px}
+ .filters{grid-template-columns:minmax(0,1fr);gap:9px}
+ .multi-select-menu{width:100%;min-width:0;max-height:42vh}
+ .multi-option span,.customer-item,.status,.timeline{overflow-wrap:anywhere}
  .actions .btn{flex:auto;padding:8px}
+ .filters select,.filters input:not([type=checkbox]),.multi-select-btn,select.owner{font-size:16px;min-height:44px;min-width:0;max-width:100%}
+ .result{max-height:none;overflow:visible;border:none;background:transparent}
+ .panel:has(#analysisTable){padding:0;background:none;border:none;box-shadow:none}
  #analysisTable thead{display:none}
- #analysisTable,#analysisTable tbody,#analysisTable td,.history{display:block;width:100%}
- #analysisTable tr[data-index]{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:12px;border-bottom:1px solid var(--border)}
- #analysisTable tr[data-index] td{border:0;padding:0;min-width:0;white-space:normal;overflow-wrap:anywhere;max-width:none}
- #analysisTable tr[data-index] td::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400}
- #analysisTable tr[data-index] td:first-child{grid-area:1/2;justify-self:end}
- #analysisTable tr[data-index] td:nth-child(2){grid-area:1/1;font-size:16px}
- #analysisTable tr[data-index] td:nth-child(2)::before{display:none}
- #analysisTable td[data-label="Địa chỉ"]{grid-column:1/-1}
- .owner{max-width:100%}
- .timeline{padding:6px}
+ #analysisTable,#analysisTable tbody,#analysisTable td,.history{display:block;width:100%;box-sizing:border-box}
+ #analysisTable tr[data-index]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;padding:12px;border:1px solid #d4e1f0;border-radius:14px;margin-top:10px;background:#fff;box-shadow:0 2px 5px #183b620b}
+ #analysisTable tr[data-index].open{background:#f4faff;border-radius:14px 14px 0 0;border-color:#abcdea}
+ #analysisTable tr[data-index] td{border:0;padding:0;min-width:0;white-space:normal;overflow-wrap:anywhere;max-width:none;font-size:14px;line-height:1.4}
+ #analysisTable tr[data-index] td::before{content:attr(data-label);display:block;color:var(--muted);font-size:12px;font-weight:500;margin-bottom:3px}
+ #analysisTable tr[data-index] td:first-child{grid-area:1/2;justify-self:end;display:flex;align-items:center;flex-direction:row-reverse;gap:6px;color:#60758a}
+ #analysisTable tr[data-index] td:nth-child(2){grid-area:1/1/2/3;align-self:center;font-size:17px;padding-right:92px}
+ #analysisTable tr[data-index] td:first-child{z-index:1}
+ #analysisTable tr[data-index] td:nth-child(2)::before,#analysisTable tr[data-index] td:first-child::before{display:none}
+ #analysisTable td[data-label="Địa chỉ"],#analysisTable tr[data-index] td:nth-child(4){grid-column:1/-1}
+ #analysisTable tr[data-index] td:nth-child(3){grid-area:2/1}
+ #analysisTable tr[data-index] td:nth-child(5){grid-area:2/2}
+ #analysisTable tr[data-index] td:nth-child(7),#analysisTable tr[data-index] td:nth-child(8){background:#edf5ff;color:#145690;padding:7px 10px;border-radius:9px;font-weight:700}
+ .expand{width:38px;height:38px}
+ .owner{display:block;width:100%}
+ .history{border:1px solid #abcdea;border-top:0;border-radius:0 0 14px 14px;overflow:hidden}
+ .timeline{max-width:100%;padding:4px;white-space:normal}
+ .timeline ol{grid-template-columns:minmax(0,1fr);max-height:none;overflow:visible}
+ .timeline li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;white-space:normal}
+ #reportPager{flex-wrap:wrap}
+ #reportPager button{min-height:40px}
+ .customer-grid{grid-template-columns:minmax(0,1fr)}
 }
