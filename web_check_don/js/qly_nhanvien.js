@@ -277,6 +277,11 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
       return role?.ten_vai_tro || '—';
     }
 
+    function directoryInitials(value){
+      const parts=String(value||'').trim().split(/\s+/).filter(Boolean);
+      return [parts[0],parts.length>1?parts.at(-1):''].map(s=>Array.from(s||'')[0]||'').join('').toLocaleUpperCase('vi-VN')||'?';
+    }
+
     function renderUsers(){
       if(!currentUsers.length){
         $('usersBody').innerHTML='<tr><td colspan="8" class="empty">Không có tài khoản phù hợp.</td></tr>';
@@ -289,9 +294,9 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
         return `
           <tr>
             <td>
-              <input class="check row-check" type="checkbox" data-id="${escapeHtml(row.id)}" />
+              <input class="check row-check" aria-label="Chọn ${escapeHtml(row.ten_nv || row.id)}" type="checkbox" data-id="${escapeHtml(row.id)}" />
             </td>
-            <td>${escapeHtml(row.ten_nv || '—')}</td>
+            <td><div class="person"><span aria-hidden="true" class="avatar tone-${Math.abs(Number(row.id)||0)%5}">${escapeHtml(directoryInitials(row.ten_nv))}</span><strong>${escapeHtml(row.ten_nv || '—')}</strong></div></td>
             <td>${escapeHtml(row.id_nv ?? row.id ?? '—')}</td>
             <td>${escapeHtml(formatPhone(row.dien_thoai))}</td>
             <td class="${row.vai_tro_id ? '' : 'role-empty'}">
@@ -308,8 +313,8 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
             <td>
               <div class="action-group">
                 <a href="#sessionsModal" class="session-user-link manage-user-sessions" data-id="${escapeHtml(row.id)}" title="Quản lý đăng nhập của ${escapeHtml(row.ten_nv || 'nhân viên')}">Quản lý đăng nhập <span class="session-count">(${canManageSessions?'…':'—'})</span></a>
-                <button class="action-btn edit-user" data-id="${escapeHtml(row.id)}" title="Sửa">✎</button>
-                <button class="action-btn delete delete-user" data-id="${escapeHtml(row.id)}" title="Xóa">🗑</button>
+                <button class="action-btn edit-user" data-id="${escapeHtml(row.id)}" title="Sửa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a3 3 0 0 0-4-4L5 15z"/></svg></button>
+                <button class="action-btn delete delete-user" data-id="${escapeHtml(row.id)}" title="Xóa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
               </div>
             </td>
           </tr>
@@ -400,6 +405,8 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
       const start=totalRows ? (currentPage-1)*PAGE_SIZE+1 : 0;
       const end=Math.min(currentPage*PAGE_SIZE,totalRows);
 
+      $('usersTotal').textContent=totalRows;
+      $('usersTotal').hidden=false;
       $('pageNumber').textContent=currentPage;
       $('countText').textContent=totalRows
         ? `${start} - ${end} trong ${totalRows} người dùng`
@@ -596,6 +603,8 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
     }
 
     function renderRoles(){
+      $('rolesTotal').textContent=allRoles.length;
+      $('rolesTotal').hidden=false;
       if(!allRoles.length){
         $('rolesBody').innerHTML='<tr><td colspan="4" class="empty">Chưa có vai trò.</td></tr>';
         return;
@@ -623,9 +632,9 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
             <td>${accountHtml}</td>
             <td>
               <div class="action-group">
-                <button class="action-btn edit-role" data-id="${escapeHtml(role.id)}" title="Sửa">✎</button>
+                <button class="action-btn edit-role" data-id="${escapeHtml(role.id)}" title="Sửa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l5-1L21 7a3 3 0 0 0-4-4L5 15z"/></svg></button>
                 <button class="action-btn copy-role" data-id="${escapeHtml(role.id)}" title="Sao chép">⧉</button>
-                <button class="action-btn delete delete-role" data-id="${escapeHtml(role.id)}" title="Xóa">🗑</button>
+                <button class="action-btn delete delete-role" data-id="${escapeHtml(role.id)}" title="Xóa"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></svg></button>
               </div>
             </td>
           </tr>
@@ -786,7 +795,6 @@ const APP_VERSION = '20261220_PREFETCH_EMPLOYEE_SESSIONS';
     $('tabUsers').addEventListener('click',()=>switchTab('users'));
     $('tabRoles').addEventListener('click',()=>switchTab('roles'));
 
-    $('btnFilter').addEventListener('click',()=>$('filterBox').classList.toggle('show'));
     $('btnCreateUser').addEventListener('click',openCreateUser);
     $('btnReloadUsers').addEventListener('click',loadUsers);
     $('btnDeleteSelected').addEventListener('click',deleteSelected);
