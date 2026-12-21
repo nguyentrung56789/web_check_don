@@ -644,21 +644,12 @@ function renderOrderPhone(value){
   return '<a class="order-phone-call" href="tel:'+escapeOrderText(dial)+'" title="Gọi điện" aria-label="Gọi '+escapeOrderText(raw)+'"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.2 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72l.7 3a2 2 0 0 1-.57 2.11L8 10.09a16 16 0 0 0 6 6l1.26-1.26a2 2 0 0 1 2.11-.57l3 .7A2 2 0 0 1 22 16.92z"/></svg>'+escapeOrderText(raw)+'</a>';
 }
 function resolveOrderAddress(r,contacts){return orderAddressValue(r.dia_chi)||contacts.get(safeTrim(r.ma_kh))?.address||'';}
-// Hai bước kiểm tra vị trí giống trang Kiểm tra đơn hàng.
+// Tra tọa độ hồ sơ theo mã khách, kể cả đơn chưa có lượt check-in.
 function escapeOrderText(v){return String(v??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));}
 function orderCoord(v){if(v==null || (typeof v!=='string'&&typeof v!=='number') || String(v).trim()==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;}
-function orderCheckinValid(r){
-  let c=r?.thong_tin_checkin;
-  if(typeof c==='string'){try{c=JSON.parse(c);}catch{return false;}}
-  if(Array.isArray(c))c=c[0];
-  if(!c||typeof c!=='object'||!safeTrim(r?.ma_kh))return false;
-  const lat=[c.lat,c.latitude,c.vi_do].map(orderCoord).find(v=>v!==null);
-  const lng=[c.lng,c.lon,c.long,c.longitude,c.kinh_do].map(orderCoord).find(v=>v!==null);
-  return lat!==undefined&&lng!==undefined&&Math.abs(lat)<=90&&Math.abs(lng)<=180;
-}
 function mapRowValid(r){const lat=orderCoord(r.lat),lng=orderCoord(r.lng);return lat!==null&&lng!==null&&lat>=7&&lat<=25&&lng>=100&&lng<=112;}
 async function loadMappableCustomers(rows,signal){
-  const codes=[...new Set(rows.filter(orderCheckinValid).map(r=>safeTrim(r.ma_kh)))];
+  const codes=[...new Set(rows.map(r=>safeTrim(r.ma_kh)).filter(Boolean))];
   const valid=new Map();
   // Chỉ truy vấn khách trên trang hiện tại; không tải toàn bộ danh bạ.
   for(let i=0;i<codes.length;i+=50){
@@ -680,7 +671,6 @@ async function loadMappableCustomers(rows,signal){
   return valid;
 }
 function orderGoogleMapUrl(r,valid){
-  if(!orderCheckinValid(r))return '';
   const point=valid.get(safeTrim(r.ma_kh));
   if(!point||!mapRowValid(point))return '';
   return 'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(`${point.lat},${point.lng}`);
@@ -753,7 +743,7 @@ async function runOrdersLoad(seq,signal,background){
     if(!isCurrent())return;
     syncDateLabel();
     const search=safeTrim(ordersSearch?.value),status=safeTrim(statusFilter.value),scanner=ordersScannerFilter.value;
-    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,thong_tin_checkin,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang,ma_vd';
+    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang,ma_vd';
     const readPage=()=>sbSelectWithCount(ORDERS_READ_VIEW,buildOrdersParams(scope,status,(CURRENT_PAGE-1)*PAGE_SIZE,PAGE_SIZE,scanner,search),fields,signal);
     let {rows,total}=await readPage();
     if(!isCurrent())return;
@@ -873,12 +863,14 @@ function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new 
     const canDeliver=canConfirmListDelivery(r,ordersScannerScope);
     const ma_kh=safeTrim(r.ma_kh),mapUrl=orderGoogleMapUrl(r,valid),hasLocation=!!mapUrl;
     const div=document.createElement('div');
-    div.className='order';div.dataset.kh=ma_kh;div.dataset.hasLocation=hasLocation?'1':'0';
+    div.className='order';
+    div.dataset.stage=isDeliveredOrder(r)?'done':(['2','17'].includes(safeTrim(r.id_trang_thai))?'shipping':'other');
+    div.dataset.kh=ma_kh;div.dataset.hasLocation=hasLocation?'1':'0';
     div.innerHTML=`
       <div class="row1">
         <div class="order-invoice-group">
           <span class="invoice-code-wrap">
-            ${hasLocation?`<a href="${escapeOrderText(mapUrl)}" target="_blank" rel="noopener noreferrer" class="map-link order-map-pin" title="Xem bản đồ" aria-label="Xem bản đồ" data-kh="${escapeOrderText(ma_kh)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></a>`:''}
+            ${hasLocation?`<a href="${escapeOrderText(mapUrl)}" target="_blank" rel="noopener noreferrer" class="map-link order-map-pin" title="Mở Google Maps" aria-label="Mở vị trí giao hàng ${escapeOrderText(ma)} trên Google Maps" data-kh="${escapeOrderText(ma_kh)}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></a>`:''}
             <a href="#" class="hd-link" data-ma="${escapeOrderText(ma)}">${escapeOrderText(ma)}</a>
           </span>
           <span class="order-invoice-date" title="${escapeOrderText(orderListDate(r))}">${escapeOrderText(orderListDate(r))}</span>
@@ -890,11 +882,11 @@ function renderOrders(rows,valid=new Map(),contacts=new Map(),pendingCounts=new 
         </div>
       </div>
       <div class="row3" style="justify-content:space-between">
-        <span>KH: ${showPendingCount(r,pendingCounts.get(ma_kh)??0)?`<button type="button" class="order-pending-count" data-ma-kh="${escapeOrderText(ma_kh)}" data-pending-count="${pendingCounts.get(ma_kh)}" aria-haspopup="dialog" aria-controls="deliveryPendingDialog" title="Xem các đơn chưa giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</button> `:''}${escapeOrderText(r.ten_kh||'')}</span>
-        <span class="order-phone">ĐT: ${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
+        <span class="order-customer">${showPendingCount(r,pendingCounts.get(ma_kh)??0)?`<button type="button" class="order-pending-count" data-ma-kh="${escapeOrderText(ma_kh)}" data-pending-count="${pendingCounts.get(ma_kh)}" aria-haspopup="dialog" aria-controls="deliveryPendingDialog" title="Xem các đơn chưa giao của khách hàng">(${pendingCounts.get(ma_kh)} đơn)</button> `:''}${escapeOrderText(r.ten_kh||'')}</span>
+        <span class="order-phone">${renderOrderPhone(resolveOrderPhone(r,contacts))}</span>
       </div>
       <div class="row3" style="justify-content:flex-start">
-        <span>ĐC: ${escapeOrderText(resolveOrderAddress(r,contacts)||'Chưa có địa chỉ')}</span>
+        <span class="order-address">Địa chỉ: ${escapeOrderText(resolveOrderAddress(r,contacts)||'Chưa có địa chỉ')}</span>
       </div>`;
     div.querySelector('.deliver-action')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void confirmListDelivery(r,e.currentTarget);});
     div.querySelector('.hd-link')?.addEventListener('click',async(e)=>{e.preventDefault();await openDetail(ma);});

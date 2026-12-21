@@ -1,9 +1,4 @@
 
-    /* Chỉ thu nhỏ nội dung chữ trong danh sách, không ảnh hưởng camera/chi tiết. */
-    #ordersList .order .row1 > *,
-    #ordersList .order .row2 > *,
-    #ordersList .order .row3 > *,
-    #ordersList .order .row4 > * { zoom: .9; }
     /* 3 nhóm: mã + ngày bên trái, tiền ở chính giữa, người quét + trạng thái bên phải. */
     #ordersList { container-type:inline-size; }
     #ordersList .order .row1 {
@@ -45,23 +40,6 @@
     }
     #ordersList .order .deliver-action:disabled { opacity:.6; cursor:wait; }
     #ordersList .order .deliver-action:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
-    @container (max-width:430px) {
-      #ordersList .order .row1 { gap:4px; }
-      #ordersList .order .order-invoice-group { gap:2px 4px; }
-      #ordersList .order .row1 .hd-link { font-size:14px; }
-      #ordersList .order .order-invoice-date,
-      #ordersList .order .row1 .order-scan-meta,
-      #ordersList .order .row1 .badge { font-size:11px; }
-      #ordersList .order .row1 .money { font-size:14px; }
-    }
-    @container (max-width:320px) {
-      #ordersList .order .row1 { gap:3px; }
-      #ordersList .order .row1 .hd-link,
-      #ordersList .order .row1 .money { font-size:12px; }
-      #ordersList .order .order-invoice-date,
-      #ordersList .order .row1 .order-scan-meta,
-      #ordersList .order .row1 .badge { font-size:10px; }
-    }
     #ordersList .order .order-pending-count {
       color:#b91c1c; font-weight:800; white-space:nowrap;
     }
@@ -163,3 +141,54 @@ html.delivery-embedded .delivery-top{display:none}
 html.delivery-embedded #ordersHeader{padding-top:7px}
 @media(prefers-reduced-motion:reduce){#detailSheet{transition:none}}
 
+
+/* Danh sách giao hàng */
+#ordersWrap{max-width:1080px;color:#14263f;font:14px/1.45 system-ui,sans-serif}
+#ordersHeader{padding:10px 16px 12px;border-color:#dbe4ef;max-height:55dvh;overflow-y:auto}
+#ordersHeader:has(#ordersScannerPopup:not([hidden])){overflow:visible}
+#ordersFilterRow,#ordersDateRow,#ordersSearchRow{gap:8px}
+#ordersDateRow,#ordersSearchRow{margin-top:8px}
+#ordersHeader :is(select,input,#ordersScannerButton,#ordersRefreshButton,#ordersMapLink){
+  box-sizing:border-box;background:#fff;color:#213951;border:1px solid #cedae7;border-radius:9px;
+  font:500 14px system-ui;min-height:38px;padding:6px 10px
+}
+#ordersHeader :is(select,button,a,input):focus-visible,#ordersList a:focus-visible{outline:2px solid #2563eb;outline-offset:1px}
+#ordersFilterRow #ordersMapLink,#ordersHeader #ordersRefreshButton{color:#155dba;background:#edf5ff;border-color:#cfe2f9;flex:0 0 40px;padding:0}
+#ordersDateRow>label{font-weight:600;color:#52677e}
+#ordersBody{background:#f2f6fb;padding:12px 16px}
+#ordersList .order{--accent:#975009;--tint:#fff5da;border:1px solid #dce5ef;border-left:4px solid var(--accent);
+  border-radius:12px;margin:0 0 10px;padding:12px 16px;background:white;box-shadow:0 2px 4px #1b3d6508}
+#ordersList .order[data-stage="shipping"]{--accent:#1b5fc1;--tint:#eaf3ff}
+#ordersList .order[data-stage="done"]{--accent:#08755b;--tint:#e3f8ef}
+#ordersList .order .row1{margin-bottom:8px;gap:10px}
+#ordersList .order .row1 .hd-link{color:#123964;font-size:15px}
+#ordersList .order .hd-link:hover{text-decoration:underline!important}
+#ordersList .order .row1 .money{color:#162f51;font-size:16px;font-variant-numeric:tabular-nums}
+#ordersList .order .row1 .badge{background:var(--tint);color:var(--accent);border:0;padding:4px 10px;font:700 12px/1.35 system-ui}
+#ordersList .order .row1 button.badge{box-shadow:inset 0 0 0 1px currentColor;min-height:32px}
+#ordersList .order .row1 .order-scan-meta,#ordersList .order .order-invoice-date{color:#566b81;font-weight:500;font-size:12px}
+#ordersList .order .order-map-pin{width:32px;height:32px;flex-basis:32px;border-radius:9px;background:#e8f2ff;color:#145dc0;margin-right:4px}
+#ordersList .order .order-map-pin svg{width:19px;height:19px}
+#ordersList .order .order-map-pin:hover{background:#cde5ff}
+#ordersList .order .row3{gap:4px 14px;overflow-wrap:anywhere;margin-top:3px}
+.order-customer{font-weight:650;color:#223b55;font-size:15px}
+.order-address{color:#52647a;font-size:13px}
+#ordersList .order .order-phone a.order-phone-call{color:#155eb9!important;font-weight:600}
+#ordersPaging{border-top:1px solid #dbe4ef;background:#fff}
+@container(max-width:580px){
+  #ordersList .order{padding:10px}
+  #ordersList .order .row1{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  #ordersList .order .order-status-group{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+  #ordersList .order .order-status-group .badge{margin-left:auto}
+  #ordersList .order .order-invoice-date{flex-basis:100%}
+  #ordersList .order .row1 .money{font-size:14px;justify-self:end}
+  #ordersList .order .row1 .hd-link{font-size:14px}
+  #ordersList .order .order-map-pin{height:36px;flex-basis:36px}
+}
+@media(max-width:600px){
+  #ordersBody,html #ordersHeader{padding:8px}
+  #ordersHeader :is(select,input,#ordersScannerButton){font-size:16px;padding-inline:6px}
+  #ordersFilterRow,#ordersDateRow,#ordersSearchRow{gap:5px}
+  #ordersHeader #statusFilter{font-size:14px}
+  #ordersList .order .order-phone a{display:inline-flex;align-items:center;min-height:32px}
+}
