@@ -1,52 +1,41 @@
-
-(async function protectedInit(){
-  let daXacThuc = false;
-
-  try {
-    if (typeof window.checkLogin !== 'function') {
-      throw new Error('Không tìm thấy check_login.js');
-    }
-
-    const loginOk = await window.checkLogin();
-    if (!loginOk) return;
-
-    daXacThuc = true;
-
-    console.log(
-      '[CHECK_DON] LOGIN OK:',
-      loginOk.ma_nv,
-      loginOk.ten_nv || ''
-    );
-
-    document.body.classList.add('ready');
-
-    if (typeof init !== 'function') {
-      throw new Error('Không tìm thấy hàm init()');
-    }
-
-    await init();
-
-  } catch (error) {
-    console.error('[CHECK_DON] INIT ERROR:', error);
-
-    if (!daXacThuc) {
-      if (typeof window.logoutCheck === 'function') {
-        window.logoutCheck(
-          error?.message || 'Không kiểm tra được đăng nhập'
-        );
-      } else {
-        location.replace('./login.html');
+(function protectedInit(){
+  const message=document.getElementById('packingBootMessage');
+  let busy=false, started=false;
+  function warn(text){message.textContent=text;}
+  async function start(){
+    if(started||busy)return;
+    busy=true;
+    try{
+      if(typeof window.checkLogin!=='function'||typeof init!=='function'){
+        warn('Chưa tải đủ tệp của trang. Kiểm tra kết nối rồi bấm Thử lại.');
+        return;
       }
-      return;
-    }
-
-    document.body.classList.add('ready');
-
-    const sbMsg = document.getElementById('sbMsg');
-    if (sbMsg) {
-      sbMsg.textContent =
-        'Lỗi khởi tạo: ' + (error?.message || error);
-      sbMsg.className = 'err';
-    }
+      warn('Đang kiểm tra phiên đăng nhập…');
+      const user=await window.checkLogin();
+      if(!user){
+        warn(navigator.onLine===false?'Máy đang mất mạng. Trang sẽ tự thử lại khi có kết nối.':'Chưa xác minh được phiên. Bấm Thử lại hoặc đăng nhập lại.');
+        return;
+      }
+      if(!window.supabase?.createClient){
+        warn('Không tải được thư viện Supabase. Kiểm tra mạng rồi bấm Thử lại.');
+        return;
+      }
+      started=true;
+      window.removeEventListener('online',start);
+      window.removeEventListener('focus',start);
+      document.body.classList.add('ready');
+      await init();
+    }catch(error){
+      console.error('[DON_DONG_HANG] Khởi tạo thất bại',error?.name);
+      if(!started)warn('Không kiểm tra được phiên đăng nhập. Vui lòng thử lại.');
+      else{
+        const label=document.getElementById('sbMsg');
+        label.textContent='Không tải được đơn hàng. Hãy tải lại trang.';
+        label.className='err';
+      }
+    }finally{busy=false;}
   }
+  window.addEventListener('online',start);
+  window.addEventListener('focus',start);
+  void start();
 })();

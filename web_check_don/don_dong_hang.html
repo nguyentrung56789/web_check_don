@@ -8,14 +8,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Đơn đóng hàng</title>
 
-<script src="./js/internal_key.js"></script>
-<script src="./js/cod_config.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
-<script src="/js/check_login.js?v=20261220-all-realtime"></script>
+<script defer src="./js/internal_key.js"></script>
+<script defer src="./js/cod_config.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" crossorigin="anonymous"></script>
+<script defer src="/js/check_login.js?v=20261220-all-realtime"></script>
 
 <link rel="stylesheet" href="/css/pages/don_dong_hang.inline-01.css?v=20261220-all">
 
-<link rel="stylesheet" href="/css/pages/don_dong_hang.inline-02.css?v=20261220-all">
+<link rel="stylesheet" href="/css/pages/don_dong_hang.inline-02.css?v=boot22">
 <link rel="stylesheet" href="/css/pages/don_dong_hang.inline-03.css?v=20261220-all">
 
 <link rel="stylesheet" id="compact-responsive" href="/css/pages/don_dong_hang.inline-04.css?v=20261220-all">
@@ -40,6 +40,15 @@
   <meta name="theme-color" content="#10213a">
 </head>
 <body>
+<div id="packingBoot">
+  <div>
+    <strong>Đơn đóng hàng</strong>
+    <p role="status" id="packingBootMessage">Đang tải trang và kiểm tra đăng nhập…</p>
+    <a href="./don_dong_hang.html">Thử lại</a>
+    <a href="/login.html" target="_top">Đăng nhập</a>
+    <noscript>Hãy bật JavaScript để sử dụng trang này.</noscript>
+  </div>
+</div>
 <div id="slideBanner" class="slide-banner"></div>
 
 <button id="notifyBell" title="Thông báo" aria-label="Thông báo" aria-controls="notifyPanel" aria-expanded="false"><span class="bell-icon" aria-hidden="true">🔔</span><span id="notifyCount" class="bell-count" hidden aria-hidden="true">0</span></button>
@@ -175,18 +184,18 @@
   </div>
 </div>
 
-<script src="/js/pages/don_dong_hang.inline-01.js?v=20261220-all"></script>
+<script defer src="/js/pages/don_dong_hang.inline-01.js?v=20261220-all"></script>
 
-<script src="/js/pages/don_dong_hang.inline-02.js?v=20261220-all"></script>
+<script defer src="/js/pages/don_dong_hang.inline-02.js?v=20261220-all"></script>
 
 
 <!-- ===== CHECK_DON APP: JS GỘP TRỰC TIẾP ===== -->
-<script src="/js/pages/don_dong_hang.inline-03.js?v=history-filter1"></script>
+<script defer src="/js/pages/don_dong_hang.inline-03.js?v=history-filter1"></script>
 
-<script src="/js/pages/don_dong_hang.inline-04.js?v=20261220-all"></script>
+<script defer src="/js/pages/don_dong_hang.inline-04.js?v=boot22"></script>
 
 
-<script src="/js/pages/don_dong_hang.inline-05.js?v=20261220-all"></script>
+<script defer src="/js/pages/don_dong_hang.inline-05.js?v=20261220-all"></script>
 
 </body>
 </html>
