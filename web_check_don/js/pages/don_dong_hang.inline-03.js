@@ -649,9 +649,9 @@ async function refreshUnpackedCount(version, signal){
   const el = document.getElementById('unpackedCount');
   if(!el || !supa) return;
   try{
-    const {count,error} = await supa.from(UNPACKED_VIEW)
-      .select('id', {count:'exact',head:true})
-      .abortSignal(signal);
+    let query = supa.from(UNPACKED_VIEW).select('id', {count:'exact',head:true});
+    if(FILTER_NV!=='') query=query.eq('id_nv',FILTER_NV);
+    const {count,error} = await query.abortSignal(signal);
     if(version !== reloadVersion || signal.aborted) return;
     if(error || count == null) throw error || new Error('Không có số đếm');
     el.textContent = `Còn ${count.toLocaleString('vi-VN')} hóa đơn chưa đóng`;
@@ -1060,6 +1060,11 @@ async function init(){
   
 
   await Promise.all([loadStatusCatalog(), loadSellerOptions()]);
+  const requestedSeller=new URLSearchParams(location.search).get('id_nv');
+  if(requestedSeller && SELLER_NAMES.has(requestedSeller)){
+    FILTER_NV=requestedSeller;
+    document.getElementById('filterNhanVien').value=FILTER_NV;
+  }
   // Mỗi lần mở trang, luôn bật lọc chưa đóng; không khôi phục bộ lọc trạng thái cũ.
   packingFilter = 'pending';
   FILTER_STATUS = '';
