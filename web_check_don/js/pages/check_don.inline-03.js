@@ -1645,23 +1645,28 @@ function missingFastView(error){
 }
 let reloadVersion = 0;
 let reloadController = null;
-// Số đơn chờ đóng dùng chung với don_dong_hang, độc lập với bộ lọc bảng.
+// Số đơn chờ đóng dùng chung với don_dong_hang, lọc theo người bán.
 const UNPACKED_ORDER_VIEW = 'sql_don_chua_dong';
 let countingUnpacked=false, recountUnpacked=false;
 async function refreshUnpackedOrderNotice(){
   const el=document.getElementById('unpackedOrderNotice');
   if(!el||!supa||!STAFF_PERMISSION_READY)return;
-  if(countingUnpacked){recountUnpacked=true;return;}
+  const sellerId=effectiveSellerId();
+  el.href='./don_dong_hang.html'+(sellerId!==''?'?'+new URLSearchParams({id_nv:sellerId}).toString():'');
+  if(countingUnpacked){recountUnpacked=true;el.hidden=true;return;}
   countingUnpacked=true;
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),12000);
   try{
-    const {count,error}=await supa.from(UNPACKED_ORDER_VIEW)
-      .select('id',{count:'exact'}).limit(1).abortSignal(controller.signal);
+    let query=supa.from(UNPACKED_ORDER_VIEW).select('id',{count:'exact',head:true});
+    if(sellerId!=='') query=query.eq('id_nv',sellerId);
+    const {count,error}=await query.abortSignal(controller.signal);
+    if(sellerId!==effectiveSellerId())return;
     if(error||!Number.isInteger(count)||count<0)throw error||new Error('Không có số đếm hợp lệ');
     el.textContent=count>0?`Còn ${count.toLocaleString('vi-VN')} đơn chưa đóng`:'';
     el.hidden=count===0;
   }catch(error){
+    if(sellerId!==effectiveSellerId())return;
     el.textContent='Xem đơn chưa đóng';
     el.hidden=false;
     console.warn('Không đếm được đơn chưa đóng:',error);
@@ -1752,7 +1757,7 @@ async function reload({silent=false,reuseHistory=false}={}){
     if(tb){tb.innerHTML='<tr><td colspan="14" class="empty">Chưa xác định quyền nhân viên.</td></tr>';tb.removeAttribute('aria-busy');tb.inert=false;}
     setPagerBusy(false);return;
   }
-  if(!reuseHistory) void refreshUnpackedOrderNotice();
+  void refreshUnpackedOrderNotice();
   setPagerBusy(true);
   const qtxt=(document.getElementById('q')?.value||'').replace(/[%]/g,'').trim();
   if(!silent)setState(true,'đang lọc…');
