@@ -59,8 +59,11 @@ async function listenForSessionRevocation(topic){
       channel.on('broadcast',{event:'session_revoked'},()=>{
         if(logoutChannel===channel)recheckAfterSignal();
       }).subscribe(status=>{
-        // On initial join and reconnect, verify again to catch missed broadcasts.
-        if(logoutChannel===channel&&status==='SUBSCRIBED')recheckAfterSignal();
+        // Revalidate on reconnect only, to catch missed revocations.
+        if(logoutChannel===channel&&status==='SUBSCRIBED'){
+          if(channel.__ncJoined)recheckAfterSignal();
+          channel.__ncJoined=true;
+        }
       });
     }catch(error){
       stopLogoutListener();
@@ -320,7 +323,7 @@ function showConnectionError(){
 async function checkLogin(force=false){
   if(redirecting)return false;
   if(pending)return pending;
-  if(!force&&lastUser&&Date.now()-checkedAt<5000)return lastUser;
+  if(!force&&lastUser)return lastUser;
   pending=(async()=>{
     try{
       const c=await client;
@@ -350,9 +353,7 @@ window.logoutSession=logoutSession;
 window.getCheckSupabase=getSupabase;
 window.sessionApi=async(action,data)=>(await client).sessionApi(action,data);
 void checkLogin();
-// No periodic database polling: broadcast, reconnect and browser lifecycle only.
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')void checkLogin(true);});
-window.addEventListener('focus',()=>{if(document.visibilityState==='visible'&&Date.now()-checkedAt>1500)void checkLogin(true);});
+// One check per page load; additional checks only for revocation, restored pages or reconnect.
 window.addEventListener('pageshow',e=>{if(e.persisted)void checkLogin(true);});
 window.addEventListener('online',()=>{if(document.visibilityState==='visible')void checkLogin(true);});
 window.addEventListener('storage',e=>{
