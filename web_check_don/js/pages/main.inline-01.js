@@ -199,6 +199,7 @@
              * Kiểm tra lại quyền
              * ngay trước khi chuyển trang.
              */
+            if (!await window.checkLogin(true)) return;
             const duocXem =
               await quyen_duocxem(
                 idChucNang
@@ -346,6 +347,12 @@
             throw new Error('Không tìm thấy check_login.js');
           }
 
+          // Show only the non-sensitive home shell while the server validates the cookie.
+          // Never enable permission buttons from cached identity.
+          if (readLoginUser()?.ma_nv) {
+            document.body.classList.add('ready');
+            anTatCaNut();
+          }
           const loginOk = await window.checkLogin();
 
           if (!loginOk) {
@@ -364,6 +371,7 @@
           ganSuKienNut();
 
           document.getElementById('mainBootText').textContent='Đang tải menu theo quyền nhân viên…';
+          document.body.classList.add('ready');
           await apDungQuyen();
         } catch (error) {
           console.error(
