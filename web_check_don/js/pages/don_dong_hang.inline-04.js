@@ -10,13 +10,19 @@
         warn('Chưa tải đủ tệp của trang. Kiểm tra kết nối rồi bấm Thử lại.');
         return;
       }
-      warn('Đang kiểm tra phiên đăng nhập…');
+      // Reveal only the empty page shell; init and business data still require a valid session.
+      try {
+        const cached=JSON.parse(localStorage.getItem('nv')||'null');
+        if(cached?.id && cached?.ma_nv) document.body.classList.add('ready');
+      } catch {}
       const user=await window.checkLogin();
       if(!user){
+        document.body.classList.remove('ready');
         warn(navigator.onLine===false?'Máy đang mất mạng. Trang sẽ tự thử lại khi có kết nối.':'Chưa xác minh được phiên. Bấm Thử lại hoặc đăng nhập lại.');
         return;
       }
       if(!window.supabase?.createClient){
+        document.body.classList.remove('ready');
         warn('Không tải được thư viện Supabase. Kiểm tra mạng rồi bấm Thử lại.');
         return;
       }
@@ -27,7 +33,7 @@
       await init();
     }catch(error){
       console.error('[DON_DONG_HANG] Khởi tạo thất bại',error?.name);
-      if(!started)warn('Không kiểm tra được phiên đăng nhập. Vui lòng thử lại.');
+      if(!started){document.body.classList.remove('ready');warn('Không kiểm tra được phiên đăng nhập. Vui lòng thử lại.');}
       else{
         const label=document.getElementById('sbMsg');
         label.textContent='Không tải được đơn hàng. Hãy tải lại trang.';
