@@ -829,52 +829,7 @@ $('form').onsubmit=async e=>{
     } catch (err) { console.warn("[GPS] La bàn:", err); }
   }
   // Chỉ ghi tọa độ thiết bị, không sử dụng điểm được chọn trên bản đồ.
-  const sharing=document.getElementById('shareGPS');
-  let sharingOn=!!currentMaNV, tickId, latestFix, generation=0, sending=false;
-  function showSharing(label,state=''){
-    sharing.hidden=false;
-    sharing.dataset.state=state;
-    if(sharing.textContent!==label) sharing.textContent=label;
-  }
-  async function sendLocation(){
-    if(!sharingOn || document.hidden || sending) return;
-    const run=generation;
-    sending=true;
-    try {
-      const fix=latestFix && Date.now()-latestFix.timestamp<5000 ? latestFix :
-        await new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(resolve,reject,
-          {enableHighAccuracy:true,maximumAge:0,timeout:8500}));
-      const {sessionApi}=await import('/js/session_client.js?v=20261220-session');
-      if(run!==generation || document.hidden || !sharingOn) return;
-      if(Math.abs(Date.now()-fix.timestamp)>10000) throw new Error('GPS cũ');
-      const result=await sessionApi('salon_location',{employee:currentMaNV,lat:fix.coords.latitude,lng:fix.coords.longitude});
-      if(!result.ok) throw new Error('GPS');
-      if(run===generation) showSharing('Chia sẻ GPS · 10 giây','ok');
-    } catch(err) {
-      if(run!==generation) return;
-      if(err.status===401 || err.status===403 || err.code===1){
-        if(err.code!==1){sharingOn=false;pauseSending();}
-        showSharing(err.code===1?'Chưa cấp quyền GPS':'Kiểm tra đăng nhập','error');
-      } else showSharing('Chưa gửi được GPS','error');
-    } finally { sending=false; }
-  }
-  function pauseSending(){
-    generation++;
-    clearInterval(tickId);
-    latestFix=null;
-  }
-  function resumeSending(){
-    pauseSending();
-    if(!sharingOn || document.hidden || !navigator.geolocation) return;
-    showSharing('Đang lấy GPS để chia sẻ');
-    tickId=setInterval(sendLocation,10000);
-    void sendLocation();
-  }
-  document.addEventListener('visibilitychange',()=>document.hidden?pauseSending():resumeSending());
-  window.addEventListener('pagehide',pauseSending);
-  window.addEventListener('pageshow',e=>{if(e.persisted && !document.hidden)resumeSending();});
   function showGPS(pos){
-    if(sharingOn && !document.hidden)latestFix=pos;
     const c = pos.coords;
     lastLat = c.latitude; lastLng = c.longitude;
     const latlng = [lastLat,lastLng];
@@ -924,7 +879,6 @@ $('form').onsubmit=async e=>{
   updateButton();
   startCompass();
   startGPS();
-  resumeSending();
   if (!canRotate) console.warn("[GPS] Không tải được leaflet-rotate; GPS và mũi tên vẫn hoạt động.");
 
   const nvMulti = document.getElementById("nvMulti");
