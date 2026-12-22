@@ -3,7 +3,7 @@
 if(window.__ncSessionGuard) return;
 window.__ncSessionGuard=true;
 let checkSupabase=null;
-const client=import('/js/session_client.js?v=20261220-session');
+const client=import('/js/session_client.js?v=fast22');
 let pending=null,lastUser=null,checkedAt=0,redirecting=false;
 let logoutRealtime=null,logoutChannel=null,logoutTopic='',wantedTopic='',setupPending=null;
 let signalCheckPending=false,signalQueued=false,libraryPromise=null;
@@ -80,8 +80,9 @@ async function goLogin(reason=''){
   }
   if(reason)console.warn('[CHECK_LOGIN]',reason);
   if(!location.pathname.endsWith('/login.html')){
-    try{if(window.top!==window.self)window.top.location.replace('/login.html');else location.replace('/login.html');}
-    catch{location.replace('/login.html');}
+    const loginPage=location.pathname==='/don_dong_hang.html'?'/login.html?next=packing':'/login.html';
+    try{if(window.top!==window.self)window.top.location.replace(loginPage);else location.replace(loginPage);}
+    catch{location.replace(loginPage);}
   }
 }
 let loggingOut=false;
@@ -312,7 +313,7 @@ function showConnectionError(){
   const b=document.createElement('button');
   b.id='sessionConnectionError';
   b.textContent='Không kiểm tra được đăng nhập — Bấm thử lại';
-  b.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#fff;color:#b91c1c;padding:12px;border:0;cursor:pointer;font:600 16px system-ui';
+  b.style.cssText='visibility:visible;position:fixed;inset:0;z-index:2147483647;background:#fff;color:#b91c1c;padding:12px;border:0;cursor:pointer;font:600 16px system-ui';
   b.onclick=()=>location.reload();
   (document.body||document.documentElement).append(b);
 }

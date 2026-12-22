@@ -1,8 +1,8 @@
 const endpoint = '/api/nhan-vien-session';
-const local = localStorage;
-export async function sessionApi(action, data = {}) {
+
+export async function sessionApi(action, data = {}, timeoutMs = 12000) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const response = await fetch(endpoint, {method:'POST', credentials:'same-origin', cache:'no-store', headers:{'Content-Type':'application/json'},body:JSON.stringify({ ...data, action }),signal:controller.signal});
     const body = await response.json().catch(()=>({}));
@@ -11,21 +11,22 @@ export async function sessionApi(action, data = {}) {
   } finally { clearTimeout(timer); }
 }
 export function clearContext() {
-  for (const key of ['nv','chatwoot_crm_user']) local.removeItem(key);
+  for (const key of ['nv','chatwoot_crm_user']) localStorage.removeItem(key);
   for (const key of ['nv_ctx','APP_ACCESS']) sessionStorage.removeItem(key);
 }
 export function saveContext(user) {
   if (!user?.ma_nv) throw new Error('Thiếu thông tin nhân viên');
   // Do not store credentials, cookie or token hash in Web Storage.
   const {mat_khau, token_hash, ...safe} = user;
-  local.setItem('nv',JSON.stringify(safe));
+  localStorage.setItem('nv',JSON.stringify(safe));
   sessionStorage.setItem('nv_ctx',JSON.stringify({...safe,ts:Date.now()}));
   return safe;
 }
 export function deviceId() {
-  let id = local.getItem('nc_device_id');
+  let id = localStorage.getItem('nc_device_id');
   if (!/^[0-9a-f-]{36}$/i.test(id || '')) {
-    id = crypto.randomUUID(); local.setItem('nc_device_id',id);
+    if(!crypto.randomUUID)return null;
+    id = crypto.randomUUID(); localStorage.setItem('nc_device_id',id);
   }
   return id;
 }

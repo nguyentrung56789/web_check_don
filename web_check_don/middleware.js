@@ -4,6 +4,7 @@ import { next } from '@vercel/functions';
 export const config = { matcher: '/((?!api/|js/|css/).*)', runtime: 'edge' };
 const noStore={'Cache-Control':'private, no-store'};
 function redirectLogin(url){
+  if(url.pathname==='/don_dong_hang.html')return new Response(null,{status:302,headers:{...noStore,Location:'/login.html?next=packing'}});
   const checkin = url.pathname.toLowerCase() === '/checkin_khach_hang.html' && url.searchParams.get('pwa') === 'checkin';
   const mainApp = url.pathname.toLowerCase() === '/main.html' && url.searchParams.get('pwa') === 'ngocchau';
   return new Response(null,{status:302,headers:{...noStore,Location:checkin ? '/login.html?pwa=checkin' : mainApp ? '/login.html?pwa=ngocchau' : '/login.html'}});

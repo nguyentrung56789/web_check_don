@@ -412,3 +412,6 @@
       }
     }
   
+#mainBoot{visibility:visible;position:fixed;inset:0;z-index:2147483600;background:#10213a;color:white;padding:20vh 15px;text-align:center;font:16px/1.6 system-ui}
+#mainBoot a{color:#8fe6ff;padding:10px}
+body.ready #mainBoot{display:none}

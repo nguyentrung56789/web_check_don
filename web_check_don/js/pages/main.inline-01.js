@@ -363,6 +363,7 @@
           khoiTaoMenuTaiKhoan();
           ganSuKienNut();
 
+          document.getElementById('mainBootText').textContent='Đang tải menu theo quyền nhân viên…';
           await apDungQuyen();
         } catch (error) {
           console.error(
@@ -370,6 +371,7 @@
             error
           );
 
+          if(!daXacThuc)document.getElementById('mainBootText').textContent='Không kiểm tra được đăng nhập. Vui lòng thử lại.';
           errorNote.style.display =
             'block';
 

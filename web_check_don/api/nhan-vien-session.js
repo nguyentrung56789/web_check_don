@@ -105,11 +105,11 @@ export default async function handler(req,res) {
       const meta = metadata(req);
       const allowed = await db('rpc/kv_nv_session_login_limit', {}, 'POST', { p_key: digest((meta.dia_chi_ip || 'unknown') + ':' + ma.toLowerCase()) });
       if (allowed !== true) throw statusError(429,'Thử quá nhiều lần. Vui lòng thử lại sau 15 phút.');
-      const matches = await db('kv_nhan_vien',{select: NV+',mat_khau',ma_nv:eq(ma),hoat_dong:'is.true',limit:2});
+      const matches = await db('kv_nhan_vien',{select: NV+',mat_khau,employee_role:kv_vai_tro!kv_nhan_vien_vai_tro_id_fkey(ten_vai_tro)',ma_nv:eq(ma),hoat_dong:'is.true',limit:2});
       const nv = matches.length === 1 ? matches[0] : null;
       const given = Buffer.from(digest(mk),'hex'), expected = Buffer.from(digest(String(nv?.mat_khau ?? randomUUID())),'hex');
       if (!timingSafeEqual(given,expected) || !nv || nv.mat_khau == null) throw statusError(401,'Sai mã nhân viên hoặc mật khẩu, hoặc tài khoản ngừng hoạt động');
-      const user = await userPayload(nv);
+      const user = userPayloadWithRole(nv,nv.employee_role?.ten_vai_tro||'');
       const device = UUID.test(String(body.thiet_bi_id)) ? body.thiet_bi_id : randomUUID();
       const old = tokenFrom(req);
       if (old) await revoke({ token_hash: eq(digest(old)) }, 'Đăng nhập lại');
