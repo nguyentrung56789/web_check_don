@@ -6,7 +6,7 @@
   <title>Đăng nhập</title>
 
   <!-- Thứ tự quan trọng -->
-  <script src="./js/auth_token.js"></script>
+  <script async src="./js/auth_token.js"></script>
 
   <link rel="stylesheet" href="./css/login.css" />
   <link rel="stylesheet" href="/css/pages/login.inline-01.css?v=20261220-all">
@@ -24,13 +24,27 @@
     <h1>🔐 Đăng nhập</h1>
     <input id="ma_nv" placeholder="Mã nhân viên" autocomplete="username" inputmode="numeric">
     <input id="mat_khau" type="password" placeholder="Mật khẩu" autocomplete="current-password">
-    <button id="btnLogin">Đăng nhập</button>
+    <button id="btnLogin" disabled>Đăng nhập</button>
     <label class="gps-option"><input id="saveLoginGps" type="checkbox"> Lưu vị trí GPS khi đăng nhập (tùy chọn)</label>
     <div class="msg" id="msg" role="status" aria-live="polite"></div>
     <div class="small" id="cfgNote">Đang mở đăng nhập… <a style="color:inherit" href="">Tải lại</a></div>
     <button id="ncInstallApp" class="nc-install-link" type="button" hidden>Cài app</button>
   </main>
 
-  <script type="module" src="./js/login.js?v=fast22"></script>
+  <noscript>Hãy bật JavaScript để đăng nhập.</noscript>
+  <script>
+    (function(){
+      var note=document.getElementById('cfgNote');
+      var retry=note.querySelector('a');
+      function failed(){
+        if(!retry.isConnected)return;
+        note.firstChild.nodeValue=navigator.onLine===false
+          ?'Mất kết nối mạng. Hãy kết nối lại rồi bấm '
+          :'Chưa tải được chương trình đăng nhập. Bấm ';
+      }
+      setTimeout(failed,7000);
+    })();
+  </script>
+  <script type="module" async src="/js/login.js?v=fast22"></script>
 </body>
 </html>
