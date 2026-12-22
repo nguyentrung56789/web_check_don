@@ -199,7 +199,7 @@
              * Kiểm tra lại quyền
              * ngay trước khi chuyển trang.
              */
-            if (!await window.checkLogin(true)) return;
+            if (!await window.checkLogin()) return;
             const duocXem =
               await quyen_duocxem(
                 idChucNang
