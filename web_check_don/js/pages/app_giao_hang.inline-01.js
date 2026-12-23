@@ -981,13 +981,26 @@ async function doSaveByMode(codeScanned){
       const row=firstRows;
       // Chỉ kiểm tra lưu ý số đơn nếu hóa đơn vừa quét không COD.
       scannedCustomer=isNonCodOrder(row)?safeTrim(row.ma_kh):'';
-      await saveHistoryPending(code,row,idNv);
-      const cur=safeTrim(row.id_trang_thai),next=nextStatusNew(cur);
+      // Lịch sử giao_hang là căn cứ nghiệp vụ; don_hang chỉ dùng khóa cập nhật đồng thời.
+      const history=await sbSelect('giao_hang',{ma_hd:`eq.${code}`,order:'ngay_trang_thai.desc'},'id_trang_thai,id_nhan_vien,ngay_trang_thai');
+      const ids=new Set(history.map(h=>safeTrim(h.id_trang_thai)));
+      const raw=safeTrim(row.id_trang_thai);
+      const terminal=new Set(['19','20','5','6']);
+      const latest=safeTrim(history[0]?.id_trang_thai);
+      const cur=terminal.has(raw)?raw:terminal.has(latest)?latest:
+        (ids.has('18')||ids.has('3'))?'18':
+        ids.has('17')?'17':ids.has('16')?'16':'';
+      const pending=getPending(code);
+      if(pending){
+        if(ids.has(safeTrim(pending.next)))clearPending(code);
+        else if(cur!=='18'&&!terminal.has(cur))throw new Error('Chưa có lịch sử giao_hang của lần cập nhật trước.');
+      }
+      const next=nextStatusNew(cur);
       if(!next){
         renderStatus(statusName(cur));
         let message;
         if(cur==='18') message=`Hóa đơn số ${code} đã giao hàng rồi`;
-        else if(cur==='19'||cur==='20') message=`Hóa đơn số ${code} ${statusName(cur).toLowerCase()} — không thể giao hàng`;
+        else if(terminal.has(cur)) message=`Hóa đơn số ${code} ${statusName(cur).toLowerCase()} — không thể giao hàng`;
         else if(cur==='21') message=`Hóa đơn số ${code} đã đóng hàng nhưng không ở trạng thái 16 (Đã kiểm đơn) — không thể đi giao`;
         else message=`Hóa đơn số ${code} chưa kiểm đơn`;
         setInfo(cur==='18'?'ok':'err',message);
@@ -1000,8 +1013,7 @@ async function doSaveByMode(codeScanned){
       if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
       let differentEmployee=false;
       if(next==='18'){
-        const history=await sbSelect('giao_hang',{ma_hd:`eq.${code}`,id_trang_thai:'eq.17',order:'ngay_trang_thai.desc',limit:1},'id_nhan_vien');
-        const assigned=safeTrim(history[0]?.id_nhan_vien);
+        const assigned=safeTrim(history.find(h=>safeTrim(h.id_trang_thai)==='17')?.id_nhan_vien);
         differentEmployee=!!assigned&&assigned!==idNv;
       }
       if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
