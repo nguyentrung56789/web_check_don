@@ -858,6 +858,7 @@ async function fetchDistinctStatuses(qtxt, from, to){
 /* ================== TẢI DỮ LIỆU & RENDER ================== */
 let FILTER_NV = '';
 const SELLER_NAMES = new Map();
+const FILTERABLE_SELLERS = new Set();
 function sellerName(r){
   const id = String(r.id_nv ?? '').trim();
   return id ? (SELLER_NAMES.get(id) || id) : '—';
@@ -867,15 +868,16 @@ async function loadSellerOptions(){
   try {
     const size = 500;
     for(let offset=0;;offset+=size){
-      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv').not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
+      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv,ma_nv').not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
       if(error) throw error;
       for(const r of data||[]){
         const id=String(r.id_nv??'').trim();
         if(id && !SELLER_NAMES.has(id)) SELLER_NAMES.set(id,String(r.ten_nv??'').trim()||id);
+        if(id && String(r.ma_nv??'').trim()) FILTERABLE_SELLERS.add(id);
       }
       if((data||[]).length<size) break;
     }
-    const entries=[...SELLER_NAMES].sort((a,b)=>a[1].localeCompare(b[1],'vi')||a[0].localeCompare(b[0]));
+    const entries=[...SELLER_NAMES].filter(([id])=>FILTERABLE_SELLERS.has(id)).sort((a,b)=>a[1].localeCompare(b[1],'vi')||a[0].localeCompare(b[0]));
     const counts=new Map();
     for(const [,name] of entries) counts.set(name,(counts.get(name)||0)+1);
     for(const [id,name] of entries) sel.add(new Option(counts.get(name)>1 ? `${name} (${id})` : name,id));
