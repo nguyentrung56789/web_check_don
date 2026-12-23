@@ -545,9 +545,9 @@
           link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng);
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.textContent = '📍';
+          link.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg>'; link.setAttribute('aria-label','Xem vị trí');
           link.title = 'Xem vị trí lượt check-in';
-          link.style.cssText = 'display:inline-block;color:#2563eb;font-size:14px;margin-left:4px;text-decoration:none';
+          link.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:7px;background:#e0efff;color:#0965b5;margin-left:4px;vertical-align:middle;text-decoration:none';
           td2.querySelector('.col-date-main').appendChild(link);
         }
 
