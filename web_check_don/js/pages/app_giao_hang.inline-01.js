@@ -941,12 +941,22 @@ async function saveHistoryPending(ma, row, nv){
   throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
 function notifyDeliveryWebhook(ma,next,nv,timestamp){
-  void Promise.resolve().then(()=>fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{
-    method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp}),
-    keepalive:true
-  })).then(response=>{if(!response.ok)console.warn('Webhook giao hàng HTTP',response.status);})
-    .catch(error=>console.warn('Webhook giao hàng:',error));
+  void Promise.resolve().then(async()=>{
+    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null};
+    try{
+      const rows=await sbSelect(TABLE_DON,{ma_hd:'eq.'+ma,limit:1},'ma_kh,ten_kh,dia_chi,dien_thoai');
+      const row=rows[0]||{};
+      for(const key of ['ma_kh','ten_kh','dia_chi','dien_thoai'])payload[key]=row[key]??null;
+      if(payload.ma_kh){
+        await Promise.allSettled([
+          (async()=>{if(!payload.dia_chi||!payload.dien_thoai){const c=await sbSelect('kv_khachhang',{ma_kh:'eq.'+payload.ma_kh,limit:1},'dia_chi,dien_thoai');payload.dia_chi=payload.dia_chi||c[0]?.dia_chi||null;payload.dien_thoai=payload.dien_thoai||c[0]?.dien_thoai||null;}})(),
+          (async()=>{const points=await sbSelect(MAP_CHECKIN_VIEW,{ma_kh:'eq.'+payload.ma_kh,con_hoat_dong:'eq.true',lat:'not.is.null',lng:'not.is.null',order:'lat.asc,lng.asc'},'lat,lng');const p=points.find(mapRowValid);if(p){payload.lat=orderCoord(p.lat);payload.lng=orderCoord(p.lng);}})()
+        ]);
+      }
+    }catch(error){console.warn('Webhook customer lookup:',error);}
+    const response=await fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true});
+    if(!response.ok)console.warn('Webhook giao hàng HTTP',response.status);
+  }).catch(error=>console.warn('Webhook giao hàng:',error));
 }
 async function updateAndLog(ma,row,next,nv,extra={}){
   if(!statusCatalog.has(next))throw new Error('Thiếu mã trạng thái '+next+' trong danh mục');
