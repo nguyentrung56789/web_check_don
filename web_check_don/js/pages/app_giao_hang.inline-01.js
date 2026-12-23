@@ -933,13 +933,12 @@ async function loadOrder(ma){
 }
 async function saveHistoryPending(ma, row, nv){
   const pending=getPending(ma);if(!pending)return false;
-  // Đối chiếu lịch sử thực tế, không phụ thuộc nhân viên đang đăng nhập.
-  const rows=await sbSelect('sql_lich_su_giao_hang',{
-    ma_hd:`eq.${ma}`,id_trang_thai:`eq.${pending.next}`,
-    id_nhan_vien:`eq.${pending.nv}`,ngay_trang_thai:`eq.${pending.timestamp}`,limit:1
-  },'ma_hd');
-  if(rows.length){clearPending(ma);return true;}
-  throw new Error('Chưa tìm thấy lịch sử giao_hang của lần cập nhật trước. Cần kiểm tra trước khi xử lý tiếp.');
+  const rows=await sbSelect('giao_hang',{ma_hd:`eq.${ma}`},'id_trang_thai');
+  const current=safeTrim(row.id_trang_thai);
+  if(rows.some(h=>safeTrim(h.id_trang_thai)===current)){
+    clearPending(ma);return true;
+  }
+  throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
 async function updateAndLog(ma,row,next,nv,extra={}){
   if(!statusCatalog.has(next))throw new Error('Thiếu mã trạng thái '+next+' trong danh mục');
@@ -1001,7 +1000,7 @@ async function doSaveByMode(codeScanned){
       if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
       let differentEmployee=false;
       if(next==='18'){
-        const history=await sbSelect('sql_lich_su_giao_hang',{ma_hd:`eq.${code}`,id_trang_thai:'eq.17',order:'ngay_trang_thai.desc',limit:1},'id_nhan_vien');
+        const history=await sbSelect('giao_hang',{ma_hd:`eq.${code}`,id_trang_thai:'eq.17',order:'ngay_trang_thai.desc',limit:1},'id_nhan_vien');
         const assigned=safeTrim(history[0]?.id_nhan_vien);
         differentEmployee=!!assigned&&assigned!==idNv;
       }
