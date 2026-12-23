@@ -555,7 +555,7 @@
         if (String(r.telegram_file_id ?? '').trim()) {
           const b = document.createElement('button');
           b.type = 'button'; b.title = 'Xem ảnh check-in'; b.setAttribute('aria-label',b.title);
-          b.style.cssText = 'display:block;border:0;background:none;color:#0965b5;font-size:12px;padding:0;margin-top:3px;cursor:pointer;text-decoration:underline';
+          b.style.cssText = 'display:inline-block;border:0;background:none;color:#0965b5;font-size:11px;padding:0;margin:0 0 0 5px;cursor:pointer;text-decoration:underline;white-space:nowrap;vertical-align:baseline';
           b.textContent = 'Xem ảnh';
           b.onclick = async () => {
             const d = document.createElement('dialog');
@@ -573,7 +573,9 @@
               url=URL.createObjectURL(blob); img.onload=()=>{msg.hidden=true;img.hidden=false;};img.onerror=()=>{msg.textContent='Không hiển thị được ảnh';};img.src=url;
             }catch(e){if(d.open)msg.textContent=e.message;}
           };
-          td3.appendChild(b);
+          const timeLine = td2.querySelector('.col-date-time') || td2.appendChild(Object.assign(document.createElement('span'), {className:'col-date-time'}));
+          timeLine.style.cssText = 'display:flex;align-items:baseline;flex-wrap:nowrap;white-space:nowrap;';
+          timeLine.appendChild(b);
         }
 
         td4.textContent = r.dia_chi || '';
