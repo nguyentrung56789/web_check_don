@@ -1,7 +1,8 @@
 
     import {
       quyen_duocxem,
-      layDanhSachQuyenTrang
+      layDanhSachQuyenTrang,
+      taoSupabaseClient
     } from '/js/phan_quyen.js';
 
     const $ = selector =>
@@ -48,6 +49,51 @@
       }
 
       return null;
+    }
+
+
+    async function khoiTaoThongBaoGiaoHang(quyen) {
+      if (!quyen.some(q => q.id_chucnang === 'admin' && q.duoc_xem)) return;
+      if (!('Notification' in window)) return;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = '🔔 Bật thông báo';
+      btn.className = 'nc-nav-button';
+      document.querySelector('.nc-page-nav')?.append(btn);
+      let channel;
+      const client = await taoSupabaseClient();
+      const stop = () => { if(channel){ void client.removeChannel(channel); channel = null; } };
+      const start = () => {
+        btn.textContent = '🔔 Đã bật thông báo';
+        if(channel) return;
+        channel = client.channel('nc-delivery-notify-' + Math.random().toString(36).slice(2))
+          .on('postgres_changes', {event:'UPDATE',schema:'public',table:'don_hang',filter:'id_trang_thai=eq.18'}, async ({new:row,old}) => {
+            if(Notification.permission !== 'granted' || !readLoginUser() || String(old?.id_trang_thai) === '18') return;
+            if(!row?.ma_hd) return;
+            const key = 'nc-delivery-notified:' + row.ma_hd;
+            try {
+              const show = () => {
+                if(Date.now() - Number(localStorage.getItem(key)||0) < 60000) return;
+                const n = new Notification('Mỹ Phẩm Ngọc Châu – Giao hàng thành công', {
+                  body: ['Hóa đơn: '+row.ma_hd,'Khách hàng: '+(row.ten_kh||'—'),'Địa chỉ: '+(row.dia_chi||'—'),'Nhân viên: '+(row.nv_giao_hang||'—')].join('\n'),
+                  icon:'/icons/ngocchau-180.png', tag:'delivery-'+row.ma_hd
+                });
+                localStorage.setItem(key,String(Date.now()));
+                n.onclick = () => { window.focus(); n.close(); };
+              };
+              if(navigator.locks) await navigator.locks.request(key,show); else show();
+            } catch(e){ console.warn('Thông báo giao hàng:',e); }
+          }).subscribe(status => { if(status==='CHANNEL_ERROR'||status==='TIMED_OUT') btn.textContent='🔔 Kết nối thông báo lỗi'; });
+      };
+      btn.addEventListener('click', async () => {
+        if(await Notification.requestPermission()==='granted') start();
+        else btn.textContent='🔔 Chưa cấp quyền';
+      });
+      window.addEventListener('pagehide',stop);
+      window.addEventListener('pageshow',()=>{if(Notification.permission==='granted')start();});
+      window.addEventListener('storage',()=>{if(!readLoginUser())stop();});
+      document.querySelector('#btnLogout')?.addEventListener('click',stop);
+      if(Notification.permission==='granted') start();
     }
 
     function goPage(url) {
@@ -372,7 +418,8 @@
 
           document.getElementById('mainBootText').textContent='Đang tải menu theo quyền nhân viên…';
           document.body.classList.add('ready');
-          await apDungQuyen();
+          const quyen = await apDungQuyen();
+          void khoiTaoThongBaoGiaoHang(quyen).catch(e=>console.warn('Thông báo giao hàng:',e));
         } catch (error) {
           console.error(
             'MAIN_INIT_ERROR:',
