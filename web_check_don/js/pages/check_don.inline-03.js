@@ -1540,9 +1540,10 @@ async function loadSellerOptions(){
   try {
     const size = 500;
     for(let offset=0;;offset+=size){
-      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv').not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
+      const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv,ma_nv').not('ma_nv','is',null).not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
       if(error) throw error;
       for(const r of data||[]){
+        if (!String(r.ma_nv ?? '').trim()) continue;
         const id=String(r.id_nv??'').trim();
         if(id && !SELLER_NAMES.has(id)) SELLER_NAMES.set(id,String(r.ten_nv??'').trim()||id);
       }
@@ -1569,11 +1570,12 @@ async function loadScannerOptions(){
     if(!STAFF_CAN_MANAGE_ORDERS || !names.size){
       const size=500;
       for(let offset=0;;offset+=size){
-        const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv')
+        const {data,error}=await supa.from('kv_nhan_vien').select('id_nv,ten_nv,ma_nv').not('ma_nv','is',null)
           .not('id_nv','is',null).order('id_nv').order('ten_nv').range(offset,offset+size-1);
         if(error) throw error;
         for(const r of data||[]){
-          const id=String(r.id_nv??'').trim();
+          if (!String(r.ma_nv ?? '').trim()) continue;
+        const id=String(r.id_nv??'').trim();
           if(id&&!names.has(id)) names.set(id,String(r.ten_nv??'').trim()||id);
         }
         if((data||[]).length<size) break;
