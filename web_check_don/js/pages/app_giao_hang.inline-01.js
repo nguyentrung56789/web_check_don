@@ -933,9 +933,13 @@ async function loadOrder(ma){
 }
 async function saveHistoryPending(ma, row, nv){
   const pending=getPending(ma);if(!pending)return false;
-  if(pending.nv!==nv||safeTrim(row.id_trang_thai)!==pending.next)throw new Error('Có lịch sử chưa xác nhận của đơn này. Cần quản trị kiểm tra trước khi quét lại.');
-  // Không tự gửi lại một INSERT có thể đã thành công nhưng mất phản hồi.
-  throw new Error('Đơn đã cập nhật nhưng lịch sử chưa được xác nhận. Kiểm tra bảng giao_hang trước khi xử lý tiếp.');
+  // Đối chiếu lịch sử thực tế, không phụ thuộc nhân viên đang đăng nhập.
+  const rows=await sbSelect('sql_lich_su_giao_hang',{
+    ma_hd:`eq.${ma}`,id_trang_thai:`eq.${pending.next}`,
+    id_nhan_vien:`eq.${pending.nv}`,ngay_trang_thai:`eq.${pending.timestamp}`,limit:1
+  },'ma_hd');
+  if(rows.length){clearPending(ma);return true;}
+  throw new Error('Chưa tìm thấy lịch sử giao_hang của lần cập nhật trước. Cần kiểm tra trước khi xử lý tiếp.');
 }
 async function updateAndLog(ma,row,next,nv,extra={}){
   if(!statusCatalog.has(next))throw new Error('Thiếu mã trạng thái '+next+' trong danh mục');
@@ -995,8 +999,19 @@ async function doSaveByMode(codeScanned){
         return;
       }
       if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
+      let differentEmployee=false;
+      if(next==='18'){
+        const history=await sbSelect('sql_lich_su_giao_hang',{ma_hd:`eq.${code}`,id_trang_thai:'eq.17',order:'ngay_trang_thai.desc',limit:1},'id_nhan_vien');
+        const assigned=safeTrim(history[0]?.id_nhan_vien);
+        differentEmployee=!!assigned&&assigned!==idNv;
+      }
+      if(currentEmployee()!==nv)throw new Error('Tài khoản đã thay đổi.');
       await updateAndLog(code,row,next,idNv);
       const name=statusName(next);renderStatus(name);setInfo('ok','✔ '+name);showSlide('LƯU THÀNH CÔNG — '+name.toUpperCase(),'ok');savedAt=Date.now();playScanBeep(next==='18'?'delivered':'shipping');vibrate([80,60,80]);markScanned(code);
+      if(differentEmployee){
+        const warning='Đã giao hàng thành công — lưu ý: khác nhân viên nhận giao hàng.';
+        setInfo('warn',warning);showSlide(warning,'warn',5500);
+      }
       if(next==='18'){if(safeTrim(row.ma_kh))window.__openCheckinByMaKh?.(row.ma_kh,code);else window.__openCheckinByMaHd?.(code);}
     }else{
       // Tra cứu mã vận đơn trước tiên trong view lịch sử đã tạo.
