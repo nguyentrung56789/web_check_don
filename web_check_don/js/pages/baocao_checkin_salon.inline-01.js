@@ -551,6 +551,30 @@
           td2.querySelector('.col-date-main').appendChild(link);
         }
 
+        if (String(r.telegram_bot_id ?? '').trim() && String(r.telegram_file_id ?? '').trim()) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.title = 'Xem ảnh check-in'; b.setAttribute('aria-label',b.title);
+          b.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border:0;border-radius:7px;background:#e0efff;color:#0965b5;margin-left:4px;vertical-align:middle;cursor:pointer';
+          b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>';
+          b.onclick = async () => {
+            const d = document.createElement('dialog');
+            d.style.cssText = 'max-width:95vw;max-height:92vh;border:0;border-radius:12px;padding:12px';
+            const close = document.createElement('button'); close.textContent='✕ Đóng'; close.style.cssText='display:block;margin:0 0 8px auto';
+            const msg = document.createElement('p'); msg.textContent='Đang tải ảnh…';
+            const img = document.createElement('img'); img.style.cssText='display:block;max-width:85vw;max-height:76vh;object-fit:contain'; img.alt='Ảnh check-in'; img.hidden=true;
+            let url; const controller=new AbortController();
+            d.append(close,msg,img); document.body.append(d);
+            close.onclick=()=>d.close(); d.addEventListener('close',()=>{controller.abort();if(url)URL.revokeObjectURL(url);d.remove();},{once:true}); d.showModal();
+            try {
+              const response=await fetch('/api/nhan-vien-session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'checkin_image',telegram_bot_id:String(r.telegram_bot_id),telegram_file_id:String(r.telegram_file_id)}),signal:controller.signal});
+              if(!response.ok){const j=await response.json().catch(()=>({}));throw Error(j.error||'Không tải được ảnh');}
+              const blob=await response.blob(); if(!d.open)return;
+              url=URL.createObjectURL(blob); img.onload=()=>{msg.hidden=true;img.hidden=false;};img.onerror=()=>{msg.textContent='Không hiển thị được ảnh';};img.src=url;
+            }catch(e){if(d.open)msg.textContent=e.message;}
+          };
+          td2.querySelector('.col-date-main').appendChild(b);
+        }
+
         td4.textContent = r.dia_chi || '';
         td4.className = 'col-diachi';
 
