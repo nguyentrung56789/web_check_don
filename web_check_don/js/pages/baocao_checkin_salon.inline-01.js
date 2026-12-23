@@ -545,10 +545,10 @@
           link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng);
           link.target = '_blank';
           link.rel = 'noopener noreferrer';
-          link.textContent = '📍 Vị trí';
+          link.textContent = '📍';
           link.title = 'Xem vị trí lượt check-in';
-          link.style.cssText = 'display:block;color:#2563eb;font-size:12px;margin-top:3px;text-decoration:none';
-          td3.appendChild(link);
+          link.style.cssText = 'display:inline-block;color:#2563eb;font-size:14px;margin-left:4px;text-decoration:none';
+          td2.querySelector('.col-date-main').appendChild(link);
         }
 
         td4.textContent = r.dia_chi || '';
