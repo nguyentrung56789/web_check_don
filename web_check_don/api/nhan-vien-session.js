@@ -170,13 +170,12 @@ export default async function handler(req,res) {
       return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id,...(fastCheck?{logout_topic:logoutTopic}:{})});
     }
     if (action === 'checkin_image') {
-      const bot = String(body.telegram_bot_id || '').trim();
       const file = String(body.telegram_file_id || '').trim();
-      if (!/^\d{5,20}$/.test(bot) || !/^[A-Za-z0-9_-]{10,512}$/.test(file)) throw statusError(400,'Mã ảnh không hợp lệ');
-      const rows = await db('nv_checkin',{select:'telegram_file_id',telegram_bot_id:eq(bot),telegram_file_id:eq(file),limit:1});
+      if (!/^[A-Za-z0-9_-]{10,512}$/.test(file)) throw statusError(400,'Mã ảnh không hợp lệ');
+      const rows = await db('nv_checkin',{select:'bot_token',telegram_file_id:eq(file),limit:1});
       if (!rows.length) throw statusError(404,'Không tìm thấy ảnh check-in');
-      const token = process.env['TELEGRAM_BOT_'+bot+'_TOKEN'];
-      if (!token) throw statusError(503,'Chưa cấu hình token bot Telegram');
+      const token = String(rows[0].bot_token || '').trim();
+      if (!/^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(token)) throw statusError(503,'Bot token không hợp lệ');
       const meta = await fetch('https://api.telegram.org/bot'+token+'/getFile?file_id='+encodeURIComponent(file),{signal:AbortSignal.timeout(10000)});
       const j = await meta.json();
       if (!j.ok || !/^photos\/[A-Za-z0-9_.-]+$/.test(j.result?.file_path || '')) throw statusError(502,'Không lấy được ảnh Telegram');
