@@ -2,6 +2,7 @@
     const CFG_CACHE_KEY    = 'nv_checkin_cfg_v5';
     const FILTER_CACHE_KEY = 'nv_checkin_filters_v2';
     const ROW_CACHE_KEY    = 'nv_checkin_last_rows';
+    try { localStorage.removeItem(ROW_CACHE_KEY); } catch (_) {}
 
     const PAGE_SIZE = 100;
 
@@ -447,7 +448,7 @@
       try{
         let q = sb
           .from('nv_checkin')
-          .select('*', { count:'exact' })
+          .select('ma_nv,ten_nv,ngay,ten_kh,ma_kh,lat,lng,dia_chi,telegram_file_id', { count:'exact' })
           .order('ngay', { ascending:false })
           .range(fromIndex, toIndex);
 
@@ -551,7 +552,7 @@
           td2.querySelector('.col-date-main').appendChild(link);
         }
 
-        if (String(r.telegram_bot_id ?? '').trim() && String(r.telegram_file_id ?? '').trim()) {
+        if (String(r.telegram_file_id ?? '').trim()) {
           const b = document.createElement('button');
           b.type = 'button'; b.title = 'Xem ảnh check-in'; b.setAttribute('aria-label',b.title);
           b.style.cssText = 'display:block;border:0;background:none;color:#0965b5;font-size:12px;padding:0;margin-top:3px;cursor:pointer;text-decoration:underline';
@@ -566,7 +567,7 @@
             d.append(close,msg,img); document.body.append(d);
             close.onclick=()=>d.close(); d.addEventListener('close',()=>{controller.abort();if(url)URL.revokeObjectURL(url);d.remove();},{once:true}); d.showModal();
             try {
-              const response=await fetch('/api/nhan-vien-session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'checkin_image',telegram_bot_id:String(r.telegram_bot_id),telegram_file_id:String(r.telegram_file_id)}),signal:controller.signal});
+              const response=await fetch('/api/nhan-vien-session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'checkin_image',telegram_file_id:String(r.telegram_file_id)}),signal:controller.signal});
               if(!response.ok){const j=await response.json().catch(()=>({}));throw Error(j.error||'Không tải được ảnh');}
               const blob=await response.blob(); if(!d.open)return;
               url=URL.createObjectURL(blob); img.onload=()=>{msg.hidden=true;img.hidden=false;};img.onerror=()=>{msg.textContent='Không hiển thị được ảnh';};img.src=url;
