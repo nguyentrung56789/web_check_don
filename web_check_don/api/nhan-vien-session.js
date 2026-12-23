@@ -169,6 +169,24 @@ export default async function handler(req,res) {
       const logoutTopic=fastCheck?'nv-logout:'+digest('logout:'+digest(tokenFrom(req))):undefined;
       return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id,...(fastCheck?{logout_topic:logoutTopic}:{})});
     }
+    if (action === 'checkin_image') {
+      const bot = String(body.telegram_bot_id || '').trim();
+      const file = String(body.telegram_file_id || '').trim();
+      if (!/^\d{5,20}$/.test(bot) || !/^[A-Za-z0-9_-]{10,512}$/.test(file)) throw statusError(400,'Mã ảnh không hợp lệ');
+      const rows = await db('nv_checkin',{select:'telegram_file_id',telegram_bot_id:eq(bot),telegram_file_id:eq(file),limit:1});
+      if (!rows.length) throw statusError(404,'Không tìm thấy ảnh check-in');
+      const token = process.env['TELEGRAM_BOT_'+bot+'_TOKEN'];
+      if (!token) throw statusError(503,'Chưa cấu hình token bot Telegram');
+      const meta = await fetch('https://api.telegram.org/bot'+token+'/getFile?file_id='+encodeURIComponent(file),{signal:AbortSignal.timeout(10000)});
+      const j = await meta.json();
+      if (!j.ok || !/^photos\/[A-Za-z0-9_.-]+$/.test(j.result?.file_path || '')) throw statusError(502,'Không lấy được ảnh Telegram');
+      const image = await fetch('https://api.telegram.org/file/bot'+token+'/'+j.result.file_path,{signal:AbortSignal.timeout(15000)});
+      if (!image.ok) throw statusError(502,'Không tải được ảnh Telegram');
+      res.setHeader('Content-Type','image/jpeg');
+      res.setHeader('Content-Disposition','inline');
+      res.setHeader('Cache-Control','private, no-store');
+      return res.status(200).send(Buffer.from(await image.arrayBuffer()));
+    }
     if (action === 'gps') {
       const {lat,lng,accuracy} = body;
       if (![lat,lng,accuracy].every(Number.isFinite) || Math.abs(lat)>90 || Math.abs(lng)>180 || accuracy<0) throw statusError(400,'Vị trí không hợp lệ');
