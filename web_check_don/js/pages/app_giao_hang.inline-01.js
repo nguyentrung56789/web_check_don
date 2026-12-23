@@ -940,6 +940,14 @@ async function saveHistoryPending(ma, row, nv){
   }
   throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
+function notifyDeliveryWebhook(ma,next,nv,timestamp){
+  void Promise.resolve().then(()=>fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp}),
+    keepalive:true
+  })).then(response=>{if(!response.ok)console.warn('Webhook giao hàng HTTP',response.status);})
+    .catch(error=>console.warn('Webhook giao hàng:',error));
+}
 async function updateAndLog(ma,row,next,nv,extra={}){
   if(!statusCatalog.has(next))throw new Error('Thiếu mã trạng thái '+next+' trong danh mục');
   const cur=row.id_trang_thai;
@@ -948,7 +956,7 @@ async function updateAndLog(ma,row,next,nv,extra={}){
   const changed=await sbPatch(TABLE_DON,filter,{...extra,id_trang_thai:next});
   if(changed.length!==1)throw new Error('Đơn đã thay đổi trên thiết bị khác hoặc không có quyền cập nhật.');
   rememberPending(ma,{next,nv,timestamp});
-  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);}
+  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);notifyDeliveryWebhook(ma,next,nv,timestamp);}
   catch(e){throw new Error('Đã cập nhật mã '+next+' nhưng chưa xác nhận lưu lịch sử giao_hang: '+(e.message||e));}
 }
 let savingDelivery=false;
@@ -1084,6 +1092,7 @@ async function doSaveByMode(codeScanned){
         if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
         clearPending(ma);
       }
+      notifyDeliveryWebhook(ma,'21',idNv,timestamp);
       renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('LƯU THÀNH CÔNG — ĐÃ ĐÓNG HÀNG','ok');savedAt=Date.now();playScanBeep('packed');vibrate([80,60,80]);markPacked(code);
     }
   }catch(e){playScanBeep('error');setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
