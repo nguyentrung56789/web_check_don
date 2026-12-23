@@ -1506,7 +1506,7 @@ function orderSearchPattern(value){
 }
 function buildOrdersParams(scope,status,offset,limit,selected,search=''){
   if(!scope)throw new Error('Chưa xác định quyền người quét.');
-  const params={order:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:`(${NON_COD_FILTER})`};
+  const params={order:status==='17'?`ngay_trang_thai.desc.nullslast,id.desc`:`${ORDERS_DATE_COL}.desc.nullslast,id.desc`,limit,offset,or:`(${NON_COD_FILTER})`};
   if(status && !Object.prototype.hasOwnProperty.call(SHORT_ORDER_STATUS,status))throw new Error('Trạng thái lọc không hợp lệ.');
   if(status)params.id_trang_thai=`eq.${status}`;
   const scanner=scope.admin?safeTrim(selected):scope.ownId;
