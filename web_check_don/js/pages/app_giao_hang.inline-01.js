@@ -941,6 +941,7 @@ async function saveHistoryPending(ma, row, nv){
   throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
 function notifyDeliveryWebhook(ma,next,nv,timestamp){
+  if(String(next)!=='18')return;
   void Promise.resolve().then(async()=>{
     const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null};
     try{
@@ -1102,7 +1103,6 @@ async function doSaveByMode(codeScanned){
         if(!verified.length)throw new Error('Đã cập nhật ID 21 nhưng chưa đọc được lịch sử đóng hàng');
         clearPending(ma);
       }
-      notifyDeliveryWebhook(ma,'21',idNv,timestamp);
       renderStatus(statusName('21'));setInfo('ok','✔ '+statusName('21'));showSlide('LƯU THÀNH CÔNG — ĐÃ ĐÓNG HÀNG','ok');savedAt=Date.now();playScanBeep('packed');vibrate([80,60,80]);markPacked(code);
     }
   }catch(e){playScanBeep('error');setInfo('err','Lỗi cập nhật: '+(e.message||e));showSlide(e.message||String(e),'err',5500);vibrate([60,40,60]);}
