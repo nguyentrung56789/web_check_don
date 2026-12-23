@@ -537,6 +537,19 @@
 
         const tenKh = r.ten_kh || r.ma_kh || '';
         td3.textContent = tenKh;
+        const lat = Number(r.lat), lng = Number(r.lng);
+        if (String(r.lat ?? '').trim() && String(r.lng ?? '').trim() &&
+            Number.isFinite(lat) && Number.isFinite(lng) &&
+            Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          const link = document.createElement('a');
+          link.href = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(lat + ',' + lng);
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.textContent = '📍 Vị trí';
+          link.title = 'Xem vị trí lượt check-in';
+          link.style.cssText = 'display:block;color:#2563eb;font-size:12px;margin-top:3px;text-decoration:none';
+          td3.appendChild(link);
+        }
 
         td4.textContent = r.dia_chi || '';
         td4.className = 'col-diachi';
