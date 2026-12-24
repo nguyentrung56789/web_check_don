@@ -940,21 +940,37 @@ async function saveHistoryPending(ma, row, nv){
   }
   throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
-const pendingDeliveryPhotos = new Map();
-window.addEventListener('message', event => {
-  if(event.origin !== location.origin || event.source !== document.getElementById('ciFrame')?.contentWindow) return;
-  const data = event.data;
-  if(data?.type !== 'CHECKIN_GIAO_HANG_THANH_CONG' || typeof data.image_b64 !== 'string' || !data.image_b64) return;
-  const ma = String(data.ma_hd || '').trim();
-  const pending = pendingDeliveryPhotos.get(ma);
-  if(!pending) return;
-  pendingDeliveryPhotos.delete(ma);
-  notifyDeliveryWebhook(ma,pending.next,pending.nv,pending.timestamp,data.image_b64);
-});
-function notifyDeliveryWebhook(ma,next,nv,timestamp,image_b64){
+function captureDeliveryPhoto(){
+  try{
+    if(!video || video.readyState<2 || !video.videoWidth || !video.videoHeight || !video.srcObject?.getVideoTracks().some(t=>t.readyState==='live'))return null;
+    const canvas=document.createElement('canvas');
+    const scale=Math.min(1,1280/Math.max(video.videoWidth,video.videoHeight));
+    canvas.width=Math.max(1,Math.round(video.videoWidth*scale));
+    canvas.height=Math.max(1,Math.round(video.videoHeight*scale));
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return null;
+    ctx.drawImage(video,0,0,canvas.width,canvas.height);
+    return canvas;
+  }catch(error){console.warn('Delivery photo capture:',error);return null;}
+}
+async function encodeDeliveryPhoto(canvas){
+  if(!canvas)return null;
+  try{
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',0.85));
+    if(!blob)return canvas.toDataURL('image/jpeg',0.85).split(',')[1]||null;
+    return await new Promise((resolve,reject)=>{
+      const reader=new FileReader();
+      reader.onload=()=>resolve(String(reader.result).split(',')[1]||null);
+      reader.onerror=reject;
+      reader.readAsDataURL(blob);
+    });
+  }catch(error){console.warn('Delivery photo encode:',error);return null;}
+}
+function notifyDeliveryWebhook(ma,next,nv,timestamp,photoCanvas){
   if(String(next)!=='18')return;
   void Promise.resolve().then(async()=>{
-    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null,image_b64};
+    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null,image_b64:null};
+    const photoPromise=encodeDeliveryPhoto(photoCanvas);
     try{
       const rows=await sbSelect(TABLE_DON,{ma_hd:'eq.'+ma,limit:1},'ma_kh,ten_kh,dia_chi,dien_thoai');
       const row=rows[0]||{};
@@ -966,6 +982,7 @@ function notifyDeliveryWebhook(ma,next,nv,timestamp,image_b64){
         ]);
       }
     }catch(error){console.warn('Webhook customer lookup:',error);}
+    payload.image_b64=await photoPromise;
     const response=await fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!response.ok)console.warn('Webhook giao hàng HTTP',response.status);
   }).catch(error=>console.warn('Webhook giao hàng:',error));
@@ -975,10 +992,11 @@ async function updateAndLog(ma,row,next,nv,extra={}){
   const cur=row.id_trang_thai;
   const filter={id:`eq.${row.id}`,id_trang_thai:cur===null?'is.null':`eq.${cur}`};
   const timestamp=nowVN_ISO();
+  const photoCanvas=String(next)==='18'?captureDeliveryPhoto():null;
   const changed=await sbPatch(TABLE_DON,filter,{...extra,id_trang_thai:next});
   if(changed.length!==1)throw new Error('Đơn đã thay đổi trên thiết bị khác hoặc không có quyền cập nhật.');
   rememberPending(ma,{next,nv,timestamp});
-  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);if(String(next)==='18')pendingDeliveryPhotos.set(String(ma).trim(),{next,nv,timestamp});}
+  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);notifyDeliveryWebhook(ma,next,nv,timestamp,photoCanvas);}
   catch(e){throw new Error('Đã cập nhật mã '+next+' nhưng chưa xác nhận lưu lịch sử giao_hang: '+(e.message||e));}
 }
 let savingDelivery=false;
