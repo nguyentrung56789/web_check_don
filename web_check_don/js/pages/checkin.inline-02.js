@@ -3873,11 +3873,7 @@ async function sendSelectedCustomerWithImage(customer){
     }catch{}
 
 
-    setTimeout(
-      () => {
-
-        try{
-
+    try{
           if(
             window.parent &&
             window.parent !== window
@@ -3912,12 +3908,17 @@ async function sendSelectedCustomerWithImage(customer){
                 loaivitri:
                   'vitricosan'
               },
-              '*'
+              location.origin
             );
 
           }
 
 
+    }catch(error){console.warn('Delivery photo message:',error);}
+
+    setTimeout(
+      () => {
+        try{
           if(
             history.length >
             1
@@ -4157,11 +4158,7 @@ async function sendImageWithGPSNow(){
     }catch{}
 
 
-    setTimeout(
-      () => {
-
-        try{
-
+    try{
           if(
             window.parent &&
             window.parent !== window
@@ -4196,12 +4193,17 @@ async function sendImageWithGPSNow(){
                 loaivitri:
                   'guitructiep'
               },
-              '*'
+              location.origin
             );
 
           }
 
 
+    }catch(error){console.warn('Delivery photo message:',error);}
+
+    setTimeout(
+      () => {
+        try{
           if(
             history.length >
             1
