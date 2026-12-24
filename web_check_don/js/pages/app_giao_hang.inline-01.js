@@ -940,10 +940,21 @@ async function saveHistoryPending(ma, row, nv){
   }
   throw new Error('Chưa có lịch sử giao_hang tương ứng trạng thái hiện tại của hóa đơn '+ma+'.');
 }
-function notifyDeliveryWebhook(ma,next,nv,timestamp){
+const pendingDeliveryPhotos = new Map();
+window.addEventListener('message', event => {
+  if(event.origin !== location.origin || event.source !== document.getElementById('ciFrame')?.contentWindow) return;
+  const data = event.data;
+  if(data?.type !== 'CHECKIN_GIAO_HANG_THANH_CONG' || typeof data.image_b64 !== 'string' || !data.image_b64) return;
+  const ma = String(data.ma_hd || '').trim();
+  const pending = pendingDeliveryPhotos.get(ma);
+  if(!pending) return;
+  pendingDeliveryPhotos.delete(ma);
+  notifyDeliveryWebhook(ma,pending.next,pending.nv,pending.timestamp,data.image_b64);
+});
+function notifyDeliveryWebhook(ma,next,nv,timestamp,image_b64){
   if(String(next)!=='18')return;
   void Promise.resolve().then(async()=>{
-    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null};
+    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null,image_b64};
     try{
       const rows=await sbSelect(TABLE_DON,{ma_hd:'eq.'+ma,limit:1},'ma_kh,ten_kh,dia_chi,dien_thoai');
       const row=rows[0]||{};
@@ -955,7 +966,7 @@ function notifyDeliveryWebhook(ma,next,nv,timestamp){
         ]);
       }
     }catch(error){console.warn('Webhook customer lookup:',error);}
-    const response=await fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),keepalive:true});
+    const response=await fetch('https://n8n.clawbot.io.vn/webhook/hoadon',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     if(!response.ok)console.warn('Webhook giao hàng HTTP',response.status);
   }).catch(error=>console.warn('Webhook giao hàng:',error));
 }
@@ -967,7 +978,7 @@ async function updateAndLog(ma,row,next,nv,extra={}){
   const changed=await sbPatch(TABLE_DON,filter,{...extra,id_trang_thai:next});
   if(changed.length!==1)throw new Error('Đơn đã thay đổi trên thiết bị khác hoặc không có quyền cập nhật.');
   rememberPending(ma,{next,nv,timestamp});
-  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);notifyDeliveryWebhook(ma,next,nv,timestamp);}
+  try{await insertHistory(ma,next,nv,timestamp);clearPending(ma);if(String(next)==='18')pendingDeliveryPhotos.set(String(ma).trim(),{next,nv,timestamp});}
   catch(e){throw new Error('Đã cập nhật mã '+next+' nhưng chưa xác nhận lưu lịch sử giao_hang: '+(e.message||e));}
 }
 let savingDelivery=false;
