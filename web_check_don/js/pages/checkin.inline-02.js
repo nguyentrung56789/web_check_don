@@ -3894,6 +3894,9 @@ async function sendSelectedCustomerWithImage(customer){
                 ma_hd:
                   payload.ma_hd,
 
+                image_b64:
+                  payload.image_b64,
+
                 lat:
                   payload.lat,
 
@@ -4174,6 +4177,9 @@ async function sendImageWithGPSNow(){
 
                 ma_hd:
                   payload.ma_hd,
+
+                image_b64:
+                  payload.image_b64,
 
                 lat:
                   payload.lat,
