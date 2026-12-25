@@ -159,7 +159,7 @@ export default async function handler(req,res) {
     }
     const adminRead=action==='list'||action==='counts';
     const fastCheck=action==='check_fast';
-    const { session,nv,roleName } = adminRead||fastCheck||action==='delivery_image'||action==='checkin_image'?await currentJoinedRead(req,adminRead):await current(req);
+    const { session,nv,roleName } = adminRead||fastCheck?await currentJoinedRead(req,adminRead):await current(req);
     if (action === 'check'||fastCheck) {
       if (Date.now()-new Date(session.hoat_dong_cuoi_luc).getTime() >= 55000) {
         const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
@@ -190,10 +190,10 @@ export default async function handler(req,res) {
       if (!rows.length) throw statusError(404,'Không tìm thấy ảnh check-in');
       const token = String(rows[0].bot_token || '').trim();
       if (!/^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(token)) throw statusError(503,'Bot token không hợp lệ');
-      const meta = await fetch('https://api.telegram.org/bot'+token+'/getFile?file_id='+encodeURIComponent(file),{signal:AbortSignal.timeout(10000)});
+      const meta = await fetch('https://api.telegram.org/bot'+token+'/getFile?file_id='+encodeURIComponent(file),{signal:AbortSignal.timeout(10000)}).catch(()=>{throw statusError(502,'Không kết nối được Telegram để lấy đường dẫn ảnh.');});
       const j = await meta.json();
       if (!j.ok || !/^photos\/[A-Za-z0-9_.-]+$/.test(j.result?.file_path || '')) throw statusError(502,'Không lấy được ảnh Telegram');
-      const image = await fetch('https://api.telegram.org/file/bot'+token+'/'+j.result.file_path,{signal:AbortSignal.timeout(15000)});
+      const image = await fetch('https://api.telegram.org/file/bot'+token+'/'+j.result.file_path,{signal:AbortSignal.timeout(15000)}).catch(()=>{throw statusError(502,'Telegram tải ảnh quá lâu. Vui lòng thử lại.');});
       if (!image.ok) throw statusError(502,'Không tải được ảnh Telegram');
       res.setHeader('Content-Type','image/jpeg');
       res.setHeader('Content-Disposition','inline');
