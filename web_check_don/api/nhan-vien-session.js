@@ -159,7 +159,7 @@ export default async function handler(req,res) {
     }
     const adminRead=action==='list'||action==='counts';
     const fastCheck=action==='check_fast';
-    const { session,nv,roleName } = adminRead||fastCheck?await currentJoinedRead(req,adminRead):await current(req);
+    const { session,nv,roleName } = adminRead||fastCheck||action==='delivery_image'||action==='checkin_image'?await currentJoinedRead(req,adminRead):await current(req);
     if (action === 'check'||fastCheck) {
       if (Date.now()-new Date(session.hoat_dong_cuoi_luc).getTime() >= 55000) {
         const rows = await db(T,{id:eq(session.id),dang_xuat_luc:'is.null',het_han_luc:'gt.'+now()},'PATCH',{hoat_dong_cuoi_luc:now()});
