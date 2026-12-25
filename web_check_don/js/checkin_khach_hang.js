@@ -456,7 +456,7 @@ async function getSupabaseLib(){
       const hint = $('#modalHint');
       if (hint) hint.textContent = 'Đang lấy địa chỉ theo tọa độ ảnh chụp...';
 
-      getAddressFromLatLng().then(info => {
+      if (!$('#f_phuong_xa').value.trim() && !$('#f_thanh_pho').value.trim()) getAddressFromLatLng().then(info => {
         if (CURRENT?.mode !== 'add') return;
 
         if (!info){
