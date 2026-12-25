@@ -146,7 +146,7 @@ async function getSupabaseLib(){
         `&lon=${encodeURIComponent(coords.lng)}` +
         '&accept-language=vi';
 
-      const res = await fetch(url, { cache:'no-store' });
+      const res = await fetch(url, { cache:'no-store', signal:AbortSignal.timeout(10000) });
       if (!res.ok) return null;
 
       const data = await res.json();
@@ -162,17 +162,16 @@ async function getSupabaseLib(){
         parts[0] ||
         '';
 
+      const isWard = x => /^(phường|xã|đặc khu|thị trấn)\s+/i.test(String(x || '').trim());
       const phuong_xa =
-        a.city ||
-        parts.find(x => /^Phường\s+/i.test(x)) ||
-        '';
+        parts.find(isWard) ||
+        [a.suburb,a.city_district,a.town,a.village,a.municipality,a.city,a.county].find(isWard) ||
+        a.suburb || a.village || '';
 
       const thanh_pho =
-        a.state ||
-        a.province ||
-        parts.find(x =>
-          /Hải Phòng|Hà Nội|Đà Nẵng|Hồ Chí Minh|Cần Thơ/i.test(x)
-        ) ||
+        a.state || a.province ||
+        parts.find(x => /^(thành phố|tỉnh)\s+/i.test(x) && !isWard(x)) ||
+        [a.city,a.municipality].find(x => x && !isWard(x) && x !== phuong_xa) ||
         '';
 
       return {
@@ -471,7 +470,7 @@ async function getSupabaseLib(){
         if (!$('#f_thanh_pho').value)  $('#f_thanh_pho').value  = info.thanh_pho || '';
 
         const hint2 = $('#modalHint');
-        if (hint2) hint2.textContent = 'Đã lấy địa chỉ theo tọa độ ảnh chụp';
+        if (hint2) hint2.textContent = info.phuong_xa && info.thanh_pho ? 'Đã lấy địa chỉ theo tọa độ ảnh chụp' : 'Địa chỉ GPS chưa đầy đủ, vui lòng kiểm tra phường/xã và thành phố';
       });
     }
 
