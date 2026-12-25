@@ -2188,20 +2188,35 @@ async function init(loginUser){
     const title=document.createElement('strong');title.textContent='✓ GIAO HÀNG THÀNH CÔNG';
     const detail=document.createElement('div');detail.textContent=[order.ma_hd,order.ten_kh,order.dia_chi,name?'NV giao: '+name:'',order.tong_tien!=null?Number(order.tong_tien).toLocaleString('vi-VN')+' đ':''].filter(Boolean).join('\n');
     toast.append(close,title,detail);host.append(toast);
-    if('Notification' in window && Notification.permission==='granted'){
-      try{
-        const notification=new Notification('GIAO HÀNG THÀNH CÔNG',{body:detail.textContent,tag:'delivery-'+key});
-        notification.onclick=()=>{window.focus();notification.close();};
-      }catch(error){console.warn('Desktop notification:',error);}
-    }
+    void sendDeliveryDesktopNotification('GIAO HÀNG THÀNH CÔNG',detail.textContent,'delivery-'+key).catch(error=>console.warn('Desktop notification:',error));
     while(host.children.length>4)host.firstElementChild.remove();
     setTimeout(()=>toast.remove(),12000);
   }
 
+  async function sendDeliveryDesktopNotification(title,body,tag){
+    if(!('Notification' in window)||Notification.permission!=='granted')throw Error('Chrome chưa cho phép thông báo.');
+    const options={body,tag};
+    const registration=await navigator.serviceWorker?.getRegistration();
+    if(registration?.active){
+      try{await registration.showNotification(title,options);return;}catch(error){console.warn('Service worker notification:',error);}
+    }
+    const notification=new Notification(title,options);
+    notification.onclick=()=>{window.focus();notification.close();};
+  }
   function enableDeliveryDesktopNotifications(){
-    if(!('Notification' in window)||Notification.permission!=='default')return;
-    const ask=()=>{if(Notification.permission==='default')Notification.requestPermission().catch(()=>{});};
-    document.addEventListener('click',ask,{once:true});
+    const bell=document.getElementById('notifyBell');
+    if(!bell||document.getElementById('testDesktopNotify'))return;
+    const btn=document.createElement('button');btn.id='testDesktopNotify';btn.type='button';btn.textContent='🔔 Test Win';btn.title='Thử thông báo Windows';
+    bell.insertAdjacentElement('afterend',btn);
+    btn.onclick=async()=>{
+      try{
+        if(!('Notification' in window))throw Error('Trình duyệt không hỗ trợ thông báo.');
+        if(Notification.permission==='default')await Notification.requestPermission();
+        if(Notification.permission!=='granted')throw Error('Chrome đang chặn thông báo. Mở cài đặt quyền của trang và chọn Cho phép.');
+        await sendDeliveryDesktopNotification('THỬ THÔNG BÁO WINDOWS','Mỹ phẩm Ngọc Châu – kiểm tra thông báo giao hàng','delivery-test');
+        alert('Đã gửi yêu cầu thông báo. Nếu không thấy, kiểm tra cài đặt thông báo Windows và chế độ Không làm phiền.');
+      }catch(error){alert(error.message);}
+    };
   }
   enableDeliveryDesktopNotifications();
 
