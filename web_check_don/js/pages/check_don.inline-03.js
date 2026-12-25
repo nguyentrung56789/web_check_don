@@ -2119,12 +2119,44 @@ async function init(loginUser){
     el.style.color = status === 'SUBSCRIBED' ? '#15803d' : '#b45309';
   }
 
+  const deliveryToastSeen = new Set();
+  async function showDeliverySuccessToast(payload){
+    const row=payload.new;
+    if(payload.table!=='giao_hang'||payload.eventType!=='INSERT'||String(row?.id_trang_thai)!=='18'||!row.ma_hd)return;
+    const key=String(row.id??(row.ma_hd+'|'+row.ngay_trang_thai));
+    if(deliveryToastSeen.has(key))return;
+    deliveryToastSeen.add(key);
+    if(deliveryToastSeen.size>500)deliveryToastSeen.delete(deliveryToastSeen.values().next().value);
+    const {data:order,error}=await restrictStaff(supa.from(TABLE).select('ma_hd,ten_kh,dia_chi,tong_tien')).eq('ma_hd',row.ma_hd).limit(1).maybeSingle();
+    if(error||!order)return;
+    let name='';
+    if(row.id_nhan_vien){
+      const result=await supa.from('kv_nhan_vien').select('ten_nv').eq('id_nv',row.id_nhan_vien).limit(1).maybeSingle();
+      name=result.data?.ten_nv||'';
+    }
+    let host=document.getElementById('deliverySuccessToasts');
+    if(!host){
+      host=document.createElement('div');host.id='deliverySuccessToasts';
+      host.style.cssText='position:fixed;right:16px;bottom:16px;z-index:2147483647;display:flex;flex-direction:column;gap:8px;width:min(360px,calc(100vw - 32px));pointer-events:none';
+      document.body.append(host);
+    }
+    const toast=document.createElement('div');toast.setAttribute('role','status');
+    toast.style.cssText='pointer-events:auto;background:#064e3b;color:#fff;border:1px solid #34d399;border-radius:12px;padding:14px;box-shadow:0 8px 24px #0006;font-size:14px;line-height:1.5;white-space:pre-line;overflow-wrap:anywhere';
+    const close=document.createElement('button');close.textContent='×';close.setAttribute('aria-label','Đóng');close.style.cssText='float:right;background:transparent;color:white;border:0;font-size:20px;cursor:pointer';close.onclick=()=>toast.remove();
+    const title=document.createElement('strong');title.textContent='✓ GIAO HÀNG THÀNH CÔNG';
+    const detail=document.createElement('div');detail.textContent=[order.ma_hd,order.ten_kh,order.dia_chi,name?'NV giao: '+name:'',order.tong_tien!=null?Number(order.tong_tien).toLocaleString('vi-VN')+' đ':''].filter(Boolean).join('\n');
+    toast.append(close,title,detail);host.append(toast);
+    while(host.children.length>4)host.firstElementChild.remove();
+    setTimeout(()=>toast.remove(),12000);
+  }
+
   function setupRealtime(){
     if (!supa || stopped || window.__DON_HANG_RT_CH__) return;
     const eventNames = {INSERT:'Thêm mới', UPDATE:'Cập nhật', DELETE:'Xóa'};
     function onChange(payload){
       const type = payload.eventType;
       if (!eventNames[type] || !STAFF_PERMISSION_READY) return;
+      void showDeliverySuccessToast(payload).catch(error=>console.warn('Delivery toast:',error));
       if(!STAFF_CAN_MANAGE_ORDERS && (payload.table!==TABLE || type==='DELETE' || String(payload.new?.id_nv ?? '').trim()!==STAFF_OWN_ID)){
         scheduleRefresh(); return;
       }
