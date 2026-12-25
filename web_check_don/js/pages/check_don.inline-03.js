@@ -2188,9 +2188,22 @@ async function init(loginUser){
     const title=document.createElement('strong');title.textContent='✓ GIAO HÀNG THÀNH CÔNG';
     const detail=document.createElement('div');detail.textContent=[order.ma_hd,order.ten_kh,order.dia_chi,name?'NV giao: '+name:'',order.tong_tien!=null?Number(order.tong_tien).toLocaleString('vi-VN')+' đ':''].filter(Boolean).join('\n');
     toast.append(close,title,detail);host.append(toast);
+    if('Notification' in window && Notification.permission==='granted'){
+      try{
+        const notification=new Notification('GIAO HÀNG THÀNH CÔNG',{body:detail.textContent,tag:'delivery-'+key});
+        notification.onclick=()=>{window.focus();notification.close();};
+      }catch(error){console.warn('Desktop notification:',error);}
+    }
     while(host.children.length>4)host.firstElementChild.remove();
     setTimeout(()=>toast.remove(),12000);
   }
+
+  function enableDeliveryDesktopNotifications(){
+    if(!('Notification' in window)||Notification.permission!=='default')return;
+    const ask=()=>{if(Notification.permission==='default')Notification.requestPermission().catch(()=>{});};
+    document.addEventListener('click',ask,{once:true});
+  }
+  enableDeliveryDesktopNotifications();
 
   function setupRealtime(){
     if (!supa || stopped || window.__DON_HANG_RT_CH__) return;
