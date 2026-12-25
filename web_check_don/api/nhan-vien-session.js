@@ -169,10 +169,24 @@ export default async function handler(req,res) {
       const logoutTopic=fastCheck?'nv-logout:'+digest('logout:'+digest(tokenFrom(req))):undefined;
       return res.status(200).json({user:fastCheck?userPayloadWithRole(nv,roleName):await userPayload(nv),session_id:session.id,...(fastCheck?{logout_topic:logoutTopic}:{})});
     }
-    if (action === 'checkin_image') {
+    if (action === 'checkin_image' || action === 'delivery_image') {
       const file = String(body.telegram_file_id || '').trim();
       if (!/^[A-Za-z0-9_-]{10,512}$/.test(file)) throw statusError(400,'Mã ảnh không hợp lệ');
-      const rows = await db('nv_checkin',{select:'bot_token',telegram_file_id:eq(file),limit:1});
+      let rows;
+      if(action==='delivery_image'){
+        const ma=String(body.ma_hd||'').trim();
+        if(!ma||ma.length>150)throw statusError(400,'Mã hóa đơn không hợp lệ');
+        const permissions=await db('sql_phan_quyen_nhan_vien',{select:'id_chucnang,duong_dan,duoc_xem,ten_vai_tro',ma_nv:eq(nv.ma_nv),id_chucnang:'in.(admin,checkdon)'});
+        const admin=permissions.filter(p=>p.id_chucnang==='admin'&&p.duong_dan==='main.html');
+        const cashier=permissions.filter(p=>p.id_chucnang==='checkdon'&&p.duong_dan==='kiemtradonhang.html');
+        const all=(admin.length===1&&admin[0].duoc_xem===true)||(cashier.length===1&&cashier[0].duoc_xem===true&&String(cashier[0].ten_vai_tro||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase()==='thu ngan');
+        const query={select:'ma_hd',ma_hd:eq(ma),limit:1};
+        if(!all){if(!nv.id_nv)throw statusError(403,'Không có quyền xem ảnh');query.id_nv=eq(nv.id_nv);}
+        if(!(await db('don_hang',query)).length)throw statusError(403,'Không có quyền xem ảnh');
+        rows=await db('giao_hang',{select:'bot_token',ma_hd:eq(ma),telegram_file_id:eq(file),order:'id.desc',limit:1});
+      }else{
+        rows=await db('nv_checkin',{select:'bot_token',telegram_file_id:eq(file),limit:1});
+      }
       if (!rows.length) throw statusError(404,'Không tìm thấy ảnh check-in');
       const token = String(rows[0].bot_token || '').trim();
       if (!/^\d{5,20}:[A-Za-z0-9_-]{20,}$/.test(token)) throw statusError(503,'Bot token không hợp lệ');
