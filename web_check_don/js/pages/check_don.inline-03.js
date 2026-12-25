@@ -1703,6 +1703,42 @@ function showRefreshSuccess(version){
   document.getElementById('sbMsg')?.classList.add('refresh-success');
   refreshSuccessTimer=setTimeout(clearRefreshSuccess,1000);
 }
+async function hydrateDeliveryPhotos(tb,data,signal,isCurrent){
+  try{
+    const ids=[...new Set(data.map(r=>r.ma_hd).filter(Boolean))];
+    for(let i=0;i<ids.length;i+=50){
+      const {data:rows,error}=await restrictStaff(supa.from(READ_VIEW).select('ma_hd,telegram_file_id')).in('ma_hd',ids.slice(i,i+50)).abortSignal(signal);
+      if(error)throw error;
+      if(!isCurrent())return;
+      for(const r of rows||[]){
+        if(!String(r.telegram_file_id??'').trim())continue;
+        const cell=tb.querySelector('tr[data-ma="'+CSS.escape(r.ma_hd)+'"] [data-cell="ngay_xn"]');
+        if(!cell||cell.querySelector('.delivery-photo-icon'))continue;
+        const b=document.createElement('button');b.type='button';b.className='delivery-photo-icon';b.title='Xem ảnh giao hàng';b.setAttribute('aria-label',b.title);
+        b.style.cssText='border:0;background:none;color:#38bdf8;cursor:pointer;font-size:16px;margin-left:6px;vertical-align:middle';
+        b.textContent='📷';
+        b.onclick=async e=>{
+          e.stopPropagation();
+          const d=document.createElement('dialog');d.style.cssText='max-width:95vw;max-height:92vh;border:0;border-radius:12px;padding:12px';
+          const close=document.createElement('button');close.textContent='✕ Đóng';close.style.cssText='display:block;margin:0 0 8px auto';
+          const msg=document.createElement('div');msg.textContent='Đang tải ảnh...';
+          const img=document.createElement('img');img.hidden=true;img.style.cssText='max-width:85vw;max-height:78vh;object-fit:contain';
+          const controller=new AbortController();let url;
+          d.append(close,msg,img);document.body.append(d);
+          close.onclick=()=>d.close();d.addEventListener('close',()=>{controller.abort();if(url)URL.revokeObjectURL(url);d.remove();},{once:true});d.showModal();
+          try{
+            const response=await fetch('/api/nhan-vien-session',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'delivery_image',ma_hd:r.ma_hd,telegram_file_id:r.telegram_file_id}),signal:controller.signal});
+            if(!response.ok){const j=await response.json().catch(()=>({}));throw Error(j.error||'Không tải được ảnh');}
+            const blob=await response.blob();if(!d.open)return;
+            url=URL.createObjectURL(blob);img.onload=()=>{msg.hidden=true;img.hidden=false;};img.onerror=()=>{msg.textContent='Không hiển thị được ảnh';};img.src=url;
+          }catch(e){if(d.open)msg.textContent=e.message;}
+        };
+        cell.append(b);
+      }
+    }
+  }catch(e){if(!signal.aborted)console.warn('Delivery photo metadata:',e);}
+}
+
 function renderOrderTable(tb,data,rFrom,printedOnly){
   if(!data.length){
     if(tb)tb.innerHTML=`<tr><td colspan="14" class="empty">${printedOnly?'Không có đơn đã in phù hợp.':'Không có đơn chưa quét in phù hợp.'}</td></tr>`;
@@ -1818,6 +1854,7 @@ async function reload({silent=false,reuseHistory=false}={}){
     customerPendingCounts=silent?new Map([...customerPendingCounts].filter(([k])=>visibleKeys.has(k))):new Map();
     customerCountRefreshSeq.clear();
     renderOrderTable(tb,data,rFrom,printedOnly);
+    void hydrateDeliveryPhotos(tb,data,controller.signal,isCurrent);
     setState(true,'sẵn sàng');
     if(!silent)showRefreshSuccess(version);
     if(eligibleRows.length)void hydrateCustomerPendingCounts(eligibleRows,version,controller.signal);
