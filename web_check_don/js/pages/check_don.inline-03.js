@@ -1716,7 +1716,7 @@ async function hydrateDeliveryPhotos(tb,data,signal,isCurrent){
         const cell=tb.querySelector('tr[data-ma="'+CSS.escape(r.ma_hd)+'"] [data-cell="ngay_xn"]');
         if(!cell||cell.querySelector('.delivery-photo-icon'))continue;
         const b=document.createElement('button');b.type='button';b.className='delivery-photo-icon';b.title='Xem ảnh giao hàng';b.setAttribute('aria-label',b.title);
-        b.style.cssText='border:0;background:none;color:#38bdf8;cursor:pointer;font-size:16px;margin-left:6px;vertical-align:middle';
+        b.style.cssText='display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 18px;width:18px!important;min-width:0!important;height:18px!important;min-height:0!important;padding:0!important;margin:0!important;border:0;background:none;color:#38bdf8;cursor:pointer;font-size:13px;line-height:1;vertical-align:middle';
         b.textContent='📷';
         b.onclick=async e=>{
           e.stopPropagation();
@@ -1734,7 +1734,11 @@ async function hydrateDeliveryPhotos(tb,data,signal,isCurrent){
             url=URL.createObjectURL(blob);img.onload=()=>{msg.hidden=true;img.hidden=false;};img.onerror=()=>{msg.textContent='Không hiển thị được ảnh';};img.src=url;
           }catch(e){if(d.open)msg.textContent=e.message;}
         };
-        cell.append(b);
+        const line=document.createElement('span');
+        line.style.cssText='display:inline-flex!important;align-items:center;gap:5px;white-space:nowrap;vertical-align:middle';
+        const date=cell.querySelector('.date-time');
+        if(date){date.style.cssText='display:inline!important;white-space:nowrap;flex:none';line.append(date);}
+        line.append(b);cell.append(line);
       }
     }
   }catch(e){if(!signal.aborted)console.warn('Delivery photo metadata:',e);}
