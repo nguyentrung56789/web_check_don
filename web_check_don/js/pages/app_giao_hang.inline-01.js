@@ -969,7 +969,7 @@ async function encodeDeliveryPhoto(canvas){
 function notifyDeliveryWebhook(ma,next,nv,timestamp,photoCanvas){
   if(String(next)!=='18')return;
   void Promise.resolve().then(async()=>{
-    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null,image_b64:null};
+    const payload={action:'giaohang',ma_hd:ma,id_trang_thai:next,id_nhan_vien:nv,ten_nv:window.APP_LOGIN_USER?.ten_nv??null,ngay_trang_thai:timestamp,ma_kh:null,ten_kh:null,dia_chi:null,dien_thoai:null,lat:null,lng:null,image_b64:null};
     const photoPromise=encodeDeliveryPhoto(photoCanvas);
     try{
       const rows=await sbSelect(TABLE_DON,{ma_hd:'eq.'+ma,limit:1},'ma_kh,ten_kh,dia_chi,dien_thoai');
