@@ -990,7 +990,7 @@ function refreshSelectionUI(){
   filterPacking.setAttribute('aria-pressed',String(packingOnly));
   filterPacking.disabled=selectionBusy;
   const printFilter=selectionEl('btnPrintedFilter');
-  printFilter.value=FILTER_PRINTED?'printed':'unprinted';
+  printFilter.value=FILTER_PRINTED===null?'all':FILTER_PRINTED?'printed':'unprinted';
   printFilter.disabled=selectionBusy;
   selectionEl('btnViewRoute').disabled=selectionBusy||!selectedOrders.size;
   const packingBtn=selectionEl('btnPacking');
@@ -1096,8 +1096,8 @@ function bindViewRouteButton(){
   selectionEl('btnSelectedOnly').addEventListener('click',()=>{selectedOnly=!selectedOnly;resetToPage1();refreshSelectionUI();reload({reuseHistory:true});});
   selectionEl('btnPrintedFilter').addEventListener('change',e=>{
     const value=e.target.value;
-    if(!['printed','unprinted'].includes(value))return;
-    const printed=value==='printed';
+    if(!['printed','unprinted','all'].includes(value))return;
+    const printed=value==='all'?null:value==='printed';
     if(FILTER_PRINTED===printed)return;
     FILTER_PRINTED=printed;resetToPage1();refreshSelectionUI();reload({reuseHistory:true});
   });
@@ -1458,9 +1458,10 @@ function historyUrlLength(history){
   return [...history].reduce((n,id)=>n+encodeURIComponent(JSON.stringify(id)).length+3,0);
 }
 function matchesPrintFilter(row,history,printedOnly){
-  return history.has(String(row.ma_hd??''))===printedOnly;
+  return printedOnly===null||history.has(String(row.ma_hd??''))===printedOnly;
 }
 function applyPrintedHistoryFilter(query,history,printedOnly){
+  if(printedOnly===null)return query;
   const ids=[...history].map(id=>JSON.stringify(id)).join(',');
   if(!ids) return query; // trường hợp đã in + rỗng được xử lý trước khi gọi.
   // Dùng or riêng để giữ các bộ lọc khác; các nhóm or được AND với nhau.
@@ -1615,7 +1616,7 @@ async function fetchOrderPageFast(searchText,mode,printedOnly,range,signal){
   const deliveredCol=scoped?'dh_delivered_seller':'dh_delivered_any';
   return await fetchCountedPage(head=>{
     let q=applyListFilters(supa.from(FAST_READ_VIEW).select(head?'id':VIEW_COLS,{count:'exact',head}),searchText);
-    q=q.eq(printCol,printedOnly);
+    if(printedOnly!==null)q=q.eq(printCol,printedOnly);
     if(mode==='delivery_pending')q=q.not('id_trang_thai','in','(3,18)').eq(deliveredCol,false);
     if(mode==='delivery_success')q=q.or(`id_trang_thai.in.(3,18),${deliveredCol}.eq.true`);
     return q;
@@ -1625,7 +1626,7 @@ async function fetchOrderPageFast(searchText,mode,printedOnly,range,signal){
 // chỉ join view đầy đủ cho các ID của trang; bỏ qua đường nhanh này nếu lọc NV quét
 // hoặc nhóm giao thành công (các trường này phụ thuộc lịch sử/view).
 async function fetchUnprintedPageLight(searchText,mode,printedOnly,range,signal,reuseHistory){
-  if(printedOnly||FILTER_NV_QUET!==''||isDeliveryFilter(mode))return null;
+  if(printedOnly!==false||FILTER_NV_QUET!==''||isDeliveryFilter(mode))return null;
   const printed=await getOrderHistory('printed',signal,reuseHistory);
   if(signal.aborted||historyUrlLength(printed)>4000)return null;
   const page=await fetchCountedPage(head=>{
@@ -1741,7 +1742,7 @@ async function hydrateDeliveryPhotos(tb,data,signal,isCurrent){
 
 function renderOrderTable(tb,data,rFrom,printedOnly){
   if(!data.length){
-    if(tb)tb.innerHTML=`<tr><td colspan="14" class="empty">${printedOnly?'Không có đơn đã in phù hợp.':'Không có đơn chưa quét in phù hợp.'}</td></tr>`;
+    if(tb)tb.innerHTML=`<tr><td colspan="14" class="empty">${printedOnly===null?'Không có đơn phù hợp.':printedOnly?'Không có đơn đã in phù hợp.':'Không có đơn chưa quét in phù hợp.'}</td></tr>`;
     refreshSelectionUI();return;
   }
   if (tb) tb.innerHTML = data.map((r,index)=>{
@@ -1834,7 +1835,7 @@ async function reload({silent=false,reuseHistory=false}={}){
     }
     if(!res){
       const [printed,delivered]=await Promise.all([
-        getOrderHistory('printed',controller.signal,reuseHistory),
+        printedOnly===null?Promise.resolve(new Set()):getOrderHistory('printed',controller.signal,reuseHistory),
         isDeliveryFilter(mode)?getOrderHistory('delivered',controller.signal,reuseHistory):Promise.resolve(new Set())
       ]);
       if(!isCurrent())return;
