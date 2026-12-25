@@ -575,6 +575,19 @@ function bindItemsUI(){
     const inp=tr.querySelector('.kiem-input');
     bumpInputValue(inp, 1);
 
+    // Hiện và cuộn tới đúng sản phẩm vừa quét, kể cả khi đang lọc tên hàng.
+    if(tr.style.display==='none'){
+      search.value='';
+      search.dispatchEvent(new Event('input'));
+    }
+    tr.scrollIntoView({behavior:'instant',block:'center',inline:'nearest'});
+    tr.getAnimations().filter(a=>a.id==='scan-highlight').forEach(a=>a.cancel());
+    const highlight=tr.animate([
+      {outline:'2px solid #38bdf8',outlineOffset:'-2px',backgroundColor:'rgba(56,189,248,.25)'},
+      {outline:'2px solid transparent',outlineOffset:'-2px',backgroundColor:'transparent'}
+    ],{duration:1600,easing:'ease-out'});
+    highlight.id='scan-highlight';
+
     scan.value='';
 
     requestAnimationFrame(()=>{
