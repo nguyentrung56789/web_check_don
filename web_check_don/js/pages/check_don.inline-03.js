@@ -1299,8 +1299,8 @@ async function loadCustomerPendingCounts(rows,signal){
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-      let q=supa.from(READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
-        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
+      let q=supa.from(READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai:id_trang_thai_don_hang')
+        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       if(signal)q=q.abortSignal(signal);
       const {data,error}=await q;
