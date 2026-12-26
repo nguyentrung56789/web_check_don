@@ -27,9 +27,9 @@
     const unique=new Map();
     for(let offset=0;;offset+=500){
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
-      const q=restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ngay,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai:id_trang_thai_don_hang'))
+      const q=restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ngay,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai,id_trang_thai_don_hang'))
         .eq('ma_kh',maKh)
-        .or('and(or('+NON_COD_FILTER+'),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)))')
+        .or('and(or('+NON_COD_FILTER+'),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))')
         .order('ma_hd',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499).abortSignal(signal);
       const {data,error}=await q;
       if(error)throw error;

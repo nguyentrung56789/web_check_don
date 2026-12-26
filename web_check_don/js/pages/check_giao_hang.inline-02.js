@@ -179,8 +179,9 @@ async function sbPatch(table,filterObj,bodyObj){
 const NON_COD_FILTER='ma_vd.is.null,ma_vd.eq.""';
 const isNonCodOrder=row=>row?.ma_vd===null||row?.ma_vd==='';
 const isDeliveredOrder=row=>['3','18'].includes(safeTrim(row?.id_trang_thai));
-const showPendingCount=(row,count)=>isNonCodOrder(row)&&!isDeliveredOrder(row)&&count>1;
-// Chỉ đếm đơn chưa giao: trạng thái NULL hoặc khác 3,18.
+const isPendingNonCodOrder=row=>isNonCodOrder(row)&&!isDeliveredOrder(row)&&!['3','18'].includes(safeTrim(row?.id_trang_thai_don_hang));
+const showPendingCount=(row,count)=>isPendingNonCodOrder(row)&&count>1;
+// Chỉ đếm đơn chưa giao: cả trạng thái lịch sử mới nhất và trạng thái đơn hàng đều NULL hoặc khác 3,18.
 // Lấy theo lô khách hàng, không phụ thuộc bộ lọc nhân viên, ngày hay trạng thái đang xem.
 async function loadCustomerPendingCounts(rows,signal){
   await supabaseReady;
@@ -191,15 +192,15 @@ async function loadCustomerPendingCounts(rows,signal){
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-      const query=supa.from(ORDERS_READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai:id_trang_thai_don_hang')
-        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)))`)
+      const query=supa.from(ORDERS_READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai,id_trang_thai_don_hang')
+        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       const {data,error}=await (signal?query.abortSignal(signal):query);
       if(error)throw error;
       for(const r of data||[]){
         const ma=safeTrim(r.ma_hd);
         // Kiểm tra lại điều kiện và đếm mỗi mã hóa đơn một lần.
-        if(ma&&isNonCodOrder(r)&&!isDeliveredOrder(r))grouped.get(safeTrim(r.ma_kh))?.add(ma);
+        if(ma&&isPendingNonCodOrder(r))grouped.get(safeTrim(r.ma_kh))?.add(ma);
       }
       if((data||[]).length<500)break;
     }
@@ -743,7 +744,7 @@ async function runOrdersLoad(seq,signal,background){
     if(!isCurrent())return;
     syncDateLabel();
     const search=safeTrim(ordersSearch?.value),status=safeTrim(statusFilter.value),scanner=ordersScannerFilter.value;
-    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang,ma_vd';
+    const fields='id,ma_hd,ma_kh,ten_kh,dien_thoai,dia_chi,id_trang_thai,tong_tien,ngay,nv_quet,ngay_trang_thai,id_nhan_vien,id_trang_thai_giao_hang,ma_vd,id_trang_thai_don_hang';
     const readPage=()=>sbSelectWithCount(ORDERS_READ_VIEW,buildOrdersParams(scope,status,(CURRENT_PAGE-1)*PAGE_SIZE,PAGE_SIZE,scanner,search),fields,signal);
     let {rows,total}=await readPage();
     if(!isCurrent())return;
@@ -762,7 +763,7 @@ async function runOrdersLoad(seq,signal,background){
     // Lượt nền giữ DOM hiện tại đến khi có bộ dữ liệu mới đầy đủ, tránh mất icon bản đồ và số đếm.
     if(!background)renderOrders(rows,new Map(),new Map(),new Map(),false);
     const [mapResult,contactResult,countResult]=await Promise.allSettled([
-      loadMappableCustomers(rows,signal),loadCustomerContacts(rows,signal),loadCustomerPendingCounts(rows.filter(r=>isNonCodOrder(r)&&!isDeliveredOrder(r)),signal)
+      loadMappableCustomers(rows,signal),loadCustomerContacts(rows,signal),loadCustomerPendingCounts(rows.filter(isPendingNonCodOrder),signal)
     ]);
     if(!isCurrent())return;
     const valid=mapResult.status==='fulfilled'?mapResult.value:new Map();

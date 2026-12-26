@@ -6,7 +6,8 @@ const READ_VIEW = 'sql_kiem_tra_don_hang';
 const FAST_READ_VIEW = 'sql_kiem_tra_don_hang_loc_nhanh';
 let fastViewUnavailable = false;
 // Chỉ lấy các cột cần cho bảng và cập nhật dòng; không tải ảnh/thông tin không dùng.
-const VIEW_COLS = 'id,ngay,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,nv_giao_hang,ngay_chuan_bi_don,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,id_trang_thai,ma_vd,ten_nv,ngay_trang_thai,id_nhan_vien,nv_quet,thong_tin_checkin,don_dong_hang';
+const FAST_VIEW_COLS = 'id,ngay,ma_kh,ten_kh,dia_chi,tong_tien,ma_hd,nv_giao_hang,ngay_chuan_bi_don,ngay_giao_thanh_cong,ngay_dong_hang,nv_dong_hang,id_nv,id_trang_thai,ma_vd,ten_nv,ngay_trang_thai,id_nhan_vien,nv_quet,thong_tin_checkin,don_dong_hang';
+const VIEW_COLS = FAST_VIEW_COLS + ',id_trang_thai_don_hang';
 // Đọc tên nhân viên quét trực tiếp từ View mới.
 function getScannerName(row){
   return String(row?.nv_quet ?? '').trim();
@@ -1282,12 +1283,12 @@ function restrictStaff(query){
 }
 function effectiveSellerId(){return STAFF_CAN_MANAGE_ORDERS?FILTER_NV:STAFF_OWN_ID;}
 // Đồng nhất app_giao_hang: không COD = mã vận đơn NULL hoặc đúng chuỗi rỗng.
-// Chỉ tính trạng thái hiện tại NULL hoặc khác Giao thành công (3,18), không đếm trùng ma_hd.
+// Chỉ tính khi cả trạng thái lịch sử mới nhất và trạng thái đơn hàng đều NULL hoặc khác 3,18; không đếm trùng ma_hd.
 // Tổng theo mã khách hàng, không phụ thuộc bộ lọc ngày, nhân viên hoặc trạng thái đang xem.
 // Quyền xem danh sách/đơn vẫn qua restrictStaff; chỉ số tổng theo khách là độc lập.
 const NON_COD_FILTER='ma_vd.is.null,ma_vd.eq.""';
 const isNonCodOrder=row=>row?.ma_vd===null||row?.ma_vd==='';
-const isDeliveredOrder=row=>['3','18'].includes(String(row?.id_trang_thai??'').trim());
+const isDeliveredOrder=row=>[row?.id_trang_thai,row?.id_trang_thai_don_hang].some(status=>['3','18'].includes(String(status??'').trim()));
 const isPendingNonCodOrder=row=>isNonCodOrder(row)&&!isDeliveredOrder(row);
 const showPendingCount=(row,count)=>isPendingNonCodOrder(row)&&Number.isInteger(count)&&count>1;
 let customerPendingCounts=new Map();
@@ -1299,8 +1300,8 @@ async function loadCustomerPendingCounts(rows,signal){
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-      let q=supa.from(READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai:id_trang_thai_don_hang')
-        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)))`)
+      let q=supa.from(READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai,id_trang_thai_don_hang')
+        .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       if(signal)q=q.abortSignal(signal);
       const {data,error}=await q;
@@ -1615,7 +1616,7 @@ async function fetchOrderPageFast(searchText,mode,printedOnly,range,signal){
   const printCol=scoped?'dh_printed_seller':'dh_printed_any';
   const deliveredCol=scoped?'dh_delivered_seller':'dh_delivered_any';
   return await fetchCountedPage(head=>{
-    let q=applyListFilters(supa.from(FAST_READ_VIEW).select(head?'id':VIEW_COLS,{count:'exact',head}),searchText);
+    let q=applyListFilters(supa.from(FAST_READ_VIEW).select(head?'id':FAST_VIEW_COLS,{count:'exact',head}),searchText);
     if(printedOnly!==null)q=q.eq(printCol,printedOnly);
     if(mode==='delivery_pending')q=q.not('id_trang_thai','in','(3,18)').eq(deliveredCol,false);
     if(mode==='delivery_success')q=q.or(`id_trang_thai.in.(3,18),${deliveredCol}.eq.true`);
