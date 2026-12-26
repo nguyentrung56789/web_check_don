@@ -33,7 +33,7 @@
 <link rel="stylesheet" id="printed-status-colors" href="/css/pages/check_don.inline-17.css?v=20261220-all">
 <link rel="stylesheet" id="pager-fixed-footer" href="/css/pages/check_don.inline-18.css?v=20261220-all">
 
-<link rel="stylesheet" id="delivery-and-pending-popups" href="/css/pages/check_don.inline-19.css?v=20261220-all">
+<link rel="stylesheet" id="delivery-and-pending-popups" href="/css/pages/check_don.inline-19.css?v=20261226-pending-invoice-date">
   <link rel="stylesheet" href="/css/page_nav.css?v=20261220-app-pwa2">
   <script defer src="/js/page_nav.js?v=20261220-app-pwa2"></script>
   <link rel="manifest" href="/manifest.webmanifest">
@@ -191,7 +191,7 @@
   <div id="customerPendingContent" aria-busy="false">
     <p id="customerPendingMessage" role="status" aria-live="polite"></p>
     <table id="customerPendingTable" hidden>
-      <thead><tr><th scope="col">Mã HĐ</th><th scope="col">Tên khách hàng</th><th scope="col">Số tiền</th><th scope="col">Người bán</th></tr></thead>
+      <thead><tr><th scope="col">Mã HĐ</th><th scope="col">Ngày</th><th scope="col">Tên khách hàng</th><th scope="col">Số tiền</th><th scope="col">Người bán</th></tr></thead>
       <tbody id="customerPendingBody"></tbody>
     </table>
   </div>
@@ -242,7 +242,7 @@
 <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js" defer></script>
 <script src="/js/pages/check_don.inline-07.js?v=20261220-all"></script>
 
-<script id="delivery-and-pending-popup-js" src="/js/pages/check_don.inline-08.js?v=20261226-pending-original-status"></script>
+<script id="delivery-and-pending-popup-js" src="/js/pages/check_don.inline-08.js?v=20261226-pending-invoice-date"></script>
 
 <dialog id="invoiceQr" aria-labelledby="invoiceQrTitle">
   <form method="dialog"><strong id="invoiceQrTitle">QR hóa đơn</strong><button aria-label="Đóng" autofocus>×</button></form>

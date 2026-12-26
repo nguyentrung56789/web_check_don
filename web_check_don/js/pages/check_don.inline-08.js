@@ -27,7 +27,7 @@
     const unique=new Map();
     for(let offset=0;;offset+=500){
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
-      const q=restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai:id_trang_thai_don_hang'))
+      const q=restrictStaff(supa.from(READ_VIEW).select('id,ma_hd,ngay,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai:id_trang_thai_don_hang'))
         .eq('ma_kh',maKh)
         .or('and(or('+NON_COD_FILTER+'),or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18)))')
         .order('ma_hd',{ascending:false}).order('id',{ascending:false}).range(offset,offset+499).abortSignal(signal);
@@ -57,12 +57,18 @@
     }
     return names;
   }
+  const pendingInvoiceDateFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'});
+  function pendingInvoiceDate(value){
+    if(!value)return '—';
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?'—':pendingInvoiceDateFormatter.format(date).replace(/\//g,'-');
+  }
   function renderPendingRows(rows,names){
     const frag=document.createDocumentFragment();
     for(const r of rows){
       const tr=document.createElement('tr'),money=r.tong_tien==null?null:Number(r.tong_tien);
       const nv=String(r.id_nv??'').trim();
-      const fields=[r.ma_hd,r.ten_kh,Number.isFinite(money)?money.toLocaleString('vi-VN'):'—',names.get(nv)||sellerName(r)];
+      const fields=[r.ma_hd,pendingInvoiceDate(r.ngay),r.ten_kh,Number.isFinite(money)?money.toLocaleString('vi-VN'):'—',names.get(nv)||sellerName(r)];
       for(const value of fields){const td=document.createElement('td');td.textContent=String(value??'');tr.appendChild(td);}
       frag.appendChild(tr);
     }

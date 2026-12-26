@@ -8,7 +8,7 @@
     if(!scope||currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi, vui lòng mở lại danh sách.');
     const conditions=['or('+NON_COD_FILTER+')','or(id_trang_thai_don_hang.is.null,id_trang_thai_don_hang.not.in.(3,18))'];
     const tableName=ORDERS_READ_VIEW;
-    const columns='id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai:id_trang_thai_don_hang';
+    const columns='id,ma_hd,ngay,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai:id_trang_thai_don_hang';
     const unique=new Map();
     for(let offset=0;;offset+=500){
       if(signal.aborted)throw new DOMException('Aborted','AbortError');
@@ -40,11 +40,17 @@
     }
     return names;
   }
+  const pendingInvoiceDateFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',day:'2-digit',month:'2-digit',year:'numeric'});
+  function pendingInvoiceDate(value){
+    if(!value)return '—';
+    const date=new Date(value);
+    return Number.isNaN(date.getTime())?'—':pendingInvoiceDateFormatter.format(date).replace(/\//g,'-');
+  }
   function renderPendingRows(rows,names){
     const frag=document.createDocumentFragment();
     for(const r of rows){
       const tr=document.createElement('tr'),money=r.tong_tien==null?null:Number(r.tong_tien),id=safeTrim(r.id_nv);
-      const fields=[r.ma_hd,r.ten_kh,Number.isFinite(money)?money.toLocaleString('vi-VN'):'—',names.get(id)||safeTrim(r.ten_nv)||id||'—'];
+      const fields=[r.ma_hd,pendingInvoiceDate(r.ngay),r.ten_kh,Number.isFinite(money)?money.toLocaleString('vi-VN'):'—',names.get(id)||safeTrim(r.ten_nv)||id||'—'];
       for(const value of fields){const td=document.createElement('td');td.textContent=String(value??'');tr.appendChild(td);}
       frag.appendChild(tr);
     }

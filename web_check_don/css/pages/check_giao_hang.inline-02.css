@@ -1,7 +1,7 @@
 
 #ordersList .order button.order-pending-count{appearance:none;display:inline;box-sizing:border-box;margin:0;padding:0;border:0;border-radius:2px;background:none;color:#b91c1c;font:inherit;font-weight:800;line-height:inherit;white-space:nowrap;text-decoration:underline;text-underline-offset:2px;cursor:pointer;touch-action:manipulation}
 #ordersList .order button.order-pending-count:focus-visible{outline:2px solid #dc2626;outline-offset:2px}
-#deliveryPendingDialog{position:fixed;inset:0;box-sizing:border-box;width:min(650px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:fit-content;max-height:min(82vh,640px);max-height:min(82dvh,640px);margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#111827;overflow:hidden;color-scheme:light;box-shadow:0 15px 40px #0f172a33}
+#deliveryPendingDialog{position:fixed;inset:0;box-sizing:border-box;width:min(780px,calc(100vw - 16px));max-width:calc(100vw - 16px);height:fit-content;max-height:min(82vh,640px);max-height:min(82dvh,640px);margin:auto;padding:0;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#111827;overflow:hidden;color-scheme:light;box-shadow:0 15px 40px #0f172a33}
 #deliveryPendingDialog[open]{display:flex;flex-direction:column}
 #deliveryPendingDialog::backdrop{background:rgba(15,23,42,.52)}
 #deliveryPendingDialog .pending-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:7px;padding:7px 9px;border-bottom:1px solid #e2e8f0;flex:none}
@@ -15,10 +15,12 @@
 #deliveryPendingTable[hidden]{display:none!important}
 #deliveryPendingTable th,#deliveryPendingTable td{box-sizing:border-box;min-width:0!important;max-width:none!important;padding:6px 5px;border-bottom:1px solid #e2e8f0;text-align:left;white-space:normal!important;overflow-wrap:anywhere;word-break:normal;vertical-align:middle}
 #deliveryPendingTable th{position:sticky;top:0;background:#f8fafc;color:#334155;font-weight:600;text-transform:none}
-#deliveryPendingTable th:nth-child(1){width:23%}
-#deliveryPendingTable th:nth-child(2){width:33%}
-#deliveryPendingTable th:nth-child(3){width:23%}
-#deliveryPendingTable th:nth-child(4){width:21%}
-#deliveryPendingTable th:nth-child(3),#deliveryPendingTable td:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+#deliveryPendingTable th:nth-child(1){width:19%}
+#deliveryPendingTable th:nth-child(2){width:17%}
+#deliveryPendingTable th:nth-child(3){width:30%}
+#deliveryPendingTable th:nth-child(4){width:17%}
+#deliveryPendingTable th:nth-child(5){width:17%}
+#deliveryPendingTable th:nth-child(2),#deliveryPendingTable td:nth-child(2){font-variant-numeric:tabular-nums}
+#deliveryPendingTable th:nth-child(4),#deliveryPendingTable td:nth-child(4){text-align:right;font-variant-numeric:tabular-nums}
 #deliveryPendingTable td:first-child{font-weight:700}
-@media(max-width:600px){#deliveryPendingDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}#deliveryPendingContent{padding:5px 3px}#deliveryPendingTable{font-size:11px}#deliveryPendingTable th,#deliveryPendingTable td{padding:6px 3px}}
+@media(max-width:600px){#deliveryPendingDialog{width:calc(100vw - 12px);max-width:calc(100vw - 12px)}#deliveryPendingContent{padding:5px 3px}#deliveryPendingTable{font-size:11px}#deliveryPendingTable th,#deliveryPendingTable td{padding:6px 3px}#deliveryPendingTable th:nth-child(1){width:20%}#deliveryPendingTable th:nth-child(2){width:21%}#deliveryPendingTable th:nth-child(3){width:25%}#deliveryPendingTable th:nth-child(4){width:17%}#deliveryPendingTable th:nth-child(5){width:17%}}
