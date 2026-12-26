@@ -7,7 +7,7 @@
   async function readPendingCustomer(maKh,scope,signal){
     if(!scope||currentEmployee()!==scope.maNv)throw new Error('Tài khoản đã thay đổi, vui lòng mở lại danh sách.');
     const conditions=['or('+NON_COD_FILTER+')','or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18))'];
-    const tableName=TABLE_DON;
+    const tableName=ORDERS_READ_VIEW;
     const columns='id,ma_hd,ma_kh,ten_kh,tong_tien,id_nv,ma_vd,id_trang_thai';
     const unique=new Map();
     for(let offset=0;;offset+=500){

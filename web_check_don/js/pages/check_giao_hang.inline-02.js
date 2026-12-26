@@ -109,7 +109,7 @@ const supabaseReady=(async()=>{
 const KEY_DON_HD    = 'ma_hd';
 const KEY_KH='ma_kh';
 const TABLE_DON     = 'don_hang'; // Ghi trạng thái và Realtime giữ nguyên
-const ORDERS_READ_VIEW = 'sql_kiem_tra_don_hang'; // Chỉ đọc danh sách trượt lên
+const ORDERS_READ_VIEW = 'sql_kiem_tra_don_hang'; // Đọc danh sách, số đơn chưa giao và popup
 const ORDERS_DATE_COL = 'ngay';
 const MAP_CHECKIN_VIEW = 'sql_nv_checkin_khach_hang';
 const TABLE_CT      = CFG.tableCT    || (CFG.table && CFG.table.ct) || 'don_hang_chitiet';
@@ -191,7 +191,7 @@ async function loadCustomerPendingCounts(rows,signal){
     const grouped=new Map(batch.map(k=>[k,new Set()]));
     for(let offset=0;;offset+=500){
       if(signal?.aborted)throw new DOMException('Aborted','AbortError');
-      const query=supa.from(TABLE_DON).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
+      const query=supa.from(ORDERS_READ_VIEW).select('id,ma_kh,ma_hd,ma_vd,id_trang_thai')
         .in('ma_kh',batch).or(`and(or(${NON_COD_FILTER}),or(id_trang_thai.is.null,id_trang_thai.not.in.(3,18)))`)
         .order('ma_kh').order('ma_hd').order('id').range(offset,offset+499);
       const {data,error}=await (signal?query.abortSignal(signal):query);
