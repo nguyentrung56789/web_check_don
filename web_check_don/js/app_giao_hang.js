@@ -208,7 +208,7 @@ const KEY_KH        = CFG.keyColKH   || 'ma_kh';
 const DATE_COL      = CFG.dateCol    || 'ngay_chuan_bi_don';
 const TABLE_VD_KIOT = CFG.tableVD    || (CFG.table && CFG.table.vd) || 'don_hang_kiot_cod';
 const TABLE_DON     = CFG.tableHD    || (CFG.table && CFG.table.hd) || 'don_hang';
-const TABLE_CT      = CFG.tableCT    || (CFG.table && CFG.table.ct) || 'don_hang_chitiet';
+const TABLE_CT      = 'sql_hoa_don_chi_tiet'; // View chi tiết loại hóa đơn hủy
 
 /* ===== Helpers ===== */
 const $=s=>document.querySelector(s);
@@ -1005,7 +1005,7 @@ async function openDetail(ma){
   ctBody.innerHTML='<tr><td colspan="4">Đang tải...</td></tr>';
   openSheet(detailWrap,detailSheet);
   try{
-    const invoices=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id');
+    const invoices=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,or:'(status.is.null,status.neq.2)',limit:2},'id');
     if(invoices.length!==1||invoices[0].id==null)throw new Error('Không tìm thấy đúng một ID hóa đơn.');
     const rows=await sbSelect(TABLE_CT,{id_hd:`eq.${invoices[0].id}`,order:'ten_h.asc'},'ten_h,so_luong,don_gia,thanh_tien');
     renderCT(rows||[]);

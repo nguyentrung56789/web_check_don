@@ -225,12 +225,12 @@ async function loadOrderInfo(){
   try{
     const {data,error}=await supa.from('don_hang')
       .select('id,ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai')
-      .eq('ma_hd',ma_hd)
+      .eq('ma_hd',ma_hd).or('status.is.null,status.neq.2')
       .maybeSingle();
 
     if(error) throw error;
     if(!data){
-      setSBState(false,'không tìm thấy đơn');
+      setSBState(false,'Không tìm thấy hóa đơn hợp lệ (có thể đã hủy).');
       return;
     }
 
@@ -261,7 +261,7 @@ async function loadOrderLines(){
   try{
     if(loadedOrderId==null) throw new Error('Không xác định được ID hóa đơn.');
     const {data,error}=await supa
-      .from('don_hang_chitiet')
+      .from('sql_hoa_don_chi_tiet')
       .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
       .eq('id_hd',loadedOrderId)
       .order('ma_h',{ascending:true});
@@ -408,9 +408,9 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     throw new Error('Có mã hàng trùng trong chi tiết. Cần kiểm tra trước khi lưu.');
   // Kiểm tra điều kiện nghiệp vụ trước khi ghi bất kỳ dữ liệu nào.
   const {data:order,error:orderError}=await supa.from('don_hang')
-    .select('id,ma_vd,id_trang_thai').eq('ma_hd',ma_hd).single();
+    .select('id,ma_vd,id_trang_thai').eq('ma_hd',ma_hd).or('status.is.null,status.neq.2').maybeSingle();
   if(orderError) throw orderError;
-  if(!order) throw new Error('Không tìm thấy hóa đơn.');
+  if(!order) throw new Error('Hóa đơn không còn hợp lệ hoặc đã hủy.');
   if(loadedOrderId==null || String(order.id)!==String(loadedOrderId)) throw new Error('ID hóa đơn đã thay đổi. Vui lòng mở lại đơn.');
   const hasMaVD=String(order.ma_vd??'').trim()!=='';
   if(hasMaVD){
@@ -460,7 +460,7 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   const upd={id_trang_thai:STATUS_CHECKED};
   // Giữ chức năng phân công giao hàng riêng, nếu đã chọn nhân viên.
   if(nvShipName) upd.nv_giao_hang=nvShipName;
-  let updateOrder=supa.from('don_hang').update(upd).eq('id',order.id);
+  let updateOrder=supa.from('don_hang').update(upd).eq('id',order.id).or('status.is.null,status.neq.2');
   // Không ghi đè nếu trạng thái hoặc mã vận đơn thay đổi trong lúc xác nhận.
   updateOrder=order.id_trang_thai===null?updateOrder.is('id_trang_thai',null):updateOrder.eq('id_trang_thai',order.id_trang_thai);
   updateOrder=order.ma_vd===null?updateOrder.is('ma_vd',null):updateOrder.eq('ma_vd',order.ma_vd);
