@@ -12,6 +12,7 @@
 const EMP_TABLE = "kv_nhan_vien";  // bảng nhân viên
 const EMP_NAME_COL = "ten_nv";     // cột tên NV
 const CT_TABLE_FALLBACK = "don_hang_chitiet"; // bảng chi tiết nếu không suy ra được
+let loadedOrderId=null;
 
 /* =================== Helpers =================== */
 const esc = s => String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -79,10 +80,12 @@ async function loadOrderInfo(){
   if(!ma_hd){ setSBState(false,'thiếu ma_hd trên URL'); return; }
 
   const { data, error } = await sb.from(table)
-    .select('ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai').eq('ma_hd',ma_hd).maybeSingle();
+    .select('id,ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai').eq('ma_hd',ma_hd).maybeSingle();
   if(error){ setSBState(false,error.message||String(error)); return; }
   if(!data){ setSBState(false,'không tìm thấy đơn'); return; }
 
+  if(data.id==null){setSBState(false,'Hóa đơn chưa có ID');return;}
+  loadedOrderId=data.id;
   document.getElementById('v_tenkh').textContent=data.ten_kh||'—';
   document.getElementById('v_dthoai').textContent=data.dien_thoai||'—';
   document.getElementById('v_dc').textContent=data.dia_chi||'—';
@@ -98,9 +101,10 @@ async function loadOrderLines(){
   const tb=document.getElementById('ctBody');
   if(!ma_hd){ tb.innerHTML='<tr><td colspan="6" class="muted">thiếu mã hóa đơn.</td></tr>'; return; }
 
+  if(loadedOrderId==null){tb.innerHTML='<tr><td colspan="6">Không xác định được ID hóa đơn.</td></tr>';return;}
   const { data, error } = await sb.from(ctTable)
     .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
-    .eq('ma_hd',ma_hd).order('ma_h',{ascending:true});
+    .eq('id_hd',loadedOrderId).order('ma_h',{ascending:true});
   if(error){ tb.innerHTML=`<tr><td colspan="6">lỗi: ${esc(error.message||String(error))}</td></tr>`; return; }
   if(!data?.length){ tb.innerHTML='<tr><td colspan="6">không có chi tiết.</td></tr>'; return; }
 
@@ -185,18 +189,19 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   const { sb, table, ctTable } = getSbAndTables();
   const ma_hd=getParam('ma_hd').trim();
 
+  if(loadedOrderId==null) throw new Error('Không xác định được ID hóa đơn.');
   // cập nhật các dòng chi tiết
   const lineResults = await Promise.all(states.map(s=>
-    sb.from(ctTable).update({so_luong_kiem:s.kiem}).eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
+    sb.from(ctTable).update({so_luong_kiem:s.kiem}).eq('id_hd',loadedOrderId).eq('ma_h',s.ma).select('id_hd,ma_h')
   ));
   const affected=lineResults.reduce((n,r)=>n+((r.data&&r.data.length)||0),0);
-  if(affected!==states.length) throw new Error(`chỉ cập nhật được ${affected}/${states.length} dòng (kiểm tra RLS/ma_hd/ma_h).`);
+  if(affected!==states.length) throw new Error(`chỉ cập nhật được ${affected}/${states.length} dòng (kiểm tra RLS/id_hd/ma_h).`);
 
   // cập nhật bảng đơn
   const upd={ nv_xac_nhan_don: nvConfirmName, trang_thai:'Đã kiểm tra' };
   if(nvShipName) upd.nv_giao_hang = nvShipName;
 
-  const { data, error } = await sb.from(table).update(upd).eq('ma_hd',ma_hd).select('ma_hd');
+  const { data, error } = await sb.from(table).update(upd).eq('id',loadedOrderId).select('ma_hd');
   if(error) throw error; if(!data?.length) throw new Error('không tìm thấy đơn để cập nhật.');
 }
 

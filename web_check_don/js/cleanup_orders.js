@@ -68,8 +68,8 @@
     const TABLE_KIOTCOD     = "don_hang_kiot_cod";
     const COL_TIME_ORDERS   = "ngay";   // hoặc 'created_at'
     const COL_TIME_KIOTCOD  = "ngay";
-    const COL_ORDER_ID      = "ma_hd";
-    const COL_DETAIL_FK     = "ma_hd";
+    const COL_ORDER_ID      = "id";
+    const COL_DETAIL_FK     = "id_hd";
 
     console.log(dry ? "🔎 DRY RUN (chỉ đếm, không xoá)" : "🗑️ XÓA THẬT");
 
@@ -93,7 +93,7 @@
     allIds = [...new Set(allIds)];
     console.log(`🧾 Số đơn hàng > cutoff: ${allIds.length}`);
 
-    // 2) Chi tiết đơn hàng theo ma_hd
+    // 2) Chi tiết đơn hàng theo id_hd
     if (allIds.length) {
       if (dry) {
         let approx = 0;

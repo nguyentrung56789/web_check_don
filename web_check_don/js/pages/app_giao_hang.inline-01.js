@@ -1995,7 +1995,9 @@ async function openDetail(ma){
   ctBody.innerHTML='<tr><td colspan="4">Đang tải...</td></tr>';
   openSheet(detailWrap,detailSheet);
   try{
-    const rows=await sbSelect(TABLE_CT,{[KEY_DON_HD]:`eq.${ma}`,order:'ten_h.asc'},'ten_h,so_luong,don_gia,thanh_tien',controller.signal);
+    const invoices=await sbSelect(TABLE_DON,{[KEY_DON_HD]:`eq.${ma}`,limit:2},'id',controller.signal);
+    if(invoices.length!==1||invoices[0].id==null)throw new Error('Không tìm thấy đúng một ID hóa đơn.');
+    const rows=await sbSelect(TABLE_CT,{id_hd:`eq.${invoices[0].id}`,order:'ten_h.asc'},'ten_h,so_luong,don_gia,thanh_tien',controller.signal);
     if(seq===detailRequestSeq&&!controller.signal.aborted)renderCT(rows||[]);
   }catch(e){if(seq!==detailRequestSeq||controller.signal.aborted)return;ctBody.innerHTML=`<tr><td colspan="4">Lỗi tải chi tiết</td></tr>`;showSlide('LỖI TẢI CHI TIẾT','err');}
 }

@@ -6,6 +6,7 @@ const EMP_NAME_COL='ten_nv';
 // Mã trạng thái kiểm đơn nội bộ.
 const STATUS_CHECKED='16';
 let EMP_ID_COL=null;
+let loadedOrderId=null;
 
 /* ===== Helpers ===== */
 const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
@@ -223,7 +224,7 @@ async function loadOrderInfo(){
 
   try{
     const {data,error}=await supa.from('don_hang')
-      .select('ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai')
+      .select('id,ma_hd,ten_kh,dia_chi,tong_tien,dien_thoai')
       .eq('ma_hd',ma_hd)
       .maybeSingle();
 
@@ -233,6 +234,8 @@ async function loadOrderInfo(){
       return;
     }
 
+    if(data.id==null) throw new Error('Hóa đơn chưa có ID.');
+    loadedOrderId=data.id;
     document.getElementById('v_tenkh').textContent=data.ten_kh||'—';
     document.getElementById('v_dthoai').textContent=data.dien_thoai||'—';
     document.getElementById('v_dc').textContent=data.dia_chi||'—';
@@ -256,10 +259,11 @@ async function loadOrderLines(){
   }
 
   try{
+    if(loadedOrderId==null) throw new Error('Không xác định được ID hóa đơn.');
     const {data,error}=await supa
       .from('don_hang_chitiet')
       .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
-      .eq('ma_hd',ma_hd)
+      .eq('id_hd',loadedOrderId)
       .order('ma_h',{ascending:true});
 
     if(error) throw error;
@@ -407,6 +411,7 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
     .select('id,ma_vd,id_trang_thai').eq('ma_hd',ma_hd).single();
   if(orderError) throw orderError;
   if(!order) throw new Error('Không tìm thấy hóa đơn.');
+  if(loadedOrderId==null || String(order.id)!==String(loadedOrderId)) throw new Error('ID hóa đơn đã thay đổi. Vui lòng mở lại đơn.');
   const hasMaVD=String(order.ma_vd??'').trim()!=='';
   if(hasMaVD){
     // Sắp xếp toàn bộ lịch sử theo ngày giờ từ cũ nhất đến mới nhất.
@@ -449,7 +454,7 @@ async function writeUpdates(states,nvConfirmName,nvShipName){
   if(historyError) throw historyError;
   const lineResults=await Promise.all(states.map(s=>
     supa.from('don_hang_chitiet').update({so_luong_kiem:s.kiem})
-      .eq('ma_hd',ma_hd).eq('ma_h',s.ma).select('ma_hd,ma_h')
+      .eq('id_hd',order.id).eq('ma_h',s.ma).select('id_hd,ma_h')
   ));
   for(const r of lineResults){if(r.error) throw r.error; if(r.data?.length!==1) throw new Error('Không xác nhận được cập nhật đúng một dòng hàng.');}
   const upd={id_trang_thai:STATUS_CHECKED};
