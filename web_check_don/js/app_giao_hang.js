@@ -208,7 +208,7 @@ const KEY_KH        = CFG.keyColKH   || 'ma_kh';
 const DATE_COL      = CFG.dateCol    || 'ngay_chuan_bi_don';
 const TABLE_VD_KIOT = CFG.tableVD    || (CFG.table && CFG.table.vd) || 'don_hang_kiot_cod';
 const TABLE_DON     = CFG.tableHD    || (CFG.table && CFG.table.hd) || 'don_hang';
-const TABLE_CT      = 'sql_hoa_don_chi_tiet'; // View chi tiết loại hóa đơn hủy
+const TABLE_CT      = 'sql_don_hang_chi_tiet'; // View chi tiết loại hóa đơn hủy
 
 /* ===== Helpers ===== */
 const $=s=>document.querySelector(s);

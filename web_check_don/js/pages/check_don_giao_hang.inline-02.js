@@ -261,7 +261,7 @@ async function loadOrderLines(){
   try{
     if(loadedOrderId==null) throw new Error('Không xác định được ID hóa đơn.');
     const {data,error}=await supa
-      .from('sql_hoa_don_chi_tiet')
+      .from('sql_don_hang_chi_tiet')
       .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
       .eq('id_hd',loadedOrderId)
       .order('ma_h',{ascending:true});

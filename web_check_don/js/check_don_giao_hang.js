@@ -102,7 +102,7 @@ async function loadOrderLines(){
   if(!ma_hd){ tb.innerHTML='<tr><td colspan="6" class="muted">thiếu mã hóa đơn.</td></tr>'; return; }
 
   if(loadedOrderId==null){tb.innerHTML='<tr><td colspan="6">Không xác định được ID hóa đơn.</td></tr>';return;}
-  const { data, error } = await sb.from('sql_hoa_don_chi_tiet')
+  const { data, error } = await sb.from('sql_don_hang_chi_tiet')
     .select('ma_h,ten_h,don_gia,so_luong,so_luong_kiem,thanh_tien')
     .eq('id_hd',loadedOrderId).order('ma_h',{ascending:true});
   if(error){ tb.innerHTML=`<tr><td colspan="6">lỗi: ${esc(error.message||String(error))}</td></tr>`; return; }

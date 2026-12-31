@@ -194,7 +194,7 @@ const TABLE_DON     = 'don_hang'; // Ghi trạng thái và Realtime giữ nguyê
 const ORDERS_READ_VIEW = 'sql_kiem_tra_don_hang'; // Chỉ đọc danh sách trượt lên
 const ORDERS_DATE_COL = 'ngay_chuan_bi_don';
 const MAP_CHECKIN_VIEW = 'sql_nv_checkin_khach_hang';
-const TABLE_CT      = 'sql_hoa_don_chi_tiet'; // View chi tiết loại hóa đơn hủy
+const TABLE_CT      = 'sql_don_hang_chi_tiet'; // View chi tiết loại hóa đơn hủy
 
 /* ===== Helpers ===== */
 const $=s=>document.querySelector(s);
